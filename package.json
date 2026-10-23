@@ -26,15 +26,17 @@
     "build": "vp pack",
     "check": "vp check",
     "test": "vp test",
-    "prepack": "vp pack",
+    "prepack": "vp run build",
     "prepare": "vp config"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
     "@kcf-hub/kle-serial": "0.17.0",
     "@types/node": "^24.19.2",
     "@vitest/browser-playwright": "catalog:",
     "axe-core": "4.14.0",
     "playwright": "1.64.1",
+    "publint": "0.3.25",
     "vite-plus": "catalog:"
   },
   "engines": {

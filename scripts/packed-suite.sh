@@ -5,8 +5,13 @@
 #   scripts/packed-suite.sh <chavi-viz-x.y.z.tgz> <node|bun|deno>
 set -eu
 
-tarball=$(realpath "$1")
-runtime=$2
+usage='usage: scripts/packed-suite.sh <chavi-viz-x.y.z.tgz> <node|bun|deno>'
+tarball=$(realpath "${1:?$usage}")
+runtime=${2:?$usage}
+case $runtime in
+  node | bun | deno) ;;
+  *) echo "$usage" >&2; exit 2 ;;
+esac
 suite=$(realpath "$(dirname "$0")/../test/packed")
 
 dir=$(mktemp -d)
@@ -22,5 +27,4 @@ case $runtime in
   # The suite checks behaviour, not types; Deno's checker would want
   # @types/node for the node: imports.
   deno) deno test --no-check --allow-read ;;
-  *) echo "unknown runtime: $runtime" >&2; exit 2 ;;
 esac

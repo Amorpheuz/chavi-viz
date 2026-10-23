@@ -27,6 +27,17 @@ test("the manifest is exported", () => {
   assert.equal(manifest.name, "chavi-viz");
 });
 
+// Everything the tarball may hold. A file outside it, such as a fixture
+// copied in under any name, fails here; widen it as the package grows.
+const shipped = /^(package\.json|LICENSE|README\.md|dist[\\/].+\.(js|d\.ts))$/;
+
+test("the tarball holds only what the package ships", () => {
+  assert.deepEqual(
+    filesUnder(root).filter((file) => !shipped.test(file)),
+    [],
+  );
+});
+
 test("the tarball holds no fixture", () => {
   const fixtures = filesUnder(root).filter((file) => /(^|[\\/])fixtures?[\\/]/.test(file));
   assert.deepEqual(fixtures, []);
