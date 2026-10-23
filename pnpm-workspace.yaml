@@ -17,6 +17,9 @@ catalog:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
+  # @types/node 22 asks for undici-types ~6.21.0, which has no provenance and
+  # fails trustPolicy. The latest 6.x does, and still describes Node 22's undici.
+  undici-types@6: 6.29.1
 
 # The aliased core reports its own version, not Vite's.
 peerDependencyRules:
