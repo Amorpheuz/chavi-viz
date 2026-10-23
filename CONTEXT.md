@@ -13,7 +13,7 @@ One physical key on a Layout: a rectangle, or two overlapping rectangles for an 
 _Avoid_: Switch, keycap, position
 
 **Half**:
-The side of a split board a Key sits on, left or right. A Layout whose Keys name no Half is one piece.
+The side of a split keyboard a Key sits on, left or right. A Layout whose Keys name no Half is one piece.
 _Avoid_: Side, hand, part
 
 **Keymap**:
@@ -37,7 +37,7 @@ An owner-defined category name attached to a Binding — modifier, accent, navig
 _Avoid_: Key type, category, class
 
 **Legend**:
-A Keymap's declared Roles in order, each with its Label, shown beside the board as the key to its styling.
+A Keymap's declared Roles in order, each with its Label, shown beside the board as a guide to its styling.
 _Avoid_: Key, caption, colour key
 
 **Importer**:
