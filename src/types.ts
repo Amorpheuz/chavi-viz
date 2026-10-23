@@ -13,7 +13,7 @@ export interface KeyInput {
   h?: number;
   /**
    * A handle unique within the Layout, such as `j` or `lthumb1`, that keyed
-   * Bindings name the Key by: non-empty, with no whitespace.
+   * Bindings name the Key by. Any non-empty string; it never becomes an anchor.
    */
   id?: string;
 }

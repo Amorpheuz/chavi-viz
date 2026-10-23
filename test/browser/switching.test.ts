@@ -24,6 +24,19 @@ const shown = (board: Element) =>
 const tab = (board: Element, layer: string) =>
   board.querySelector<HTMLElement>(`.chavi-tab[for="${board.id}-layer-${layer}"]`)!;
 
+/**
+ * The golden page as a page with JavaScript off can open: it links base.css
+ * by a path relative to its file, so the sheet goes inline.
+ */
+function goldenPageInline(): string {
+  const page = goldenNumpadNav.replace(
+    /<link rel="stylesheet" href="[^"]*base\.css">/,
+    () => `<style>${baseCss}</style>`,
+  );
+  if (!page.includes("<style>")) throw new Error("The golden page no longer links base.css.");
+  return page;
+}
+
 afterEach(() => {
   document.body.replaceChildren();
 });
@@ -43,17 +56,10 @@ describe("tabs", () => {
   });
 
   test("switch Layers with JavaScript turned off, on the golden page", async () => {
-    // The golden page links base.css by a path the test server can't
-    // promise, so the sheet goes inline.
-    const page = goldenNumpadNav.replace(
-      /<link rel="stylesheet" href="[^"]*base\.css">/,
-      () => `<style>${baseCss}</style>`,
-    );
-    expect(page).toContain("<style>");
-    const clicks = ["nav", "fn", "base"].map(
-      (layer) => `label.chavi-tab[for="numpad-nav-layer-${layer}"]`,
-    );
-    expect(await commands.clickWithoutScripts(page, clicks)).toEqual([
+    const steps = ["nav", "fn", "base"].map((layer) => ({
+      click: `label.chavi-tab[for="numpad-nav-layer-${layer}"]`,
+    }));
+    expect(await commands.stepWithoutScripts(goldenPageInline(), steps)).toEqual([
       ["base"],
       ["nav"],
       ["fn"],
@@ -96,6 +102,22 @@ describe("the keyboard", () => {
 
     await userEvent.tab();
     expect(document.activeElement).toBe(board.querySelector("[data-layer=nav]"));
+  });
+  test("arrow keys switch Layers with JavaScript turned off, on the golden page", async () => {
+    // Clicking a tab checks and focuses its radio, so the arrows start there.
+    const steps = [
+      { click: 'label.chavi-tab[for="numpad-nav-layer-base"]' },
+      { press: "ArrowRight" },
+      { press: "ArrowRight" },
+      { press: "ArrowLeft" },
+    ];
+    expect(await commands.stepWithoutScripts(goldenPageInline(), steps)).toEqual([
+      ["base"],
+      ["base"],
+      ["nav"],
+      ["fn"],
+      ["nav"],
+    ]);
   });
 });
 

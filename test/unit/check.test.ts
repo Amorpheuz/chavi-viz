@@ -142,7 +142,7 @@ describe("check keyed Bindings", () => {
     expect(result.issues.map(({ code, path }) => [code, path])).toEqual([
       ["transparent-on-base", "/layers/0/bindings"],
     ]);
-    expect(result.issues[0]?.message).toMatch(/2 Keys.*key 1.*"c\/~"/);
+    expect(result.issues[0]?.message).toMatch(/2 Keys.*Key 1 \(no id\).*"c\/~"/);
   });
 
   test("a keyed Layer has no Binding count to match", () => {

@@ -174,12 +174,12 @@ export const badDocuments: BadDocument[] = [
     issues: [["invalid-type", "/layers/0/bindings/1"]],
   },
   {
-    name: "Key ids that aren't strings or hold a space",
+    name: "Key ids that aren't strings or are empty",
     doc: {
       ...layout,
       keys: [
         { x: 0, y: 0, id: 1 },
-        { x: 1, y: 0, id: "left shift" },
+        { x: 1, y: 0, id: "" },
       ],
     },
     issues: [

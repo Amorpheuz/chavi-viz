@@ -27,7 +27,7 @@ exports[`the numpad > its accessibility tree 1`] = `
       - listitem: .
 `;
 
-exports[`the numpad with three Layers, on its base Layer > its accessibility tree 1`] = `
+exports[`the numpad's golden page with three Layers, on its base Layer > its accessibility tree 1`] = `
 - region "Numpad Navigation":
   - heading "Numpad Navigation" [level=2]
   - radio "Base" [checked]
@@ -58,7 +58,7 @@ exports[`the numpad with three Layers, on its base Layer > its accessibility tre
   - text: Fn
 `;
 
-exports[`the numpad with three Layers, on its fn Layer > its accessibility tree 1`] = `
+exports[`the numpad's golden page with three Layers, on its fn Layer > its accessibility tree 1`] = `
 - region "Numpad Navigation":
   - heading "Numpad Navigation" [level=2]
   - radio "Base"
@@ -75,7 +75,7 @@ exports[`the numpad with three Layers, on its fn Layer > its accessibility tree 
       - listitem: Tab , on Enter
 `;
 
-exports[`the numpad with three Layers, on its nav Layer > its accessibility tree 1`] = `
+exports[`the numpad's golden page with three Layers, on its nav Layer > its accessibility tree 1`] = `
 - region "Numpad Navigation":
   - heading "Numpad Navigation" [level=2]
   - radio "Base"

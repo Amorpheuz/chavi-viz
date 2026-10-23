@@ -1,5 +1,5 @@
 import { count, Issues, pointerToken, type Result } from "./issues.ts";
-import type { Binding, BindingInput, Keymap, KeymapInput, Layout } from "./types.ts";
+import type { Binding, BindingInput, Key, Keymap, KeymapInput, Layout } from "./types.ts";
 
 /**
  * Joins a Keymap to its Layout: the Keymap must name the Layout, every Layer
@@ -43,9 +43,9 @@ export function check(layout: Layout, keymap: KeymapInput): Result<Keymap> {
     if (i === 0) {
       // A Key with no id can't be named, so a keyed base Layer leaves it out.
       const missing = layout.keys.flatMap((key, k) =>
-        key.id !== undefined && Object.hasOwn(bindings, key.id)
+        bindingFor(key, bindings) !== undefined
           ? []
-          : [key.id === undefined ? `key ${k} (no id)` : `"${key.id}"`],
+          : [key.id === undefined ? `Key ${k} (no id)` : `"${key.id}"`],
       );
       if (missing.length > 0) {
         issues.error(
@@ -75,9 +75,12 @@ export function check(layout: Layout, keymap: KeymapInput): Result<Keymap> {
 
 /** Keyed Bindings as a list in key order, with every Key they leave out transparent. */
 function inKeyOrder(layout: Layout, bindings: Record<string, BindingInput>): Binding[] {
-  return layout.keys.map((key) =>
-    normalise(key.id !== undefined && Object.hasOwn(bindings, key.id) ? bindings[key.id]! : null),
-  );
+  return layout.keys.map((key) => normalise(bindingFor(key, bindings) ?? null));
+}
+
+/** The Binding a keyed Layer gives a Key, or undefined when it leaves the Key out. */
+function bindingFor(key: Key, bindings: Record<string, BindingInput>): BindingInput | undefined {
+  return key.id !== undefined && Object.hasOwn(bindings, key.id) ? bindings[key.id] : undefined;
 }
 
 function normalise(binding: BindingInput): Binding {

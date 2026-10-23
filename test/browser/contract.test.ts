@@ -1,7 +1,7 @@
 // Contract A, asserted on the DOM that render's string parses into.
 import { describe, expect, test } from "vite-plus/test";
 
-import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
+import { render, type BindingInput, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { numpad, numpadNav } from "../fixtures/index.ts";
 
 function mount(html: string): HTMLElement {
@@ -185,7 +185,25 @@ describe("transparent and none Keys", () => {
     expect(described(key)).toEqual([null, null, "transparent", "true"]);
   });
 
-  test("keyed and listed Layers draw the same", () => {
+  test("a keyed Layer draws as the same Layer written as a list", () => {
+    const nav = numpadNav.keymap.layers[1]!.bindings as Record<string, BindingInput>;
+    const listed: KeymapInput = {
+      ...numpadNav.keymap,
+      layers: [
+        numpadNav.keymap.layers[0]!,
+        {
+          id: "nav",
+          name: "Nav",
+          bindings: numpadNav.layout.keys.map(({ id }) => (id! in nav ? nav[id!]! : null)),
+        },
+      ],
+    };
+    const board = mount(render(numpadNav.layout, listed));
+    const keys = [...board.querySelectorAll(".chavi-layer[data-layer=nav] .chavi-key")];
+    expect(keys.map((key) => key.outerHTML)).toEqual(keysOf("nav").map((key) => key.outerHTML));
+  });
+
+  test("a listed Layer mixes Labels, transparent and none", () => {
     expect(keysOf("fn").map(described)).toEqual([
       ["Esc", ", on Num", null, null],
       ["/", null, "transparent", "true"],
@@ -204,7 +222,7 @@ describe("transparent and none Keys", () => {
   });
 });
 
-describe("position on upper Layers", () => {
+describe("the base Key beneath, on upper Layers", () => {
   test("each Key names the base Key it sits on by that Key's Label, in hidden text", () => {
     const board = mount(render(numpadNav.layout, numpadNav.keymap));
     const nav = [...board.querySelectorAll("[data-layer=nav] .chavi-key:not([aria-hidden])")];

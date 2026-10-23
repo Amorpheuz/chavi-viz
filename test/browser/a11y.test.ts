@@ -5,7 +5,8 @@ import { describe, expect, test } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../src/index.ts";
-import { numpad, numpadNav } from "../fixtures/index.ts";
+import { numpad } from "../fixtures/index.ts";
+import goldenNumpadNav from "../golden/numpad-nav.html?raw";
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = `<main>${html}</main>`;
@@ -40,16 +41,24 @@ describe("the numpad", () => {
   });
 });
 
-describe.each(["base", "nav", "fn"])("the numpad with three Layers, on its %s Layer", (layer) => {
-  test("axe finds nothing", async () => {
-    const board = mount(render(numpadNav.layout, numpadNav.keymap));
-    await choose(board, layer);
-    expect(await violations(board)).toEqual([]);
-  });
+/** The board from a golden page, mounted as its file has it. */
+function mountGolden(page: string): HTMLElement {
+  return mount(new DOMParser().parseFromString(page, "text/html").body.innerHTML);
+}
 
-  test("its accessibility tree", async () => {
-    const board = mount(render(numpadNav.layout, numpadNav.keymap));
-    await choose(board, layer);
-    await expect.element(page.elementLocator(board)).toMatchAriaSnapshot();
-  });
-});
+describe.each(["base", "nav", "fn"])(
+  "the numpad's golden page with three Layers, on its %s Layer",
+  (layer) => {
+    test("axe finds nothing", async () => {
+      const board = mountGolden(goldenNumpadNav);
+      await choose(board, layer);
+      expect(await violations(board)).toEqual([]);
+    });
+
+    test("its accessibility tree", async () => {
+      const board = mountGolden(goldenNumpadNav);
+      await choose(board, layer);
+      await expect.element(page.elementLocator(board)).toMatchAriaSnapshot();
+    });
+  },
+);

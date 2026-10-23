@@ -109,7 +109,7 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
   const y = readCoordinate(key, "y", path, issues);
   const w = readSize(key, "w", path, issues);
   const h = readSize(key, "h", path, issues);
-  const id = key.id === undefined ? undefined : readId(key, "id", path, issues);
+  const id = key.id === undefined ? undefined : readKeyId(key, path, issues);
   if (id !== undefined) {
     if (seen.has(id))
       issues.error("duplicate-id", `${path}/id`, `Another Key already has the id "${id}".`);
@@ -123,7 +123,7 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
 function readLayer(
   layer: unknown,
   path: string,
-  base: boolean,
+  isBase: boolean,
   seen: Set<string>,
   issues: Issues,
 ): LayerInput | undefined {
@@ -138,7 +138,7 @@ function readLayer(
     seen.add(id);
   }
   const name = readOptionalString(layer, "name", path, issues);
-  const bindings = readBindings(layer, path, base, issues);
+  const bindings = readBindings(layer, path, isBase, issues);
   if (id === undefined || bindings === undefined) return undefined;
   return { id, ...(name === undefined ? {} : { name }), bindings };
 }
@@ -147,7 +147,7 @@ function readLayer(
 function readBindings(
   layer: Fields,
   path: string,
-  base: boolean,
+  isBase: boolean,
   issues: Issues,
 ): LayerInput["bindings"] | undefined {
   const bindings = layer.bindings;
@@ -160,14 +160,14 @@ function readBindings(
     // Array.from turns a hole in a sparse array into undefined, which map
     // would otherwise skip.
     const list = Array.from(bindings as unknown[], (binding, i) =>
-      readBinding(binding, `${at}/${i}`, base, issues),
+      readBinding(binding, `${at}/${i}`, isBase, issues),
     );
     return list.includes(undefined) ? undefined : (list as BindingInput[]);
   }
   if (isFields(bindings)) {
     const entries = Object.entries(bindings).map(
       ([key, binding]) =>
-        [key, readBinding(binding, `${at}/${pointerToken(key)}`, base, issues)] as const,
+        [key, readBinding(binding, `${at}/${pointerToken(key)}`, isBase, issues)] as const,
     );
     return entries.some(([, binding]) => binding === undefined)
       ? undefined
@@ -188,12 +188,12 @@ function readBindings(
 function readBinding(
   binding: unknown,
   path: string,
-  base: boolean,
+  isBase: boolean,
   issues: Issues,
 ): BindingInput | undefined {
   if (typeof binding === "string") return binding;
   if (binding === null) {
-    if (!base) return null;
+    if (!isBase) return null;
     issues.error(
       "transparent-on-base",
       path,
@@ -231,6 +231,23 @@ function readList(doc: Fields, field: string, path: string, issues: Issues): unk
   } else {
     // A hole becomes undefined, so the item's reader reports it.
     return Array.from(list);
+  }
+  return undefined;
+}
+
+/**
+ * A Key's optional id: any non-empty string. It never becomes an anchor, so
+ * unlike other ids it may hold spaces; keyed Bindings name the Key by it.
+ */
+function readKeyId(key: Fields, path: string, issues: Issues): string | undefined {
+  const value = key.id;
+  const at = `${path}/id`;
+  if (typeof value !== "string") {
+    issues.error("invalid-type", at, '"id" must be a string.');
+  } else if (value === "") {
+    issues.error("invalid-value", at, '"id" must be non-empty.');
+  } else {
+    return value;
   }
   return undefined;
 }

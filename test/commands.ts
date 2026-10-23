@@ -4,15 +4,18 @@
 import type { BrowserCommand } from "vite-plus/test/node";
 import type {} from "vite-plus/test/browser-playwright";
 
+/** One thing a visitor does: click an element, or press a key on the focused one. */
+export type Step = { click: string } | { press: string };
+
 /**
- * Opens `html` in a fresh page with JavaScript turned off, then clicks each
- * selector in turn. Returns the `data-layer` of every visible Layer before
- * the first click and after each one.
+ * Opens `html` in a fresh page with JavaScript turned off, then takes each
+ * step in turn. Returns the `data-layer` of every visible Layer before the
+ * first step and after each one.
  */
-export const clickWithoutScripts: BrowserCommand<[html: string, clicks: string[]]> = async (
+export const stepWithoutScripts: BrowserCommand<[html: string, steps: Step[]]> = async (
   { context },
   html,
-  clicks,
+  steps,
 ) => {
   const browser = context.browser();
   if (browser === null) throw new Error("The test browser has no Browser to open a context in.");
@@ -27,8 +30,9 @@ export const clickWithoutScripts: BrowserCommand<[html: string, clicks: string[]
         ),
       );
     const seen = [await shown()];
-    for (const selector of clicks) {
-      await page.click(selector);
+    for (const step of steps) {
+      if ("click" in step) await page.click(step.click);
+      else await page.keyboard.press(step.press);
       seen.push(await shown());
     }
     return seen;
