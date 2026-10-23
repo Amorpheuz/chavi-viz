@@ -23,6 +23,12 @@ export interface Issue {
   /** An error stops a document from rendering; a warning never does. */
   severity: "error" | "warning";
   code: IssueCode;
+  /**
+   * Which document `path` points into, when a call took two: {@link render}
+   * and {@link check} set it, and {@link validate}, which takes one, leaves
+   * it out.
+   */
+  document?: "layout" | "keymap";
   /** A JSON Pointer into the document as written, such as `/keys/3/w`. */
   path: string;
   /** A sentence for people. It may change between releases. */
@@ -38,15 +44,14 @@ export type Result<T> = { ok: true; value: T; issues: Issue[] } | { ok: false; i
 /** Thrown by {@link render} when its documents have errors. */
 export class ChaviError extends Error {
   override name = "ChaviError";
-  /**
-   * Every issue found, warnings included. Paths start with `/layout` or
-   * `/keymap` to say which document they point into.
-   */
+  /** Every issue found, warnings included, each naming its document. */
   readonly issues: readonly Issue[];
 
   constructor(issues: readonly Issue[]) {
     const errors = issues.filter((issue) => issue.severity === "error");
-    const lines = errors.map((issue) => `${issue.path} ${issue.code}: ${issue.message}`);
+    const lines = errors.map(
+      (issue) => `${issue.document ?? ""}#${issue.path} ${issue.code}: ${issue.message}`,
+    );
     super(`${count(errors.length, "error")} in the documents:\n${lines.join("\n")}`);
     this.issues = issues;
   }
@@ -55,12 +60,17 @@ export class ChaviError extends Error {
 /** "1 Key", "2 Keys". */
 export const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
-/** Collects issues while a document is walked. */
+/** Collects issues while a document is walked, naming it when given. */
 export class Issues {
   readonly list: Issue[] = [];
+  readonly #named: Pick<Issue, "document">;
+
+  constructor(document?: Issue["document"]) {
+    this.#named = document === undefined ? {} : { document };
+  }
 
   error(code: IssueCode, path: string, message: string): void {
-    this.list.push({ severity: "error", code, path, message });
+    this.list.push({ severity: "error", code, ...this.#named, path, message });
   }
 
   get failed(): boolean {

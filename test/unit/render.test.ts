@@ -18,23 +18,25 @@ describe("render", () => {
     expect([layout, keymap]).toEqual([numpad.layout, numpad.keymap]);
   });
 
-  test("throws one ChaviError carrying every issue in both documents", () => {
+  test("throws one ChaviError carrying every issue in both documents, each naming its document", () => {
     const layout = { ...numpad.layout, keys: [{ x: 0 }] } as LayoutInput;
     const keymap = { ...numpad.keymap, id: "" } as KeymapInput;
     const error = captureError(() => render(layout, keymap));
     expect(error).toBeInstanceOf(ChaviError);
-    expect((error as ChaviError).issues.map(({ code, path }) => [code, path])).toEqual([
-      ["missing-field", "/layout/keys/0/y"],
-      ["invalid-value", "/keymap/id"],
+    expect(
+      (error as ChaviError).issues.map(({ document, code, path }) => [document, code, path]),
+    ).toEqual([
+      ["layout", "missing-field", "/keys/0/y"],
+      ["keymap", "invalid-value", "/id"],
     ]);
-    expect((error as ChaviError).message).toContain("/layout/keys/0/y missing-field");
+    expect((error as ChaviError).message).toContain("layout#/keys/0/y missing-field");
   });
 
   test("reports join issues once both documents are valid", () => {
     const keymap = { ...numpad.keymap, layout: "tkl" };
     const error = captureError(() => render(numpad.layout, keymap)) as ChaviError;
-    expect(error.issues.map(({ code, path }) => [code, path])).toEqual([
-      ["layout-mismatch", "/keymap/layout"],
+    expect(error.issues.map(({ document, code, path }) => [document, code, path])).toEqual([
+      ["keymap", "layout-mismatch", "/layout"],
     ]);
   });
 

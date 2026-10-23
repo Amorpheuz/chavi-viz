@@ -12,13 +12,14 @@ export interface BadDocument {
 
 /**
  * A Layout and a Keymap that are each valid but can't render together. They
- * go through render, so paths start with the document they point into.
+ * go through render, and each issue is written `document#path`, the
+ * document it names and the pointer into that document.
  */
 export interface BadPair {
   name: string;
   layout: unknown;
   keymap: unknown;
-  issues: [code: IssueCode, path: string][];
+  issues: [code: IssueCode, location: `${"layout" | "keymap"}#${string}`][];
 }
 
 const layout = {
@@ -202,21 +203,21 @@ export const badPairs: BadPair[] = [
     name: "a Keymap for another Layout",
     layout,
     keymap: { ...keymap, layout: "other" },
-    issues: [["layout-mismatch", "/keymap/layout"]],
+    issues: [["layout-mismatch", "keymap#/layout"]],
   },
   {
     name: "a Layer with a Binding missing",
     layout,
     keymap: { ...keymap, layers: [{ id: "base", bindings: ["A"] }] },
-    issues: [["binding-count-mismatch", "/keymap/layers/0/bindings"]],
+    issues: [["binding-count-mismatch", "keymap#/layers/0/bindings"]],
   },
   {
     name: "the Keymap passed as the Layout, and the reverse",
     layout: keymap,
     keymap: layout,
     issues: [
-      ["wrong-kind", "/layout/kind"],
-      ["wrong-kind", "/keymap/kind"],
+      ["wrong-kind", "layout#/kind"],
+      ["wrong-kind", "keymap#/kind"],
     ],
   },
 ];

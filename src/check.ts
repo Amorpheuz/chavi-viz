@@ -4,11 +4,12 @@ import type { Keymap, KeymapInput, Layout } from "./types.ts";
 /**
  * Joins a Keymap to its Layout: the Keymap must name the Layout, and every
  * Layer must hold one Binding per Key. Both documents should already have
- * passed {@link validate}. Paths point into the Keymap. On success the
+ * passed {@link validate}. Every issue points into the Keymap, with
+ * `document: "keymap"`. On success the
  * Keymap comes back normalised.
  */
 export function check(layout: Layout, keymap: KeymapInput): Result<Keymap> {
-  const issues = new Issues();
+  const issues = new Issues("keymap");
   if (keymap.layout !== layout.id) {
     issues.error(
       "layout-mismatch",

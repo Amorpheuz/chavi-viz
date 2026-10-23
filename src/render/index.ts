@@ -14,13 +14,10 @@ export interface RenderOptions {
   headingLevel?: HeadingLevel;
 }
 
-/** Points an issue's path into render's pair of documents, `/layout` or `/keymap`. */
+/** Names the document a validate issue points into, since render takes two. */
 const within =
-  (which: "layout" | "keymap") =>
-  (issue: Issue): Issue => ({
-    ...issue,
-    path: `/${which}${issue.path}`,
-  });
+  (document: "layout" | "keymap") =>
+  (issue: Issue): Issue => ({ ...issue, document });
 
 /**
  * Renders a Layout and a Keymap on it to one HTML string, ready to insert
@@ -28,8 +25,8 @@ const within =
  * the string holds no style element and no script; `base.css` lays it out.
  *
  * Both documents are validated and joined first. Any error throws one
- * {@link ChaviError} carrying every issue, with paths starting `/layout` or
- * `/keymap`. Warnings never stop a render.
+ * {@link ChaviError} carrying every issue, each with a `document` of
+ * `"layout"` or `"keymap"`. Warnings never stop a render.
  */
 export function render(
   layout: LayoutInput,
@@ -58,27 +55,31 @@ export function render(
   }
 
   const joined = check(layoutResult.value, keymapResult.value);
-  issues.push(...joined.issues.map(within("keymap")));
+  issues.push(...joined.issues);
   if (!joined.ok) throw new ChaviError(issues);
 
   return boardHtml(buildTree(layoutResult.value, joined.value, headingLevel));
 }
 
 function wrongKind(layoutKind: string, keymapKind: string): Issue[] {
-  const issues = new Issues();
+  const issues: Issue[] = [];
   if (layoutKind !== "layout") {
-    issues.error(
+    const layout = new Issues("layout");
+    layout.error(
       "wrong-kind",
-      "/layout/kind",
+      "/kind",
       `render's first document must be a Layout, not a ${layoutKind}.`,
     );
+    issues.push(...layout.list);
   }
   if (keymapKind !== "keymap") {
-    issues.error(
+    const keymap = new Issues("keymap");
+    keymap.error(
       "wrong-kind",
-      "/keymap/kind",
+      "/kind",
       `render's second document must be a Keymap, not a ${keymapKind}.`,
     );
+    issues.push(...keymap.list);
   }
-  return issues.list;
+  return issues;
 }

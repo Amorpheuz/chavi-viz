@@ -54,6 +54,7 @@ describe("check", () => {
         {
           severity: "error",
           code: "layout-mismatch",
+          document: "keymap",
           path: "/layout",
           message: expect.stringContaining('"other"'),
         },
