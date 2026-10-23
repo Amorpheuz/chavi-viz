@@ -1,5 +1,11 @@
 export { check } from "./check.ts";
-export { ChaviError, type Issue, type IssueCode, type Result } from "./issues.ts";
+export {
+  ChaviError,
+  type DocumentKind,
+  type Issue,
+  type IssueCode,
+  type Result,
+} from "./issues.ts";
 export { render, type RenderOptions } from "./render/index.ts";
 export type {
   Binding,

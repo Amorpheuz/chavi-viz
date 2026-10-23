@@ -15,9 +15,13 @@ export interface KeyInput {
 
 /** One physical key on a Layout, with every default applied. */
 export interface Key {
+  /** Distance from the Layout's left edge, in key units. */
   x: number;
+  /** Distance from the Layout's top edge, in key units. */
   y: number;
+  /** Width in key units. */
   w: number;
+  /** Height in key units. */
   h: number;
 }
 
@@ -42,9 +46,13 @@ export interface LayoutInput {
 /** A Layout with every default applied, as {@link validate} returns it. */
 export interface Layout {
   kind: "layout";
+  /** The format's major version. */
   version: 1;
+  /** The handle Keymaps refer to. */
   id: string;
+  /** Human text, shown in the board's title. */
   name?: string;
+  /** Every Key, in the order Keymaps match their Bindings to. */
   keys: Key[];
 }
 
@@ -69,8 +77,11 @@ export interface LayerInput {
 
 /** A Layer with its Bindings normalised, as {@link check} returns it. */
 export interface Layer {
+  /** Unique within its Keymap. */
   id: string;
+  /** Shown on the Layer's tab and heading. */
   name?: string;
+  /** One Binding per Key, in the Layout's key order. */
   bindings: Binding[];
 }
 
@@ -95,9 +106,14 @@ export interface KeymapInput {
 /** A Keymap joined to its Layout and normalised, as {@link check} returns it. */
 export interface Keymap {
   kind: "keymap";
+  /** The format's major version. */
   version: 1;
+  /** A handle, and the default anchor root of the rendered board. */
   id: string;
+  /** Human text, shown in the board's title. */
   name?: string;
+  /** The `id` of the Layout this Keymap sits on. */
   layout: string;
+  /** Every Layer; the first is the base. */
   layers: Layer[];
 }

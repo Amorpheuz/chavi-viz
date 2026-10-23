@@ -18,6 +18,9 @@ export const issueCodes = [
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */
 export type IssueCode = (typeof issueCodes)[number];
 
+/** The two kinds of document, as their `kind` fields spell them. */
+export type DocumentKind = "layout" | "keymap";
+
 /** One problem found in a document. */
 export interface Issue {
   /** An error stops a document from rendering; a warning never does. */
@@ -28,7 +31,7 @@ export interface Issue {
    * and {@link check} set it, and {@link validate}, which takes one, leaves
    * it out.
    */
-  document?: "layout" | "keymap";
+  document?: DocumentKind;
   /** A JSON Pointer into the document as written, such as `/keys/3/w`. */
   path: string;
   /** A sentence for people. It may change between releases. */
@@ -63,14 +66,15 @@ export const count = (n: number, noun: string): string => `${n} ${noun}${n === 1
 /** Collects issues while a document is walked, naming it when given. */
 export class Issues {
   readonly list: Issue[] = [];
-  readonly #named: Pick<Issue, "document">;
+  /** `{ document }` when the issues name one, else empty, so every issue gets the same keys. */
+  readonly #document: Pick<Issue, "document">;
 
-  constructor(document?: Issue["document"]) {
-    this.#named = document === undefined ? {} : { document };
+  constructor(document?: DocumentKind) {
+    this.#document = document === undefined ? {} : { document };
   }
 
   error(code: IssueCode, path: string, message: string): void {
-    this.list.push({ severity: "error", code, ...this.#named, path, message });
+    this.list.push({ severity: "error", code, ...this.#document, path, message });
   }
 
   get failed(): boolean {

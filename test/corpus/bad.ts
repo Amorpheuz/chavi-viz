@@ -2,7 +2,7 @@
 // [code, path] pairs in order, and between them they produce every stable
 // code. The schema agreement tests will run over the same documents.
 
-import type { IssueCode } from "../../src/index.ts";
+import type { DocumentKind, IssueCode } from "../../src/index.ts";
 
 export interface BadDocument {
   name: string;
@@ -19,7 +19,7 @@ export interface BadPair {
   name: string;
   layout: unknown;
   keymap: unknown;
-  issues: [code: IssueCode, location: `${"layout" | "keymap"}#${string}`][];
+  issues: [code: IssueCode, location: `${DocumentKind}#${string}`][];
 }
 
 const layout = {
@@ -92,7 +92,7 @@ export const badDocuments: BadDocument[] = [
     issues: [["invalid-type", "/keys/0"]],
   },
   {
-    name: "a Key without a position",
+    name: "a Key without x or y",
     doc: { ...layout, keys: [{}] },
     issues: [
       ["missing-field", "/keys/0/x"],
@@ -109,7 +109,7 @@ export const badDocuments: BadDocument[] = [
     ],
   },
   {
-    name: "a Key with no size or an infinite position",
+    name: "a Key with no size or an infinite x",
     doc: { ...layout, keys: [{ x: Infinity, y: 0, w: 0, h: -1 }] },
     issues: [
       ["invalid-value", "/keys/0/x"],

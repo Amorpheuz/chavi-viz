@@ -1,19 +1,19 @@
 // Contract A: the render tree as one HTML string. Every piece of document
-// text passes through `text` or an attribute, so a Label can never become
-// markup.
+// text passes through `escape`, as content or as an attribute, so a Label
+// can never become markup.
 import type { BoardNode, GroupNode, KeyNode, LayerNode } from "./tree.ts";
 
 const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 
 /** Escapes text for use as element content or a double-quoted attribute value. */
-const text = (value: string): string => value.replace(/[&<>"]/g, (c) => entities[c]!);
+const escape = (value: string): string => value.replace(/[&<>"]/g, (c) => entities[c]!);
 
 type Attributes = Record<string, string | number | boolean | undefined>;
 
 function attributes(attrs: Attributes): string {
   return Object.entries(attrs)
     .filter(([, value]) => value !== undefined && value !== false)
-    .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${text(String(value))}"`))
+    .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${escape(String(value))}"`))
     .join("");
 }
 
@@ -32,10 +32,10 @@ export function boardHtml(board: BoardNode): string {
   const title = element(
     `h${headingLevel}`,
     { class: "chavi-title", id: `${id}-title` },
-    `${element("span", { class: "chavi-layout-name" }, text(board.layoutName))} ${element(
+    `${element("span", { class: "chavi-layout-name" }, escape(board.layoutName))} ${element(
       "span",
       { class: "chavi-keymap-name" },
-      text(board.keymapName),
+      escape(board.keymapName),
     )}`,
   );
   const layers = element(
@@ -62,7 +62,7 @@ function layerHtml(board: BoardNode, layer: LayerNode): string {
       value: layer.id,
       checked: layer.checked,
     })}>` +
-    element("label", { class: "chavi-tab", for: radio }, text(layer.name)) +
+    element("label", { class: "chavi-tab", for: radio }, escape(layer.name)) +
     element(
       "section",
       {
@@ -74,7 +74,7 @@ function layerHtml(board: BoardNode, layer: LayerNode): string {
       element(
         heading,
         { class: "chavi-layer-title", id: `${radio}-title` },
-        text(`${layer.name} layer`),
+        escape(`${layer.name} layer`),
       ) +
         element(
           "div",
@@ -100,6 +100,6 @@ function keyHtml(key: KeyNode): string {
   return element(
     "li",
     { class: "chavi-key", style: properties({ x: key.x, y: key.y, w: key.w, h: key.h }) },
-    element("span", { class: "chavi-tap" }, text(key.tap)),
+    element("span", { class: "chavi-tap" }, escape(key.tap)),
   );
 }

@@ -42,7 +42,7 @@ describe("check", () => {
     });
   });
 
-  test("the fixture board fits", () => {
+  test("the numpad's Keymap fits its Layout", () => {
     expect(check(layoutOf(numpad.layout), numpad.keymap).ok).toBe(true);
   });
 

@@ -4,9 +4,8 @@ import type { Keymap, KeymapInput, Layout } from "./types.ts";
 /**
  * Joins a Keymap to its Layout: the Keymap must name the Layout, and every
  * Layer must hold one Binding per Key. Both documents should already have
- * passed {@link validate}. Every issue points into the Keymap, with
- * `document: "keymap"`. On success the
- * Keymap comes back normalised.
+ * passed {@link validate}. Every issue points into the Keymap, so each has
+ * `document: "keymap"`. On success the Keymap comes back normalised.
  */
 export function check(layout: Layout, keymap: KeymapInput): Result<Keymap> {
   const issues = new Issues("keymap");

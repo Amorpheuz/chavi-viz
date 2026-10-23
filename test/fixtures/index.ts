@@ -1,4 +1,4 @@
-// Test boards, written by hand for this repo and MIT like the rest of it.
+// Test Layouts and Keymaps, written by hand for this repo and MIT like the rest of it.
 // JSON loses the literal types of `kind` and `version`, hence the casts.
 import type { KeymapInput, LayoutInput } from "../../src/index.ts";
 import numpadKeymap from "./numpad/numpad.keymap.json" with { type: "json" };

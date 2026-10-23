@@ -1,5 +1,5 @@
 import { check } from "../check.ts";
-import { ChaviError, Issues, type Issue } from "../issues.ts";
+import { ChaviError, Issues, type DocumentKind, type Issue } from "../issues.ts";
 import type { KeymapInput, LayoutInput } from "../types.ts";
 import { validate } from "../validate.ts";
 import { boardHtml } from "./html.ts";
@@ -16,8 +16,14 @@ export interface RenderOptions {
 
 /** Names the document a validate issue points into, since render takes two. */
 const within =
-  (document: "layout" | "keymap") =>
-  (issue: Issue): Issue => ({ ...issue, document });
+  (document: DocumentKind) =>
+  ({ severity, code, path, message }: Issue): Issue => ({
+    severity,
+    code,
+    document,
+    path,
+    message,
+  });
 
 /**
  * Renders a Layout and a Keymap on it to one HTML string, ready to insert
