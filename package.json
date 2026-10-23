@@ -1,0 +1,44 @@
+{
+  "name": "chavi-viz",
+  "version": "0.0.0",
+  "description": "Render a keyboard's layout and keymap as accessible, no-JavaScript HTML.",
+  "license": "MIT",
+  "author": "Yash Dave",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Amorpheuz/chavi-viz.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "test": "vp test",
+    "prepack": "vp pack",
+    "prepare": "vp config"
+  },
+  "devDependencies": {
+    "@kcf-hub/kle-serial": "0.17.0",
+    "@types/node": "^24.19.2",
+    "@vitest/browser-playwright": "catalog:",
+    "axe-core": "4.14.0",
+    "playwright": "1.64.1",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@11.28.5"
+}

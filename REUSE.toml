@@ -1,0 +1,10 @@
+version = 1
+
+# Everything is MIT unless a later annotation says otherwise. GPL fixture
+# definitions get their own annotation, with `precedence = "override"` and
+# their licence text in LICENSES/, when the first one lands.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Yash Dave"
+SPDX-License-Identifier = "MIT"
