@@ -18,7 +18,8 @@ overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
   # @types/node 22 asks for undici-types ~6.21.0, which has no provenance and
-  # fails trustPolicy. The latest 6.x does, and still describes Node 22's undici.
+  # fails trustPolicy. 6.29.1 has provenance and is the undici that Node
+  # 22.23.4, the engines floor, bundles; move the two together.
   undici-types@6: 6.29.1
 
 # The aliased core reports its own version, not Vite's.
