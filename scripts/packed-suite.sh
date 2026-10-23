@@ -6,12 +6,17 @@
 set -eu
 
 usage='usage: scripts/packed-suite.sh <chavi-viz-x.y.z.tgz> <node|bun|deno>'
-tarball=$(realpath "${1:?$usage}")
+tarball=${1:?$usage}
 runtime=${2:?$usage}
 case $runtime in
   node | bun | deno) ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
+if [ ! -f "$tarball" ]; then
+  echo "no such tarball: $tarball" >&2
+  exit 2
+fi
+tarball=$(realpath "$tarball")
 suite=$(realpath "$(dirname "$0")/../test/packed")
 
 dir=$(mktemp -d)
