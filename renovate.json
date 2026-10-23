@@ -13,6 +13,21 @@
         "vitest",
         "@vitest/browser-playwright"
       ]
+    },
+    {
+      "description": "Node's types follow the engines floor (Node 22). Raise this with engines.node.",
+      "matchPackageNames": ["@types/node"],
+      "allowedVersions": "22.x"
+    },
+    {
+      "description": "The undici-types override is the undici the Node 22 floor bundles. Raise this with engines.node.",
+      "matchPackageNames": ["undici-types"],
+      "allowedVersions": "6.x"
+    },
+    {
+      "description": "The spec names pnpm 11. Moving to 12 is a decision, not an update.",
+      "matchPackageNames": ["pnpm"],
+      "allowedVersions": "11.x"
     }
   ]
 }
