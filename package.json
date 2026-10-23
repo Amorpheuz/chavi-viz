@@ -31,7 +31,6 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
-    "@kcf-hub/kle-serial": "0.17.0",
     "@types/node": "^24.19.2",
     "@vitest/browser-playwright": "catalog:",
     "axe-core": "4.14.0",
