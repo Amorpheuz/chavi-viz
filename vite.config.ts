@@ -1,0 +1,120 @@
+import { builtinModules, createRequire } from "node:module";
+
+import { defineConfig } from "vite-plus";
+import { playwright } from "vite-plus/test/browser-playwright";
+
+// Vite+ pins Vitest exactly. The Playwright provider and the overrides in
+// pnpm-workspace.yaml must match that pin, and an update bot can't know it,
+// so every `vp` command refuses to run once they drift apart.
+function assertToolchainMatchesVitePlus(): void {
+  const fromRoot = createRequire(import.meta.url);
+  const fromVitePlus = createRequire(fromRoot.resolve("vite-plus/package.json"));
+  const fromVitest = createRequire(fromVitePlus.resolve("vitest/package.json"));
+  const fromProvider = createRequire(fromRoot.resolve("@vitest/browser-playwright/package.json"));
+  const version = (load: NodeJS.Require, name: string): string =>
+    (load(`${name}/package.json`) as { version: string }).version;
+  const core = fromVitest("vite/package.json") as { name: string; version: string };
+  const pins = (fromRoot("vite-plus/package.json") as { dependencies: Record<string, string> })
+    .dependencies;
+
+  const found = {
+    vitest: version(fromVitePlus, "vitest"),
+    "@vitest/browser-playwright": version(fromRoot, "@vitest/browser-playwright"),
+    "the provider's vitest": version(fromProvider, "vitest"),
+  };
+  const drift = Object.entries(found).filter(([, actual]) => actual !== pins.vitest);
+  if (`npm:${core.name}@${core.version}` !== pins.vite) {
+    drift.push(["vite", `npm:${core.name}@${core.version}`]);
+  }
+  if (drift.length > 0) {
+    const list = drift.map(([name, actual]) => `${name} is ${actual}`).join(", ");
+    throw new Error(
+      `Vite+ pins vitest ${pins.vitest} and vite ${pins.vite}, but ${list}. ` +
+        "Update the catalog in pnpm-workspace.yaml to match vite-plus.",
+    );
+  }
+}
+assertToolchainMatchesVitePlus();
+
+// The package runs in Workers and browsers as well as Node, so outside the
+// CLI and the packed suite it may not reach for Node's modules or globals.
+// vite.config.ts is exempt too: it is build tooling and only runs in Node.
+const nodeOnlyMessage = "Node-only; the package must stay runtime-neutral.";
+const nodeModules = builtinModules.filter((name) => !name.startsWith("_"));
+const nodeGlobals = [
+  "Buffer",
+  "process",
+  "global",
+  "require",
+  "module",
+  "exports",
+  "__dirname",
+  "__filename",
+  "setImmediate",
+  "clearImmediate",
+];
+
+export default defineConfig({
+  staged: {
+    "*": "vp check --fix",
+  },
+  pack: {
+    entry: ["src/index.ts"],
+    format: "esm",
+    platform: "neutral",
+    dts: true,
+  },
+  fmt: {},
+  lint: {
+    ignorePatterns: ["dist/**"],
+    options: {
+      typeAware: true,
+      typeCheck: true,
+    },
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: nodeModules.map((name) => ({ name, message: nodeOnlyMessage })),
+          patterns: [{ group: ["node:*"], message: nodeOnlyMessage }],
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        ...nodeGlobals.map((name) => ({ name, message: nodeOnlyMessage })),
+      ],
+    },
+    overrides: [
+      {
+        files: ["src/cli/**", "test/packed/**", "vite.config.ts"],
+        rules: {
+          "no-restricted-imports": "off",
+          "no-restricted-globals": "off",
+        },
+      },
+    ],
+  },
+  test: {
+    projects: [
+      {
+        test: {
+          name: "unit",
+          include: ["test/unit/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+      {
+        test: {
+          name: "browser",
+          include: ["test/browser/**/*.test.ts"],
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
+          },
+        },
+      },
+    ],
+  },
+});
