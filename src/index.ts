@@ -1,7 +1,16 @@
-/**
- * Proves the build, the exports map and every test suite reach the package.
- * The first rendering ticket replaces it with the real API.
- */
-export function placeholder(): string {
-  return "chavi-viz";
-}
+export { check } from "./check.ts";
+export { ChaviError, type Issue, type IssueCode, type Result } from "./issues.ts";
+export { render, type RenderOptions } from "./render/index.ts";
+export type {
+  Binding,
+  BindingInput,
+  Key,
+  KeyInput,
+  Keymap,
+  KeymapInput,
+  Layer,
+  LayerInput,
+  Layout,
+  LayoutInput,
+} from "./types.ts";
+export { validate } from "./validate.ts";
