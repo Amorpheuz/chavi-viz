@@ -12,6 +12,12 @@ export interface RenderOptions {
    * visually hidden heading one level down. Defaults to 2.
    */
   headingLevel?: HeadingLevel;
+  /**
+   * The anchor root every id on the board grows from: non-empty, with no
+   * whitespace. Defaults to the Keymap's `id`. Give each board on a page its
+   * own, so that two copies of one Keymap never share ids or Layer radios.
+   */
+  id?: string;
 }
 
 /** Names the document a validate issue points into, since render takes two. */
@@ -43,6 +49,12 @@ export function render(
   if (![1, 2, 3, 4, 5].includes(headingLevel)) {
     throw new RangeError(`headingLevel must be a whole number from 1 to 5, not ${headingLevel}.`);
   }
+  const id: unknown = options.id;
+  if (id !== undefined && (typeof id !== "string" || id === "" || /\s/.test(id))) {
+    throw new RangeError(
+      `id must be non-empty and contain no whitespace, not ${JSON.stringify(id)}.`,
+    );
+  }
 
   const layoutResult = validate(layout);
   const keymapResult = validate(keymap);
@@ -64,7 +76,9 @@ export function render(
   issues.push(...joined.issues);
   if (!joined.ok) throw new ChaviError(issues);
 
-  return boardHtml(buildTree(layoutResult.value, joined.value, headingLevel));
+  return boardHtml(
+    buildTree(layoutResult.value, joined.value, { id: id ?? joined.value.id, headingLevel }),
+  );
 }
 
 function wrongKind(layoutKind: string, keymapKind: string): Issue[] {

@@ -11,6 +11,11 @@ export interface KeyInput {
   w?: number;
   /** Height in key units. Defaults to 1. */
   h?: number;
+  /**
+   * A handle unique within the Layout, such as `j` or `lthumb1`, that keyed
+   * Bindings name the Key by: non-empty, with no whitespace.
+   */
+  id?: string;
 }
 
 /** One physical key on a Layout, with every default applied. */
@@ -23,6 +28,8 @@ export interface Key {
   w: number;
   /** Height in key units. */
   h: number;
+  /** A handle unique within the Layout, which keyed Bindings name the Key by. */
+  id?: string;
 }
 
 /**
@@ -56,13 +63,31 @@ export interface Layout {
   keys: Key[];
 }
 
-/** A Binding as written: a bare string is the Label shown on a tap. */
-export type BindingInput = string;
+/**
+ * A Binding as written. A bare string is the Label shown on a tap. `null` is
+ * transparent: the Key falls through to the Layer below, and the board draws
+ * it as its base Binding. It is an error on the base Layer. `{ none: true }`
+ * does nothing.
+ */
+export type BindingInput = string | null | NoneBinding;
 
-/** What one Key does on one Layer. */
-export interface Binding {
+/** What one Key does on one Layer: a tap, transparent or none. */
+export type Binding = TapBinding | TransparentBinding | NoneBinding;
+
+/** A Binding that shows a Label for a tap. */
+export interface TapBinding {
   /** The Label shown for a tap, as plain text. */
   tap: string;
+}
+
+/** A Binding that falls through to the Layer below. Never on the base Layer. */
+export interface TransparentBinding {
+  transparent: true;
+}
+
+/** A Binding that does nothing. */
+export interface NoneBinding {
+  none: true;
 }
 
 /** A Layer as written. */
@@ -71,8 +96,11 @@ export interface LayerInput {
   id: string;
   /** Shown on the Layer's tab and heading. Defaults to `id` there. */
   name?: string;
-  /** One Binding per Key, in the Layout's key order. */
-  bindings: BindingInput[];
+  /**
+   * One Binding per Key in the Layout's key order, or an object keyed by Key
+   * `id` in which every Key left out is transparent.
+   */
+  bindings: BindingInput[] | Record<string, BindingInput>;
 }
 
 /** A Layer with its Bindings normalised, as {@link check} returns it. */

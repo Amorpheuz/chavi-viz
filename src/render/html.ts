@@ -99,7 +99,15 @@ function groupHtml(group: GroupNode): string {
 function keyHtml(key: KeyNode): string {
   return element(
     "li",
-    { class: "chavi-key", style: properties({ x: key.x, y: key.y, w: key.w, h: key.h }) },
-    element("span", { class: "chavi-tap" }, escape(key.tap)),
+    {
+      class: "chavi-key",
+      "data-binding": key.binding,
+      "aria-hidden": key.binding === undefined ? undefined : "true",
+      style: properties({ x: key.x, y: key.y, w: key.w, h: key.h }),
+    },
+    (key.tap === undefined ? "" : element("span", { class: "chavi-tap" }, escape(key.tap))) +
+      (key.on === undefined
+        ? ""
+        : element("span", { class: "chavi-sr" }, escape(`, on ${key.on}`))),
   );
 }

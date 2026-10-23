@@ -1,7 +1,7 @@
 // The render tree: what a board shows, in key units and plain text, before
 // any markup. HTML is one way to draw it; a later SVG renderer can reuse it.
 // It is internal and never exported.
-import type { Keymap, Layout } from "../types.ts";
+import type { Binding, Keymap, Layout } from "../types.ts";
 
 export interface BoardNode {
   /** The anchor root every id on the board grows from. */
@@ -38,20 +38,30 @@ export interface KeyNode {
   y: number;
   w: number;
   h: number;
-  tap: string;
+  /** Set on a Key that falls through or does nothing; such a Key is hidden from a screen reader. */
+  binding?: "transparent" | "none";
+  /** The Label drawn, if any. A transparent Key draws its base Binding's. */
+  tap?: string;
+  /** On an upper Layer, the spoken Label of the base Key this one sits on. */
+  on?: string;
 }
 
 /** Rounds to a thousandth of a key unit, so floating-point noise never reaches the markup. */
 const round = (n: number): number => Math.round(n * 1000) / 1000 || 0;
 
-export function buildTree(layout: Layout, keymap: Keymap, headingLevel: HeadingLevel): BoardNode {
+export function buildTree(
+  layout: Layout,
+  keymap: Keymap,
+  { id, headingLevel }: Pick<BoardNode, "id" | "headingLevel">,
+): BoardNode {
+  const base = keymap.layers[0]!.bindings;
   const left = Math.min(...layout.keys.map((key) => key.x));
   const top = Math.min(...layout.keys.map((key) => key.y));
   const w = Math.max(...layout.keys.map((key) => key.x + key.w)) - left;
   const h = Math.max(...layout.keys.map((key) => key.y + key.h)) - top;
 
   return {
-    id: keymap.id,
+    id,
     headingLevel,
     layoutName: layout.name ?? layout.id,
     keymapName: keymap.name ?? keymap.id,
@@ -70,10 +80,25 @@ export function buildTree(layout: Layout, keymap: Keymap, headingLevel: HeadingL
             y: round(key.y - top),
             w: round(key.w),
             h: round(key.h),
-            tap: layer.bindings[k]!.tap,
+            ...face(layer.bindings[k]!, base[k]!, i > 0),
           })),
         },
       ],
     })),
   };
+}
+
+/**
+ * What a Key shows on one Layer, given the base Binding beneath it. The base
+ * Layer is never transparent, so a transparent Key draws the base Binding.
+ */
+function face(
+  binding: Binding,
+  base: Binding,
+  upper: boolean,
+): Pick<KeyNode, "binding" | "tap" | "on"> {
+  if ("none" in binding) return { binding: "none" };
+  if ("transparent" in binding)
+    return { binding: "transparent", ...("tap" in base ? { tap: base.tap } : {}) };
+  return { tap: binding.tap, ...(upper && "tap" in base ? { on: base.tap } : {}) };
 }

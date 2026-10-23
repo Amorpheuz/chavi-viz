@@ -18,5 +18,8 @@ export type {
   LayerInput,
   Layout,
   LayoutInput,
+  NoneBinding,
+  TapBinding,
+  TransparentBinding,
 } from "./types.ts";
 export { validate } from "./validate.ts";

@@ -3,6 +3,8 @@ import { builtinModules, createRequire } from "node:module";
 import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
 
+import { clickWithoutScripts } from "./test/commands.ts";
+
 // Vite+ pins Vitest exactly. The Playwright provider and the overrides in
 // pnpm-workspace.yaml must match that pin, and an update bot can't know it,
 // so every `vp` command refuses to run once they drift apart.
@@ -119,6 +121,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
+            commands: { clickWithoutScripts },
             instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
           },
         },

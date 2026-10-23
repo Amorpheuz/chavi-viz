@@ -11,8 +11,10 @@ export const issueCodes = [
   "unsupported-version",
   "empty-list",
   "duplicate-id",
+  "transparent-on-base",
   "layout-mismatch",
   "binding-count-mismatch",
+  "unknown-key",
 ] as const;
 
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */
@@ -59,6 +61,10 @@ export class ChaviError extends Error {
     this.issues = issues;
   }
 }
+
+/** A JSON Pointer reference token: `~` and `/` in a field name escaped as RFC 6901 says. */
+export const pointerToken = (name: string): string =>
+  name.replaceAll("~", "~0").replaceAll("/", "~1");
 
 /** "1 Key", "2 Keys". */
 export const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;

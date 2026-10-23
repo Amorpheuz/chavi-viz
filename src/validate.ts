@@ -1,5 +1,5 @@
-import { Issues, type Result } from "./issues.ts";
-import type { Key, KeymapInput, LayerInput, Layout } from "./types.ts";
+import { Issues, pointerToken, type Result } from "./issues.ts";
+import type { BindingInput, Key, KeymapInput, LayerInput, Layout } from "./types.ts";
 
 type Fields = Record<string, unknown>;
 
@@ -52,8 +52,9 @@ function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | unde
   const named = name === undefined ? {} : { name };
 
   if (kind === "layout") {
+    const keyIds = new Set<string>();
     const keys = readList(doc, "keys", "", issues)?.map((key, i) =>
-      readKey(key, `/keys/${i}`, issues),
+      readKey(key, `/keys/${i}`, keyIds, issues),
     );
     if (id === undefined || keys === undefined || keys.includes(undefined)) return undefined;
     return { kind, version: 1, id, ...named, keys: keys as Key[] };
@@ -62,7 +63,7 @@ function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | unde
   const layout = readId(doc, "layout", "", issues);
   const seen = new Set<string>();
   const layers = readList(doc, "layers", "", issues)?.map((layer, i) =>
-    readLayer(layer, `/layers/${i}`, seen, issues),
+    readLayer(layer, `/layers/${i}`, i === 0, seen, issues),
   );
   if (
     id === undefined ||
@@ -99,7 +100,7 @@ function readVersion(doc: Fields, issues: Issues): boolean {
   return true;
 }
 
-function readKey(key: unknown, path: string, issues: Issues): Key | undefined {
+function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues): Key | undefined {
   if (!isFields(key)) {
     issues.error("invalid-type", path, "A Key must be an object.");
     return undefined;
@@ -108,13 +109,21 @@ function readKey(key: unknown, path: string, issues: Issues): Key | undefined {
   const y = readCoordinate(key, "y", path, issues);
   const w = readSize(key, "w", path, issues);
   const h = readSize(key, "h", path, issues);
+  const id = key.id === undefined ? undefined : readId(key, "id", path, issues);
+  if (id !== undefined) {
+    if (seen.has(id))
+      issues.error("duplicate-id", `${path}/id`, `Another Key already has the id "${id}".`);
+    seen.add(id);
+  }
   if (x === undefined || y === undefined || w === undefined || h === undefined) return undefined;
-  return { x, y, w, h };
+  if (key.id !== undefined && id === undefined) return undefined;
+  return { x, y, w, h, ...(id === undefined ? {} : { id }) };
 }
 
 function readLayer(
   layer: unknown,
   path: string,
+  base: boolean,
   seen: Set<string>,
   issues: Issues,
 ): LayerInput | undefined {
@@ -129,40 +138,84 @@ function readLayer(
     seen.add(id);
   }
   const name = readOptionalString(layer, "name", path, issues);
-  const bindings = readBindings(layer, path, issues);
+  const bindings = readBindings(layer, path, base, issues);
   if (id === undefined || bindings === undefined) return undefined;
   return { id, ...(name === undefined ? {} : { name }), bindings };
 }
 
-function readBindings(layer: Fields, path: string, issues: Issues): string[] | undefined {
+/** A list in key order, or an object keyed by Key id; check joins either to the Layout. */
+function readBindings(
+  layer: Fields,
+  path: string,
+  base: boolean,
+  issues: Issues,
+): LayerInput["bindings"] | undefined {
   const bindings = layer.bindings;
+  const at = `${path}/bindings`;
   if (bindings === undefined) {
-    issues.error("missing-field", `${path}/bindings`, "A Layer needs its Bindings, one per Key.");
+    issues.error("missing-field", at, "A Layer needs its Bindings, one per Key.");
     return undefined;
   }
-  if (!Array.isArray(bindings)) {
+  if (Array.isArray(bindings)) {
+    // Array.from turns a hole in a sparse array into undefined, which map
+    // would otherwise skip.
+    const list = Array.from(bindings as unknown[], (binding, i) =>
+      readBinding(binding, `${at}/${i}`, base, issues),
+    );
+    return list.includes(undefined) ? undefined : (list as BindingInput[]);
+  }
+  if (isFields(bindings)) {
+    const entries = Object.entries(bindings).map(
+      ([key, binding]) =>
+        [key, readBinding(binding, `${at}/${pointerToken(key)}`, base, issues)] as const,
+    );
+    return entries.some(([, binding]) => binding === undefined)
+      ? undefined
+      : (Object.fromEntries(entries) as Record<string, BindingInput>);
+  }
+  issues.error(
+    "invalid-type",
+    at,
+    '"bindings" must be a list in key order, or an object keyed by Key id.',
+  );
+  return undefined;
+}
+
+/**
+ * A Label, `null` for transparent, or `{ none: true }`. Returns undefined
+ * only when the Binding has an error, since `null` is itself a Binding.
+ */
+function readBinding(
+  binding: unknown,
+  path: string,
+  base: boolean,
+  issues: Issues,
+): BindingInput | undefined {
+  if (typeof binding === "string") return binding;
+  if (binding === null) {
+    if (!base) return null;
     issues.error(
-      "invalid-type",
-      `${path}/bindings`,
-      '"bindings" must be a list, one per Key in key order.',
+      "transparent-on-base",
+      path,
+      "The base Layer has nothing below it to fall through to, so its Bindings can't be transparent.",
     );
     return undefined;
   }
-  let ok = true;
-  // Array.from turns a hole in a sparse array into undefined, which forEach
-  // would otherwise skip.
-  const list: unknown[] = Array.from(bindings);
-  list.forEach((binding, i) => {
-    if (typeof binding !== "string") {
-      issues.error(
-        "invalid-type",
-        `${path}/bindings/${i}`,
-        "A Binding must be a string, the Label shown on a tap.",
-      );
-      ok = false;
-    }
-  });
-  return ok ? (list as string[]) : undefined;
+  if (isFields(binding) && "none" in binding) {
+    if (binding.none === true) return { none: true };
+    issues.error(
+      "invalid-value",
+      `${path}/none`,
+      '"none" can only be true. A Key that does something needs a Label.',
+    );
+    return undefined;
+  }
+  issues.error(
+    "invalid-type",
+    path,
+    'A Binding must be a Label, null for transparent, or { "none": true }.',
+  );
+  return undefined;
 }
 
 /** A required array with at least one item. */

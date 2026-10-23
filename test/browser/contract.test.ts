@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import { numpad } from "../fixtures/index.ts";
+import { numpad, numpadNav } from "../fixtures/index.ts";
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = html;
@@ -88,6 +88,160 @@ describe("the Layer", () => {
     const heading = board.querySelector(".chavi-layer > :first-child")!;
     expect(heading.matches("h3.chavi-layer-title#numpad-main-layer-base-title")).toBe(true);
     expect(heading.textContent).toBe("Base layer");
+  });
+});
+
+describe("several Layers", () => {
+  test("each get a radio, a tab and a section, in Layer order, with only the base checked", () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    const layers = board.querySelector(".chavi-layers")!;
+    expect(style(layers, "--chavi-layers")).toBe("3");
+    expect(
+      [...layers.children].map((el) => {
+        if (el instanceof HTMLInputElement) return `radio ${el.id} ${el.name} ${el.checked}`;
+        if (el instanceof HTMLLabelElement) return `tab ${el.htmlFor} ${el.textContent}`;
+        return `${el.className} ${el.getAttribute("aria-labelledby")}`;
+      }),
+    ).toEqual([
+      "radio numpad-nav-layer-base numpad-nav-layer true",
+      "tab numpad-nav-layer-base Base",
+      "chavi-layer numpad-nav-layer-base-title",
+      "radio numpad-nav-layer-nav numpad-nav-layer false",
+      "tab numpad-nav-layer-nav Nav",
+      "chavi-layer numpad-nav-layer-nav-title",
+      "radio numpad-nav-layer-fn numpad-nav-layer false",
+      "tab numpad-nav-layer-fn Fn",
+      "chavi-layer numpad-nav-layer-fn-title",
+    ]);
+    expect([...board.querySelectorAll(".chavi-layer-title")].map((h) => h.textContent)).toEqual([
+      "Base layer",
+      "Nav layer",
+      "Fn layer",
+    ]);
+  });
+
+  test("the id option sets the anchor root every id grows from", () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap, { id: "pad-2" }));
+    expect(board.id).toBe("pad-2");
+    expect(board.getAttribute("aria-labelledby")).toBe("pad-2-title");
+    expect(board.querySelector(".chavi-title")!.id).toBe("pad-2-title");
+    const radios = [...board.querySelectorAll<HTMLInputElement>(".chavi-switch")];
+    expect(radios.map((radio) => [radio.name, radio.id])).toEqual([
+      ["pad-2-layer", "pad-2-layer-base"],
+      ["pad-2-layer", "pad-2-layer-nav"],
+      ["pad-2-layer", "pad-2-layer-fn"],
+    ]);
+    expect([...board.querySelectorAll(".chavi-tab")].map((tab) => tab.getAttribute("for"))).toEqual(
+      radios.map((radio) => radio.id),
+    );
+    expect([...board.querySelectorAll(".chavi-layer-title")].map((title) => title.id)).toEqual([
+      "pad-2-layer-base-title",
+      "pad-2-layer-nav-title",
+      "pad-2-layer-fn-title",
+    ]);
+  });
+});
+
+describe("transparent and none Keys", () => {
+  const keysOf = (layer: string) => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    return [...board.querySelectorAll(`.chavi-layer[data-layer=${layer}] .chavi-key`)];
+  };
+  /** Each Key as what it draws, its hidden text, and its data-binding and aria-hidden. */
+  const described = (key: Element) => [
+    key.querySelector(":scope > .chavi-tap")?.textContent ?? null,
+    key.querySelector(":scope > .chavi-sr")?.textContent ?? null,
+    key.getAttribute("data-binding"),
+    key.getAttribute("aria-hidden"),
+  ];
+
+  test("a transparent Key is drawn as the base Binding it falls through to, hidden", () => {
+    const keys = keysOf("nav");
+    expect(described(keys[0]!)).toEqual(["Num", null, "transparent", "true"]);
+    expect(described(keys[7]!)).toEqual(["+", null, "transparent", "true"]);
+  });
+
+  test("a none Key is empty and hidden", () => {
+    expect(described(keysOf("nav")[9]!)).toEqual([null, null, "none", "true"]);
+    expect(keysOf("nav")[9]!.childNodes).toHaveLength(0);
+  });
+
+  test("a transparent Key over a none base Key is empty too", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+      ],
+    };
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      layers: [
+        { id: "base", bindings: ["A", { none: true }] },
+        { id: "fn", bindings: ["F1", null] },
+      ],
+    };
+    const key = mount(render(layout, keymap)).querySelectorAll("[data-layer=fn] .chavi-key")[1]!;
+    expect(described(key)).toEqual([null, null, "transparent", "true"]);
+  });
+
+  test("keyed and listed Layers draw the same", () => {
+    expect(keysOf("fn").map(described)).toEqual([
+      ["Esc", ", on Num", null, null],
+      ["/", null, "transparent", "true"],
+      ["*", null, "transparent", "true"],
+      ["Bksp", ", on -", null, null],
+      ...["7", "8", "9", "+", "4", "5", "6", "1", "2", "3"].map((tap) => [
+        tap,
+        null,
+        "transparent",
+        "true",
+      ]),
+      ["Tab", ", on Enter", null, null],
+      [null, null, "none", "true"],
+      [".", null, "transparent", "true"],
+    ]);
+  });
+});
+
+describe("position on upper Layers", () => {
+  test("each Key names the base Key it sits on by that Key's Label, in hidden text", () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    const nav = [...board.querySelectorAll("[data-layer=nav] .chavi-key:not([aria-hidden])")];
+    expect(nav.map((key) => key.textContent)).toEqual([
+      "Home, on 7",
+      "↑, on 8",
+      "PgUp, on 9",
+      "←, on 4",
+      "→, on 6",
+      "End, on 1",
+      "↓, on 2",
+      "PgDn, on 3",
+      "Ins, on 0",
+      "Del, on .",
+    ]);
+    expect(nav[1]!.querySelector(".chavi-sr")?.textContent).toBe(", on 8");
+  });
+
+  test("base Keys say nothing more, and nor does a Key over a none base Key", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+      ],
+    };
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      layers: [
+        { id: "base", bindings: ["A", { none: true }] },
+        { id: "fn", bindings: ["F1", "F2"] },
+      ],
+    };
+    const board = mount(render(layout, keymap));
+    expect(board.querySelectorAll("[data-layer=base] .chavi-sr")).toHaveLength(0);
+    const fn = [...board.querySelectorAll("[data-layer=fn] .chavi-key")];
+    expect(fn.map((key) => key.textContent)).toEqual(["F1, on A", "F2"]);
   });
 });
 
