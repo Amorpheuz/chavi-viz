@@ -1,0 +1,50 @@
+import { describe, expect, test } from "vite-plus/test";
+
+import {
+  ChaviError,
+  render,
+  validate,
+  type Issue,
+  type KeymapInput,
+  type LayoutInput,
+} from "../../src/index.ts";
+import { issueCodes } from "../../src/issues.ts";
+import { badDocuments, badPairs } from "../corpus/bad.ts";
+
+const pairs = (issues: { code: string; path: string }[]) =>
+  issues.map(({ code, path }): [string, string] => [code, path]);
+
+/** Issues from render, each as its code and `document#path`. */
+const located = (issues: readonly Issue[]) =>
+  issues.map(({ code, document, path }): [string, string] => [code, `${document}#${path}`]);
+
+function renderPair(layout: unknown, keymap: unknown): ChaviError {
+  if (!validate(layout).ok || !validate(keymap).ok)
+    throw new Error("a bad pair must hold two valid documents");
+  try {
+    render(layout as LayoutInput, keymap as KeymapInput);
+  } catch (error) {
+    if (error instanceof ChaviError) return error;
+    throw error;
+  }
+  throw new Error("expected render to throw");
+}
+
+describe("each known-bad document produces exactly its issues", () => {
+  test.each(badDocuments)("$name", ({ doc, issues }) => {
+    const result = validate(doc);
+    expect(result.ok).toBe(false);
+    expect(pairs(result.issues)).toEqual(issues);
+  });
+
+  test.each(badPairs)("$name", ({ layout, keymap, issues }) => {
+    expect(located(renderPair(layout, keymap).issues)).toEqual(issues);
+  });
+});
+
+test("every stable code is produced by at least one known-bad document", () => {
+  const produced = new Set(
+    [...badDocuments, ...badPairs].flatMap((c) => c.issues.map(([code]) => code)),
+  );
+  expect(issueCodes.filter((code) => !produced.has(code))).toEqual([]);
+});

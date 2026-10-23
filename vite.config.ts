@@ -63,8 +63,14 @@ export default defineConfig({
     format: "esm",
     platform: "neutral",
     dts: true,
+    // Stylesheets ship unprocessed.
+    copy: ["src/base.css"],
   },
-  fmt: {},
+  fmt: {
+    // Golden pages are snapshots: render writes them, and a reformat would
+    // fail the comparison.
+    ignorePatterns: ["test/golden/*.html"],
+  },
   lint: {
     ignorePatterns: ["dist/**"],
     options: {
@@ -104,6 +110,8 @@ export default defineConfig({
         },
       },
       {
+        // Pre-bundled up front, so Vite never reloads a test run to add them.
+        optimizeDeps: { include: ["axe-core", "vite-plus/test/browser"] },
         test: {
           name: "browser",
           include: ["test/browser/**/*.test.ts"],

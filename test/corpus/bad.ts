@@ -1,0 +1,223 @@
+// The known-bad corpus. Each document produces exactly the issues listed, as
+// [code, path] pairs in order, and between them they produce every stable
+// code. The schema agreement tests will run over the same documents.
+
+import type { DocumentKind, IssueCode } from "../../src/index.ts";
+
+export interface BadDocument {
+  name: string;
+  doc: unknown;
+  issues: [code: IssueCode, path: string][];
+}
+
+/**
+ * A Layout and a Keymap that are each valid but can't render together. They
+ * go through render, and each issue is written `document#path`, the
+ * document it names and the pointer into that document.
+ */
+export interface BadPair {
+  name: string;
+  layout: unknown;
+  keymap: unknown;
+  issues: [code: IssueCode, location: `${DocumentKind}#${string}`][];
+}
+
+const layout = {
+  kind: "layout",
+  version: 1,
+  id: "pair",
+  keys: [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+  ],
+};
+const keymap = {
+  kind: "keymap",
+  version: 1,
+  id: "pair-main",
+  layout: "pair",
+  layers: [{ id: "base", bindings: ["A", "B"] }],
+};
+
+export const badDocuments: BadDocument[] = [
+  { name: "not an object", doc: "layout", issues: [["invalid-type", ""]] },
+  { name: "an array", doc: [layout], issues: [["invalid-type", ""]] },
+  { name: "no kind", doc: { ...layout, kind: undefined }, issues: [["missing-field", "/kind"]] },
+  {
+    name: "a kind that isn't a string",
+    doc: { ...layout, kind: 1 },
+    issues: [["invalid-type", "/kind"]],
+  },
+  {
+    name: "an unknown kind",
+    doc: { ...layout, kind: "board" },
+    issues: [["unknown-kind", "/kind"]],
+  },
+  {
+    name: "no version",
+    doc: { ...layout, version: undefined },
+    issues: [["missing-field", "/version"]],
+  },
+  {
+    name: "a version string",
+    doc: { ...layout, version: "1" },
+    issues: [["invalid-type", "/version"]],
+  },
+  {
+    name: "a fractional version",
+    doc: { ...layout, version: 1.5 },
+    issues: [["invalid-value", "/version"]],
+  },
+  { name: "version 0", doc: { ...layout, version: 0 }, issues: [["invalid-value", "/version"]] },
+  {
+    name: "a newer major version, which stops the rest of the checks",
+    doc: { kind: "layout", version: 2, shape: "anything" },
+    issues: [["unsupported-version", "/version"]],
+  },
+  { name: "no id", doc: { ...layout, id: undefined }, issues: [["missing-field", "/id"]] },
+  { name: "a numeric id", doc: { ...layout, id: 7 }, issues: [["invalid-type", "/id"]] },
+  { name: "an empty id", doc: { ...layout, id: "" }, issues: [["invalid-value", "/id"]] },
+  {
+    name: "an id with a space",
+    doc: { ...layout, id: "my board" },
+    issues: [["invalid-value", "/id"]],
+  },
+  { name: "a numeric name", doc: { ...layout, name: 1 }, issues: [["invalid-type", "/name"]] },
+  { name: "no keys", doc: { ...layout, keys: undefined }, issues: [["missing-field", "/keys"]] },
+  { name: "keys as an object", doc: { ...layout, keys: {} }, issues: [["invalid-type", "/keys"]] },
+  { name: "an empty Layout", doc: { ...layout, keys: [] }, issues: [["empty-list", "/keys"]] },
+  {
+    name: "a Key that isn't an object",
+    doc: { ...layout, keys: [1] },
+    issues: [["invalid-type", "/keys/0"]],
+  },
+  {
+    name: "a Key without x or y",
+    doc: { ...layout, keys: [{}] },
+    issues: [
+      ["missing-field", "/keys/0/x"],
+      ["missing-field", "/keys/0/y"],
+    ],
+  },
+  {
+    name: "a Key with string geometry",
+    doc: { ...layout, keys: [{ x: "0", y: 0, w: "1", h: null }] },
+    issues: [
+      ["invalid-type", "/keys/0/x"],
+      ["invalid-type", "/keys/0/w"],
+      ["invalid-type", "/keys/0/h"],
+    ],
+  },
+  {
+    name: "a Key with no size or an infinite x",
+    doc: { ...layout, keys: [{ x: Infinity, y: 0, w: 0, h: -1 }] },
+    issues: [
+      ["invalid-value", "/keys/0/x"],
+      ["invalid-value", "/keys/0/w"],
+      ["invalid-value", "/keys/0/h"],
+    ],
+  },
+  {
+    name: "a Keymap without a layout",
+    doc: { ...keymap, layout: undefined },
+    issues: [["missing-field", "/layout"]],
+  },
+  {
+    name: "a Keymap with a numeric layout",
+    doc: { ...keymap, layout: 1 },
+    issues: [["invalid-type", "/layout"]],
+  },
+  {
+    name: "a Keymap with an empty layout",
+    doc: { ...keymap, layout: "" },
+    issues: [["invalid-value", "/layout"]],
+  },
+  {
+    name: "a Keymap without layers",
+    doc: { ...keymap, layers: undefined },
+    issues: [["missing-field", "/layers"]],
+  },
+  {
+    name: "a Keymap with no Layers",
+    doc: { ...keymap, layers: [] },
+    issues: [["empty-list", "/layers"]],
+  },
+  {
+    name: "a Layer that isn't an object",
+    doc: { ...keymap, layers: ["base"] },
+    issues: [["invalid-type", "/layers/0"]],
+  },
+  {
+    name: "a Layer without an id or bindings",
+    doc: { ...keymap, layers: [{ name: "Base" }] },
+    issues: [
+      ["missing-field", "/layers/0/id"],
+      ["missing-field", "/layers/0/bindings"],
+    ],
+  },
+  {
+    name: "a Layer with a bad id and name",
+    doc: { ...keymap, layers: [{ id: "base layer", name: 2, bindings: ["A", "B"] }] },
+    issues: [
+      ["invalid-value", "/layers/0/id"],
+      ["invalid-type", "/layers/0/name"],
+    ],
+  },
+  {
+    name: "a Layer whose bindings aren't a list",
+    doc: { ...keymap, layers: [{ id: "base", bindings: "A B" }] },
+    issues: [["invalid-type", "/layers/0/bindings"]],
+  },
+  {
+    name: "a Binding that isn't a string",
+    doc: { ...keymap, layers: [{ id: "base", bindings: ["A", 2] }] },
+    issues: [["invalid-type", "/layers/0/bindings/1"]],
+  },
+  {
+    name: "a hole in the keys",
+    // oxlint-disable-next-line no-sparse-arrays -- the hole is the point
+    doc: { ...layout, keys: [{ x: 0, y: 0 }, , { x: 2, y: 0 }] },
+    issues: [["invalid-type", "/keys/1"]],
+  },
+  {
+    name: "a hole in the bindings",
+    // oxlint-disable-next-line no-sparse-arrays -- the hole is the point
+    doc: { ...keymap, layers: [{ id: "base", bindings: ["A", , "C"] }] },
+    issues: [["invalid-type", "/layers/0/bindings/1"]],
+  },
+  {
+    name: "two Layers with one id",
+    doc: {
+      ...keymap,
+      layers: [
+        { id: "base", bindings: ["A", "B"] },
+        { id: "base", bindings: ["C", "D"] },
+      ],
+    },
+    issues: [["duplicate-id", "/layers/1/id"]],
+  },
+];
+
+export const badPairs: BadPair[] = [
+  {
+    name: "a Keymap for another Layout",
+    layout,
+    keymap: { ...keymap, layout: "other" },
+    issues: [["layout-mismatch", "keymap#/layout"]],
+  },
+  {
+    name: "a Layer with a Binding missing",
+    layout,
+    keymap: { ...keymap, layers: [{ id: "base", bindings: ["A"] }] },
+    issues: [["binding-count-mismatch", "keymap#/layers/0/bindings"]],
+  },
+  {
+    name: "the Keymap passed as the Layout, and the reverse",
+    layout: keymap,
+    keymap: layout,
+    issues: [
+      ["wrong-kind", "layout#/kind"],
+      ["wrong-kind", "keymap#/kind"],
+    ],
+  },
+];

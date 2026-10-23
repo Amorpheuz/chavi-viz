@@ -1,0 +1,101 @@
+/*
+ * chavi-viz base.css: the structure every board needs. It places Keys and
+ * switches Layers, and sets no colour, font or border; a theme draws the rest.
+ *
+ * Settings, each a custom property a page may set on any ancestor:
+ *   --chavi-unit      the size of one key unit; a board never grows past it (3rem)
+ *   --chavi-unit-min  how far a board may shrink to fit its box (--chavi-unit).
+ *                     Lowering it gives up Labels doubling at 200% zoom.
+ *   --chavi-gap       the space between neighbouring Keys (0.25rem)
+ *
+ * A board wider than its box keeps its size, and its Layer scrolls sideways.
+ */
+
+.chavi {
+  container-type: inline-size;
+}
+
+.chavi-sr,
+.chavi-layer-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Layer switching: tabs sit in the grid's first row, the chosen Layer below. */
+.chavi-layers {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--chavi-layers), auto) 1fr;
+}
+
+.chavi-switch {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chavi-tab {
+  grid-row: 1;
+  cursor: pointer;
+}
+
+/* The Layer is the scroll container, and focusable so a keyboard can scroll it. */
+.chavi-layer {
+  display: none;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.chavi-switch:checked + .chavi-tab + .chavi-layer {
+  display: block;
+}
+
+/*
+ * The board fits its key unit to its box, between --chavi-unit-min and
+ * --chavi-unit. 1px of slack keeps rounding from overflowing a board that
+ * exactly fits.
+ */
+.chavi-board {
+  --chavi-u-fit: clamp(
+    var(--chavi-unit-min, var(--chavi-unit, 3rem)),
+    (100cqi - 1px) / var(--chavi-span),
+    var(--chavi-unit, 3rem)
+  );
+  display: flex;
+  align-items: flex-start;
+}
+
+/*
+ * A group of Keys: a Half, or the whole of a one-piece board. It is a size
+ * container, so its Keys take their unit from its width, exposed to themes
+ * as --chavi-u.
+ */
+.chavi-half {
+  --chavi-u: calc(100cqi / var(--chavi-half-w));
+  container-type: inline-size;
+  position: relative;
+  flex: 1 0 calc(var(--chavi-half-w) * var(--chavi-u-fit));
+  max-width: calc(var(--chavi-half-w) * var(--chavi-unit, 3rem));
+  aspect-ratio: var(--chavi-half-w) / var(--chavi-half-h);
+  margin: calc(var(--chavi-half-y) * var(--chavi-u-fit)) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chavi-key {
+  position: absolute;
+  box-sizing: border-box;
+  left: calc(var(--chavi-x) * var(--chavi-u) + var(--chavi-gap, 0.25rem) / 2);
+  top: calc(var(--chavi-y) * var(--chavi-u) + var(--chavi-gap, 0.25rem) / 2);
+  width: calc(var(--chavi-w) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
+  height: calc(var(--chavi-h) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
+}

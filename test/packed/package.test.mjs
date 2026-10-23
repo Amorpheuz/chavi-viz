@@ -7,7 +7,7 @@ import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { placeholder } from "chavi-viz";
+import { ChaviError, check, render, validate } from "chavi-viz";
 import manifest from "chavi-viz/package.json" with { type: "json" };
 
 const root = dirname(fileURLToPath(import.meta.resolve("chavi-viz/package.json")));
@@ -19,8 +19,42 @@ function filesUnder(dir) {
   });
 }
 
-test("the root export loads", () => {
-  assert.equal(placeholder(), "chavi-viz");
+const layout = {
+  kind: "layout",
+  version: 1,
+  id: "pair",
+  keys: [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+  ],
+};
+const keymap = {
+  kind: "keymap",
+  version: 1,
+  id: "pair-main",
+  layout: "pair",
+  layers: [{ id: "base", bindings: ["A", "<B>"] }],
+};
+
+test("the root export validates, checks and renders", () => {
+  const result = validate(layout);
+  assert.equal(result.ok, true);
+  assert.equal(check(result.value, keymap).ok, true);
+  const html = render(layout, keymap);
+  assert.match(html, /^<section class="chavi" id="pair-main"/);
+  assert.match(html, /<span class="chavi-tap">&lt;B&gt;<\/span>/);
+});
+
+test("render throws a ChaviError carrying its issues", () => {
+  assert.throws(
+    () => render(layout, { ...keymap, layout: "other" }),
+    (error) => error instanceof ChaviError && error.issues[0].code === "layout-mismatch",
+  );
+});
+
+test("base.css resolves", () => {
+  const css = readFileSync(fileURLToPath(import.meta.resolve("chavi-viz/base.css")), "utf8");
+  assert.match(css, /\.chavi-key\s*\{/);
 });
 
 test("the manifest is exported", () => {
@@ -32,7 +66,7 @@ test("the manifest is exported", () => {
 // and Vial definitions are JSON with no licence text, so the GPL check below
 // can't see them. Widen it by exact file name as the package grows (base.css,
 // schema/v1/layout.json, …), never with a pattern like `.+\.json`.
-const shipped = /^(package\.json|LICENSE|README\.md|dist[\\/].+\.(js|d\.ts))$/;
+const shipped = /^(package\.json|LICENSE|README\.md|dist[\\/].+\.(js|d\.ts)|dist[\\/]base\.css)$/;
 
 test("the tarball holds only what the package ships", () => {
   assert.deepEqual(
