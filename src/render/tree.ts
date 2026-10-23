@@ -1,7 +1,7 @@
 // The render tree: what a board shows, in key units and plain text, before
 // any markup. HTML is one way to draw it; a later SVG renderer can reuse it.
 // It is internal and never exported.
-import type { Binding, Keymap, Layout } from "../types.ts";
+import type { Binding, Key, Keymap, Layout } from "../types.ts";
 
 export interface BoardNode {
   /** The anchor root every id on the board grows from. */
@@ -42,7 +42,10 @@ export interface KeyNode {
   binding?: "transparent" | "none";
   /** The Label drawn, if any. A transparent Key draws its base Binding's. */
   tap?: string;
-  /** On an upper Layer, the spoken Label of the base Key this one sits on. */
+  /**
+   * On an upper Layer, what the base Key this one sits on is called: its
+   * spoken base Label, else its id, else "an empty Key".
+   */
   on?: string;
 }
 
@@ -80,7 +83,7 @@ export function buildTree(
             y: round(key.y - top),
             w: round(key.w),
             h: round(key.h),
-            ...face(layer.bindings[k]!, base[k]!, i > 0),
+            ...face(layer.bindings[k]!, base[k]!, key, i > 0),
           })),
         },
       ],
@@ -95,10 +98,18 @@ export function buildTree(
 function face(
   binding: Binding,
   base: Binding,
+  key: Key,
   upper: boolean,
 ): Pick<KeyNode, "binding" | "tap" | "on"> {
   if ("none" in binding) return { binding: "none" };
   if ("transparent" in binding)
     return { binding: "transparent", ...("tap" in base ? { tap: base.tap } : {}) };
-  return { tap: binding.tap, ...(upper && "tap" in base ? { on: base.tap } : {}) };
+  return { tap: binding.tap, ...(upper ? { on: baseName(base, key) } : {}) };
 }
+
+/**
+ * How an upper Layer's Key names the spot it sits on: by the base Label a
+ * reader would see there, or when the base Key does nothing, by its id.
+ */
+const baseName = (base: Binding, key: Key): string =>
+  "tap" in base ? base.tap : (key.id ?? "an empty Key");

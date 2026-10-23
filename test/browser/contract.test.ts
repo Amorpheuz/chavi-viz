@@ -241,25 +241,34 @@ describe("the base Key beneath, on upper Layers", () => {
     expect(nav[1]!.querySelector(".chavi-sr")?.textContent).toBe(", on 8");
   });
 
-  test("base Keys say nothing more, and nor does a Key over a none base Key", () => {
+  test("base Keys say nothing more", () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    expect(board.querySelectorAll("[data-layer=base] .chavi-sr")).toHaveLength(0);
+  });
+
+  test("over a base Key that does nothing, a Key names its spot by the Key's id, else as empty", () => {
     const layout: LayoutInput = {
       ...one,
       keys: [
         { x: 0, y: 0 },
-        { x: 1, y: 0 },
+        { x: 1, y: 0, id: "n5" },
+        { x: 2, y: 0 },
       ],
     };
     const keymap: KeymapInput = {
       ...oneKeymap("A"),
       layers: [
-        { id: "base", bindings: ["A", { none: true }] },
-        { id: "fn", bindings: ["F1", "F2"] },
+        { id: "base", bindings: ["A", { none: true }, { none: true }] },
+        { id: "fn", bindings: ["F1", "F2", "F3"] },
       ],
     };
     const board = mount(render(layout, keymap));
-    expect(board.querySelectorAll("[data-layer=base] .chavi-sr")).toHaveLength(0);
     const fn = [...board.querySelectorAll("[data-layer=fn] .chavi-key")];
-    expect(fn.map((key) => key.textContent)).toEqual(["F1, on A", "F2"]);
+    expect(fn.map((key) => key.textContent)).toEqual([
+      "F1, on A",
+      "F2, on n5",
+      "F3, on an empty Key",
+    ]);
   });
 });
 
