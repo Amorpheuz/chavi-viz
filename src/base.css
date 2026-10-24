@@ -83,7 +83,7 @@
   display: flex;
   flex-wrap: var(--chavi-wrap, nowrap);
   align-items: flex-start;
-  column-gap: calc(var(--chavi-apart, 0) * var(--chavi-u-fit));
+  column-gap: calc(max(var(--chavi-apart, 0), 0) * var(--chavi-u-fit));
   row-gap: var(--chavi-stack-gap, 1.5rem);
 }
 
@@ -94,7 +94,18 @@
     (100cqi - 1px - var(--chavi-split-gap, 0px)) / var(--chavi-span),
     var(--chavi-unit, 3rem)
   );
-  column-gap: calc(var(--chavi-apart, 0) * var(--chavi-u-fit) + var(--chavi-split-gap, 0px));
+  column-gap: calc(
+    max(var(--chavi-apart, 0), 0) * var(--chavi-u-fit) + var(--chavi-split-gap, 0px)
+  );
+}
+
+/*
+ * Halves whose boxes overlap have a negative --chavi-apart. The left Half's
+ * margin draws the right one back over it, side by side; stacked, it leaves
+ * the right Half at the board's edge.
+ */
+.chavi-board > .chavi-half:first-child {
+  margin-right: calc(min(var(--chavi-apart, 0), 0) * var(--chavi-u-fit));
 }
 
 /*

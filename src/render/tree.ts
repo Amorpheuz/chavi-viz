@@ -20,7 +20,11 @@ export interface LayerNode {
   checked: boolean;
   /** The width the board's groups need side by side, in key units. */
   span: number;
-  /** The real gap between a split board's Halves, in key units, when they stand apart. */
+  /**
+   * The real gap between a split board's Halves, in key units, unless they
+   * touch. It is negative when their boxes overlap, as when one Half's thumb
+   * cluster reaches under the other's rows.
+   */
   apart?: number;
   groups: GroupNode[];
 }
@@ -136,8 +140,8 @@ interface Group {
 /**
  * Splits a Layout into its groups: each Half, left first, or the whole of a
  * one-piece board. Each group's box holds its Keys as turned. `top` is the
- * board's top edge, and `apart` the real gap between two Halves that stand
- * apart.
+ * board's top edge, and `apart` the real gap between two Halves that don't
+ * touch, negative when their boxes overlap.
  */
 function arrange(keys: readonly Key[]): { groups: Group[]; top: number; apart?: number } {
   const indexes = keys.map((_, k) => k);
@@ -156,8 +160,7 @@ function arrange(keys: readonly Key[]): { groups: Group[]; top: number; apart?: 
   const top = Math.min(...groups.map(({ box }) => box.y));
   const [left, right] = groups;
   const gap = right === undefined ? 0 : right.box.x - (left!.box.x + left!.box.w);
-  // Halves that touch or overlap sit side by side, with no gap between them.
-  return round(gap) > 0 ? { groups, top, apart: gap } : { groups, top };
+  return round(gap) === 0 ? { groups, top } : { groups, top, apart: gap };
 }
 
 /** A Key's box and rotation, from its group's top-left corner. */
@@ -199,21 +202,96 @@ function centre(key: Key): [x: number, y: number] {
   return [mean(0), mean(1)];
 }
 
+/** A Key's centre as turned, as reading order sees it. */
+interface Spot {
+  k: number;
+  x: number;
+  y: number;
+}
+
+/** A row being built, column by column: its Keys so far, and its last Key's height. */
+interface Row {
+  spots: Spot[];
+  y: number;
+}
+
+/**
+ * What it costs to start a new row for a Key, against moving a row this far
+ * from one column to the next. A stagger is local, so a row may climb or
+ * fall by most of a key between neighbouring columns.
+ */
+const newRow = 0.75;
+
 /**
  * Keys in the order a reader meets them: in rows by their centres as turned,
- * then left to right. A Key's row is its centre's height rounded to a whole
- * key unit, so a column stagger of under a unit stays in its row. The
- * centre is first rounded like the markup, so floating-point noise never
- * moves a Key between rows.
+ * then left to right. Rows are built a column at a time: each column's Keys
+ * are matched, in order from the top, to the rows so far by how little each
+ * row has to climb or fall, so a column staggered up or down stays in its
+ * rows. Rows are then read from the top by their average height.
  */
 function readingOrder(keys: readonly Key[], members: number[]): number[] {
-  const at = new Map(
-    members.map((k) => {
+  // Rounded like the markup, so floating-point noise never decides a row.
+  const spots = members
+    .map((k): Spot => {
       const [x, y] = centre(keys[k]!);
-      return [k, { row: Math.round(round(y)), x }];
-    }),
-  );
-  return members.toSorted((a, b) => at.get(a)!.row - at.get(b)!.row || at.get(a)!.x - at.get(b)!.x);
+      return { k, x: round(x), y: round(y) };
+    })
+    .toSorted((a, b) => a.x - b.x || a.y - b.y);
+
+  const columns: Spot[][] = [];
+  for (const spot of spots) {
+    const column = columns.at(-1);
+    if (column !== undefined && spot.x - column[0]!.x < 0.5) column.push(spot);
+    else columns.push([spot]);
+  }
+
+  const rows: Row[] = [];
+  for (const column of columns) {
+    const topFirst = column.toSorted((a, b) => a.y - b.y);
+    const open = rows.toSorted((a, b) => a.y - b.y);
+    match(topFirst, open).forEach((row, i) => {
+      const spot = topFirst[i]!;
+      if (row === undefined) rows.push({ spots: [spot], y: spot.y });
+      else Object.assign(row, { spots: [...row.spots, spot], y: spot.y });
+    });
+  }
+
+  const height = (row: Row) => row.spots.reduce((sum, spot) => sum + spot.y, 0) / row.spots.length;
+  return rows
+    .toSorted((a, b) => height(a) - height(b) || a.spots[0]!.x - b.spots[0]!.x)
+    .flatMap((row) => row.spots.toSorted((a, b) => a.x - b.x).map((spot) => spot.k));
+}
+
+/**
+ * Matches a column's Keys, top first, to rows, top first, keeping both in
+ * order: a Key joins the row it moves least from, or starts a new one when
+ * every row is `newRow` or more away. Where two rows are equally near, as for
+ * a Key two units tall, the Key joins the upper one. Returns each Key's row,
+ * or undefined for a new one.
+ */
+function match(spots: Spot[], rows: Row[]): (Row | undefined)[] {
+  // cost[i][j]: the cheapest way to place the first i Keys among the first j rows.
+  const cost = spots.map(() => rows.map(() => 0));
+  const at = (i: number, j: number): number =>
+    i === 0 ? 0 : j === 0 ? i * newRow : cost[i - 1]![j - 1]!;
+  const step = (i: number, j: number) => Math.abs(spots[i - 1]!.y - rows[j - 1]!.y);
+  for (let i = 1; i <= spots.length; i++) {
+    for (let j = 1; j <= rows.length; j++) {
+      const joined = step(i, j) < newRow ? at(i - 1, j - 1) + step(i, j) : Infinity;
+      cost[i - 1]![j - 1] = Math.min(at(i, j - 1), at(i - 1, j) + newRow, joined);
+    }
+  }
+  // Walk back from the last Key and row. Skipping a row first, when it costs
+  // nothing more, leaves the Key to an upper row.
+  const placed: (Row | undefined)[] = spots.map(() => undefined);
+  let [i, j] = [spots.length, rows.length];
+  while (i > 0) {
+    if (j > 0 && at(i, j - 1) === at(i, j)) j--;
+    else if (j > 0 && step(i, j) < newRow && at(i - 1, j - 1) + step(i, j) === at(i, j)) {
+      placed[--i] = rows[--j];
+    } else i--;
+  }
+  return placed;
 }
 
 /** A Layer's name by its id: its `name`, else its id. */

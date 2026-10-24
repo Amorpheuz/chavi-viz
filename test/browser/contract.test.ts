@@ -534,7 +534,7 @@ describe("a split board", () => {
     expect(style(board.querySelector(".chavi-board")!, "--chavi-apart")).toBe("");
   });
 
-  test("Halves that touch or overlap sit side by side, with no gap", () => {
+  test("Halves whose boxes overlap carry the overlap as a negative gap", () => {
     const layout: LayoutInput = {
       ...one,
       keys: [
@@ -544,10 +544,66 @@ describe("a split board", () => {
     };
     const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
     const board = mount(render(layout, keymap)).querySelector(".chavi-board")!;
-    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["4", ""]);
+    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["3.5", "-0.5"]);
     expect(
       [...board.querySelectorAll(".chavi-half")].map((half) => style(half, "--chavi-half-y")),
     ).toEqual(["0", "1"]);
+  });
+
+  test("Halves that touch carry no gap", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0, half: "left" },
+        { x: 1, y: 0, half: "right" },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap)).querySelector(".chavi-board")!;
+    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["2", ""]);
+  });
+});
+
+describe("reading order on a column-staggered board", () => {
+  /** A board of rows of 1u Keys, each column raised or lowered by its stagger. */
+  function staggered(stagger: number[], rows: string[]): [LayoutInput, KeymapInput] {
+    const keys = rows.flatMap((_, r) => stagger.map((dy, c) => ({ x: c, y: r + dy })));
+    return [
+      { ...one, keys },
+      {
+        ...oneKeymap("A"),
+        layers: [{ id: "base", bindings: rows.flatMap((row) => row.split("")) }],
+      },
+    ];
+  }
+  const order = ([layout, keymap]: [LayoutInput, KeymapInput]) =>
+    taps(mount(render(layout, keymap)).querySelector(".chavi-half")!).join("");
+
+  test("keeps a column whose stagger crosses a half-unit line in its row", () => {
+    expect(order(staggered([0.3, 0.2, -0.05, 0.2, 0.3], ["QWERT", "ASDFG"]))).toBe("QWERTASDFG");
+  });
+
+  test("follows a stagger of most of a key from column to column", () => {
+    expect(
+      order(staggered([0.75, 0.75, 0.25, 0, 0.25, 0.375], ["QWERTY", "ASDFGH", "ZXCVBN"])),
+    ).toBe("QWERTYASDFGHZXCVBN");
+  });
+
+  test("puts a tall Key in the upper row it spans", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0, h: 2 },
+        { x: 0, y: 1 },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["7", "+", "4"] }] };
+    expect(taps(mount(render(layout, keymap)).querySelector(".chavi-half")!)).toEqual([
+      "7",
+      "+",
+      "4",
+    ]);
   });
 });
 

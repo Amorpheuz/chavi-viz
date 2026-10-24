@@ -291,6 +291,51 @@ describe("rotated Keys and split Halves", () => {
     }
   });
 
+  describe("Halves whose boxes overlap", () => {
+    // The left thumb cluster reaches under the right Half's rows: no Keys
+    // collide, but the boxes overlap by about 0.65 units.
+    const row = (x0: number, y: number, half: "left" | "right") =>
+      [0, 1, 2, 3, 4].map((i) => ({ x: x0 + i, y, half }));
+    const lapped: LayoutInput = {
+      kind: "layout",
+      version: 1,
+      id: "lap",
+      keys: [
+        ...row(0, 0, "left"),
+        ...[3.5, 4.5, 5.5].map((x) => ({
+          x,
+          y: 1.2,
+          r: 15,
+          rx: 3.5,
+          ry: 1.2,
+          half: "left" as const,
+        })),
+        ...row(5.75, 0, "right"),
+        ...[7.5, 8.5].map((x) => ({ x, y: 1.2, r: -15, rx: 9.5, ry: 1.2, half: "right" as const })),
+      ],
+    };
+
+    test("sit in their real arrangement", () => {
+      const board = mount(render(lapped, numbered(lapped)), "--chavi-split-gap: 0px");
+      expectTurnedKeysAt(board, lapped, 48, 4);
+    });
+
+    test("keep the split gap between them", () => {
+      const board = mount(render(lapped, numbered(lapped)), "--chavi-split-gap: 20px");
+      expectTurnedKeysAt(board, lapped, 48, 4, 20);
+    });
+
+    test("still stack under --chavi-wrap: wrap, the right Half at the board's edge", () => {
+      const board = mount(
+        render(lapped, numbered(lapped)),
+        "--chavi-split-gap: 20px; --chavi-wrap: wrap; width: 400px",
+      );
+      const [left, right] = [...board.querySelectorAll(".chavi-half")].map(box);
+      expect(right!.left).toBeCloseTo(box(board.querySelector(".chavi-board")!).left, 0);
+      expect(right!.top).toBeGreaterThan(left!.bottom);
+    });
+  });
+
   test("at half the viewport, the page reflows while the board scrolls in its Layer", async () => {
     await page.viewport(512, 768);
     const board = mount(twinNumbered());
