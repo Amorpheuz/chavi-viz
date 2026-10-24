@@ -424,8 +424,8 @@ describe("holds and Layer actions", () => {
   test.each([
     ["base", 0, "toggle", "media", "Toggle Media"],
     ["base", 16, "oneshot", "fn", "One-shot Fn"],
-    ["nav", 0, "to", "base", "Switch to Base, on Media"],
-    ["fn", 16, "to", "base", "Switch to Base, on Fn"],
+    ["nav", 0, "to", "base", "Switch to Base, on the Media key"],
+    ["fn", 16, "to", "base", "Switch to Base, on the Fn key"],
   ])("on %s, Key %i taps to %s the Layer %s, read as %j", (layer, k, mode, target, words) => {
     const key = keysOf(layer)[k]!;
     const tap = key.querySelector(":scope > .chavi-tap")!;
@@ -491,33 +491,63 @@ describe("holds and Layer actions", () => {
     expect(spoken(n5)).toBe("Play/Pause, on 5");
   });
 
-  test("an upper Layer names its spot by the base Binding's spoken name, Label or Layer", () => {
-    const layout: LayoutInput = {
-      ...one,
-      keys: [0, 1, 2, 3].map((x) => ({ x, y: 0 })),
-    };
+  test("an upper Layer names its spot by what the base Key says first", () => {
     const keymap: KeymapInput = {
       ...oneKeymap("A"),
       layers: [
         {
           id: "base",
           bindings: [
-            { tap: "⌫", name: "Backspace" },
+            { tap: "⌫", name: "Backspace", hold: "⇧" },
             { tap: { layer: "fn", mode: "toggle" } },
+            { tap: { layer: "fn", mode: "oneshot" }, name: "Sticky" },
             { hold: "Ctrl" },
-            { hold: { layer: "fn" } },
+            { hold: "⇧", name: "Shift" },
+            { hold: { layer: "fn" }, name: "Fn key" },
           ],
         },
-        { id: "fn", name: "Function", bindings: ["Del", "F2", "F3", "F4"] },
+        { id: "fn", name: "Function", bindings: ["F1", "F2", "F3", "F4", "F5", "F6"] },
       ],
     };
+    const layout: LayoutInput = { ...one, keys: [0, 1, 2, 3, 4, 5].map((x) => ({ x, y: 0 })) };
     const fn = [...mount(render(layout, keymap)).querySelectorAll("[data-layer=fn] .chavi-key")];
     expect(fn.map(spoken)).toEqual([
-      "Del, on Backspace",
-      "F2, on Function",
-      "F3, on Ctrl",
-      "F4, on Function",
+      "F1, on Backspace",
+      "F2, on the Function key",
+      "F3, on the Function key",
+      "F4, on Ctrl",
+      "F5, on Shift",
+      "F6, on the Function key",
     ]);
+  });
+
+  test("a hold-only Binding's spoken name is its hold's", () => {
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: [{ hold: "⇧", name: "Shift" }] }],
+    };
+    const key = mount(render(one, keymap)).querySelector(".chavi-key")!;
+    expect(key.querySelector(":scope > .chavi-tap")?.childNodes).toHaveLength(0);
+    expect(
+      [...key.querySelector(":scope > .chavi-hold")!.children].map((el) => el.outerHTML),
+    ).toEqual([
+      '<span class="chavi-sr">hold: </span>',
+      '<span aria-hidden="true">⇧</span>',
+      '<span class="chavi-sr">Shift</span>',
+    ]);
+    expect(spoken(key)).toBe("hold: Shift");
+  });
+
+  test("a Layer action reads as its Layer, whatever the Binding's name", () => {
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      layers: [
+        { id: "base", bindings: [{ tap: { layer: "fn", mode: "toggle" }, name: "Fn lock" }] },
+        { id: "fn", bindings: [{ hold: { layer: "fn" }, name: "Fn key" }] },
+      ],
+    };
+    const keys = [...mount(render(one, keymap)).querySelectorAll(".chavi-key")];
+    expect(keys.map(spoken)).toEqual(["Toggle fn", "hold: fn, on the fn key"]);
   });
 
   test("a transparent Key draws the Binding beneath it, with no Layer link", () => {

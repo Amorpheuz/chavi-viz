@@ -141,13 +141,19 @@ const modeWords: Record<LayerTap["mode"], string> = {
   oneshot: "One-shot ",
 };
 
-/** A Binding's tap and hold Labels, with the words a screen reader hears for each. */
+/**
+ * A Binding's tap and hold Labels, with the words a screen reader hears for
+ * each. The Binding's spoken name belongs to the first Label it shows: the
+ * tap's, or for a Binding that only holds, the hold's. A change of Layer is
+ * already spoken as its Layer's name, so it never takes one.
+ */
 function labels(
   binding: TapHoldBinding,
   names: LayerNames,
   link: boolean,
 ): Pick<KeyNode, "tap" | "hold"> {
   const { tap, hold, name } = binding;
+  const named = name === undefined ? {} : { spoken: name };
   const layerLabel = (
     layer: string,
     mode: NonNullable<LabelNode["mode"]>,
@@ -162,7 +168,7 @@ function labels(
     tap === undefined
       ? { text: "" }
       : typeof tap === "string"
-        ? { text: tap, ...(name === undefined ? {} : { spoken: name }) }
+        ? { text: tap, ...named }
         : layerLabel(tap.layer, tap.mode, modeWords[tap.mode]);
   if (hold === undefined) return { tap: tapLabel };
   // After a tap the hold reads as a second phrase; alone it needs no comma.
@@ -170,23 +176,23 @@ function labels(
   return {
     tap: tapLabel,
     hold:
-      typeof hold === "string" ? { text: hold, before } : layerLabel(hold.layer, "hold", before),
+      typeof hold === "string"
+        ? { text: hold, before, ...(tap === undefined ? named : {}) }
+        : layerLabel(hold.layer, "hold", before),
   };
 }
 
 /**
- * How an upper Layer's Key names the spot it sits on: by what a reader would
- * hear for the base Key there (its spoken name, else its tap Label, else its
- * hold's), or when the base Key does nothing, by its id.
+ * How an upper Layer's Key names the spot it sits on: by what a reader hears
+ * first from the base Key there, its first Label or that Label's spoken name.
+ * A Layer key is "the Nav key", so it never reads as a Layer. When the base
+ * Key does nothing, the spot is named by the Key's id.
  */
 function baseName(base: Binding, key: Key, names: LayerNames): string {
   if (doesSomething(base)) {
-    const { tap, hold, name } = base;
-    if (name !== undefined) return name;
-    if (typeof tap === "string") return tap;
-    if (tap !== undefined) return names.get(tap.layer)!;
-    if (typeof hold === "string") return hold;
-    if (hold !== undefined) return names.get(hold.layer)!;
+    // validate makes sure a Binding has a tap or a hold.
+    const first = base.tap ?? base.hold!;
+    return typeof first === "string" ? (base.name ?? first) : `the ${names.get(first.layer)!} key`;
   }
   return key.id ?? "an empty Key";
 }

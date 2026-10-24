@@ -56,7 +56,7 @@
       "id": "fn",
       "name": "Fn",
       "bindings": {
-        "minus": { "hold": "Alt" },
+        "minus": { "hold": "⌥", "name": "Alt" },
         "n1": "F1",
         "n2": "F2",
         "n3": "F3",

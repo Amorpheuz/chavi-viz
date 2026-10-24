@@ -85,8 +85,11 @@ export interface TapHoldBinding {
   /** What a hold does: a modifier's Label, such as `Shift`, or a Layer held active. */
   hold?: string | LayerHold;
   /**
-   * The tap Label's spoken name, for a Label that reads badly aloud, such as
-   * `Play/Pause` for `⏯`. A screen reader hears it instead of the Label.
+   * The spoken name of the first Label the Key shows, for a Label that reads
+   * badly aloud, such as `Play/Pause` for `⏯`. That is the tap's Label, or
+   * for a Binding that only holds, the hold's. A screen reader hears it
+   * instead of the Label. A change of Layer reads as its Layer, so it never
+   * takes this name.
    */
   name?: string;
   /** The firmware code the Binding came from, such as `KC_MPLY`. Never rendered. */

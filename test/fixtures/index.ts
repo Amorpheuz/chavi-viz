@@ -32,7 +32,7 @@ export const numpadNav: Fixture = {
  * mod-tap, a layer-tap, a hold-only Layer key, a toggle and a one-shot; on
  * Base, Nav and Media, symbols with spoken names (Media's carrying their
  * firmware codes, and its Mute sitting on Base's named ÷); on Fn, a
- * hold-only modifier and a switch back to Base.
+ * hold-only modifier with a spoken name and a switch back to Base.
  */
 export const numpadHolds: Fixture = {
   layout: numpadLayout as LayoutInput,
