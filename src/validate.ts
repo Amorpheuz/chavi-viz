@@ -5,6 +5,7 @@ import type {
   KeymapInput,
   LayerHold,
   LayerInput,
+  LayerMode,
   LayerTap,
   Layout,
   NoneBinding,
@@ -269,10 +270,7 @@ function readNone(binding: Fields, path: string, issues: Issues): NoneBinding | 
   return valid ? { none: true } : undefined;
 }
 
-/**
- * A Binding object: a tap, a hold or both. A field with an error is left
- * out, and its issue fails the document.
- */
+/** A Binding object: a tap, a hold or both. Returns undefined if any field has an error. */
 function readTapHold(
   binding: Fields,
   path: string,
@@ -288,6 +286,11 @@ function readTapHold(
     binding.hold === undefined ? undefined : readHold(binding.hold, `${path}/hold`, context);
   const name = readOptionalString(binding, "name", path, issues);
   const code = readOptionalString(binding, "code", path, issues);
+  // Each reader returns undefined on an error, so a field written but not read failed.
+  const failed = Object.entries({ tap, hold, name, code }).some(
+    ([field, value]) => binding[field] !== undefined && value === undefined,
+  );
+  if (failed) return undefined;
   return {
     ...(tap === undefined ? {} : { tap }),
     ...(hold === undefined ? {} : { hold }),
@@ -346,26 +349,30 @@ function readLayerReference(
   return layer;
 }
 
-const modes: readonly string[] = ["toggle", "to", "oneshot"] satisfies LayerTap["mode"][];
+// A Record, so a mode added to LayerMode can't be missed here.
+const modes: readonly string[] = Object.keys({
+  toggle: true,
+  to: true,
+  oneshot: true,
+} satisfies Record<LayerMode, true>);
 
-const isMode = (value: string): value is LayerTap["mode"] => modes.includes(value);
+/** The modes above, as issue messages list them. */
+const modeChoices = '"toggle", "to" or "oneshot"';
 
-function readMode(tap: Fields, path: string, issues: Issues): LayerTap["mode"] | undefined {
+const isMode = (value: string): value is LayerMode => modes.includes(value);
+
+function readMode(tap: Fields, path: string, issues: Issues): LayerMode | undefined {
   const value = tap.mode;
   const at = `${path}/mode`;
   if (value === undefined) {
-    issues.error(
-      "missing-field",
-      at,
-      'A Layer action needs a "mode": "toggle", "to" or "oneshot".',
-    );
+    issues.error("missing-field", at, `A Layer action needs a "mode": ${modeChoices}.`);
   } else if (typeof value !== "string") {
-    issues.error("invalid-type", at, '"mode" must be "toggle", "to" or "oneshot".');
+    issues.error("invalid-type", at, `"mode" must be ${modeChoices}.`);
   } else if (!isMode(value)) {
     issues.error(
       "invalid-value",
       at,
-      `"${value}" is not a mode; use "toggle", "to" or "oneshot". A Layer active only while held is a "hold".`,
+      `"${value}" is not a mode; use ${modeChoices}. A Layer active only while held is a "hold".`,
     );
   } else {
     return value;

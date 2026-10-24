@@ -80,7 +80,7 @@ export type Binding = TapHoldBinding | TransparentBinding | NoneBinding;
  * least one of `tap` and `hold`; with only a hold, the Key shows no tap.
  */
 export interface TapHoldBinding {
-  /** The Label shown for a tap, as plain text, or a change of Layer. */
+  /** The Label shown for a tap, as plain text, or a Layer action. */
   tap?: string | LayerTap;
   /** What a hold does: a modifier's Label, such as `Shift`, or a Layer held active. */
   hold?: string | LayerHold;
@@ -88,7 +88,7 @@ export interface TapHoldBinding {
    * The spoken name of the first Label the Key shows, for a Label that reads
    * badly aloud, such as `Play/Pause` for `⏯`. That is the tap's Label, or
    * for a Binding that only holds, the hold's. A screen reader hears it
-   * instead of the Label. A change of Layer reads as its Layer, so it never
+   * instead of the Label. A Layer action reads as its Layer, so it never
    * takes this name.
    */
   name?: string;
@@ -97,7 +97,7 @@ export interface TapHoldBinding {
 }
 
 /**
- * A tap that changes Layer. The Key is labelled with the target Layer's name,
+ * A Layer action on a tap. The Key is labelled with the target Layer's name,
  * and on the board it switches to that Layer when clicked.
  */
 export interface LayerTap {
@@ -107,10 +107,13 @@ export interface LayerTap {
    * `toggle` turns the Layer on until the Key is tapped again, `to` switches
    * to it and leaves it on, and `oneshot` keeps it on for the next key only.
    */
-  mode: "toggle" | "to" | "oneshot";
+  mode: LayerMode;
 }
 
-/** A hold that keeps a Layer active while the Key is held. */
+/** How a tapped Layer action reaches its Layer. */
+export type LayerMode = "toggle" | "to" | "oneshot";
+
+/** A Layer action on a hold: it keeps the Layer active while the Key is held. */
 export interface LayerHold {
   /** The `id` of a Layer in the same Keymap. */
   layer: string;

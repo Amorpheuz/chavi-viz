@@ -28,11 +28,11 @@ export const numpadNav: Fixture = {
 };
 
 /**
- * The numpad with holds and Layer actions on four Layers: on Base, a
- * mod-tap, a layer-tap, a hold-only Layer key, a toggle and a one-shot; on
- * Base, Nav and Media, symbols with spoken names (Media's carrying their
- * firmware codes, and its Mute sitting on Base's named ÷); on Fn, a
- * hold-only modifier with a spoken name and a switch back to Base.
+ * The numpad with holds and Layer actions on four Layers: on Base, a tap with
+ * a modifier hold, a tap with a Layer hold, a hold-only Layer key, a toggle
+ * and a one-shot; on Base, Nav and Media, symbols with spoken names (Media's
+ * carrying their firmware codes, and its Mute sitting on Base's named ÷); on
+ * Fn, a hold-only modifier with a spoken name and a `to` back to Base.
  */
 export const numpadHolds: Fixture = {
   layout: numpadLayout as LayoutInput,

@@ -1,7 +1,7 @@
 // The render tree: what a board shows, in key units and plain text, before
 // any markup. HTML is one way to draw it; a later SVG renderer can reuse it.
 // It is internal and never exported.
-import type { Binding, Key, Keymap, LayerTap, Layout, TapHoldBinding } from "../types.ts";
+import type { Binding, Key, Keymap, LayerMode, Layout, TapHoldBinding } from "../types.ts";
 
 export interface BoardNode {
   /** The anchor root every id on the board grows from. */
@@ -56,14 +56,14 @@ export interface KeyNode {
 
 /** One Label on a Key: a tap's or a hold's. */
 export interface LabelNode {
-  /** The text drawn. A change of Layer draws the target Layer's name. */
+  /** The text drawn. A Layer action draws the target Layer's name. */
   text: string;
   /** Hidden words read before the text, such as "Toggle " or ", hold: ". */
   before?: string;
   /** Hidden words read instead of the text, which is then hidden from a screen reader. */
   spoken?: string;
-  /** Set on a change of Layer: how the Key reaches the Layer. */
-  mode?: LayerTap["mode"] | "hold";
+  /** Set on a Layer action: how the Key reaches the Layer. */
+  mode?: LayerMode | "hold";
   /** The id of the Layer a click on this Label switches the board to. */
   link?: string;
 }
@@ -135,7 +135,7 @@ function face(
   return { ...labels(binding, names, true), ...(upper ? { on: baseName(base, key, names) } : {}) };
 }
 
-const modeWords: Record<LayerTap["mode"], string> = {
+const modeWords: Record<LayerMode, string> = {
   toggle: "Toggle ",
   to: "Switch to ",
   oneshot: "One-shot ",
@@ -144,7 +144,7 @@ const modeWords: Record<LayerTap["mode"], string> = {
 /**
  * A Binding's tap and hold Labels, with the words a screen reader hears for
  * each. The Binding's spoken name belongs to the first Label it shows: the
- * tap's, or for a Binding that only holds, the hold's. A change of Layer is
+ * tap's, or for a Binding that only holds, the hold's. A Layer action is
  * already spoken as its Layer's name, so it never takes one.
  */
 function labels(

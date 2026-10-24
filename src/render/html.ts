@@ -118,9 +118,9 @@ function keyHtml(board: BoardNode, key: KeyNode): string {
 }
 
 /**
- * A tap or hold Label. A spoken name hides the Label beside it, and a Label
- * that changes Layer is a `<label>` for that Layer's radio, so clicking it
- * switches this board alone.
+ * A tap or hold Label. A spoken name hides the Label beside it, and a Layer
+ * action is a `<label>` for its Layer's radio, so clicking it switches this
+ * board alone.
  */
 function labelHtml(board: BoardNode, className: string, label: LabelNode): string {
   const text =
