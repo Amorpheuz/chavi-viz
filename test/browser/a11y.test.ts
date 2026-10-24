@@ -2,10 +2,11 @@ import "../../src/base.css";
 
 import axe from "axe-core";
 import { describe, expect, test } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { userEvent, utils } from "vite-plus/test/browser";
 
 import { render } from "../../src/index.ts";
 import { numpad } from "../fixtures/index.ts";
+import goldenNumpadHolds from "../golden/numpad-holds.html?raw";
 import goldenNumpadNav from "../golden/numpad-nav.html?raw";
 
 function mount(html: string): HTMLElement {
@@ -25,6 +26,14 @@ async function violations(board: HTMLElement): Promise<string[]> {
   );
 }
 
+/**
+ * The board's accessibility tree as text, to compare whole. toMatchAriaSnapshot
+ * matches a list's children partially, so a Key added to the board, or one
+ * that stopped being hidden, would still pass it.
+ */
+const ariaTree = (board: HTMLElement): string =>
+  utils.aria.renderAriaTree(utils.aria.generateAriaTree(board));
+
 /** Shows a Layer the way a visitor would, by clicking its tab. */
 async function choose(board: HTMLElement, layer: string): Promise<void> {
   await userEvent.click(board.querySelector<HTMLElement>(`.chavi-tab[for$="-layer-${layer}"]`)!);
@@ -37,7 +46,7 @@ describe("the numpad", () => {
 
   test("its accessibility tree", async () => {
     const board = mount(render(numpad.layout, numpad.keymap));
-    await expect.element(page.elementLocator(board)).toMatchAriaSnapshot();
+    expect(ariaTree(board)).toMatchSnapshot();
   });
 });
 
@@ -46,19 +55,27 @@ function mountGolden(page: string): HTMLElement {
   return mount(new DOMParser().parseFromString(page, "text/html").body.innerHTML);
 }
 
-describe.each(["base", "nav", "fn"])(
-  "the numpad's golden page with three Layers, on its %s Layer",
-  (layer) => {
-    test("axe finds nothing", async () => {
-      const board = mountGolden(goldenNumpadNav);
-      await choose(board, layer);
-      expect(await violations(board)).toEqual([]);
-    });
+describe.each([
+  ...["base", "nav", "fn"].map((layer) => ({
+    title: "with three Layers",
+    golden: goldenNumpadNav,
+    layer,
+  })),
+  ...["base", "nav", "media", "fn"].map((layer) => ({
+    title: "with holds and Layer actions",
+    golden: goldenNumpadHolds,
+    layer,
+  })),
+])("the numpad's golden page $title, on its $layer Layer", ({ golden, layer }) => {
+  test("axe finds nothing", async () => {
+    const board = mountGolden(golden);
+    await choose(board, layer);
+    expect(await violations(board)).toEqual([]);
+  });
 
-    test("its accessibility tree", async () => {
-      const board = mountGolden(goldenNumpadNav);
-      await choose(board, layer);
-      await expect.element(page.elementLocator(board)).toMatchAriaSnapshot();
-    });
-  },
-);
+  test("its accessibility tree", async () => {
+    const board = mountGolden(golden);
+    await choose(board, layer);
+    expect(ariaTree(board)).toMatchSnapshot();
+  });
+});

@@ -1,5 +1,16 @@
 import { Issues, pointerToken, type Result } from "./issues.ts";
-import type { BindingInput, Key, KeymapInput, LayerInput, Layout } from "./types.ts";
+import type {
+  BindingInput,
+  Key,
+  KeymapInput,
+  LayerHold,
+  LayerInput,
+  LayerMode,
+  LayerTap,
+  Layout,
+  NoneBinding,
+  TapHoldBinding,
+} from "./types.ts";
 
 type Fields = Record<string, unknown>;
 
@@ -62,9 +73,16 @@ function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | unde
 
   const layout = readId(doc, "layout", "", issues);
   const seen = new Set<string>();
+  const references: LayerReference[] = [];
   const layers = readList(doc, "layers", "", issues)?.map((layer, i) =>
-    readLayer(layer, `/layers/${i}`, i === 0, seen, issues),
+    readLayer(layer, `/layers/${i}`, seen, { isBase: i === 0, issues, references }),
   );
+  // A Binding may name a Layer that comes after its own, so references are
+  // checked once every Layer has been read.
+  for (const { layer, path } of references) {
+    if (!seen.has(layer))
+      issues.error("unknown-layer", path, `No Layer in the Keymap has the id "${layer}".`);
+  }
   if (
     id === undefined ||
     layout === undefined ||
@@ -120,13 +138,27 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
   return { x, y, w, h, ...(id === undefined ? {} : { id }) };
 }
 
+/** What reading a Layer's Bindings needs to know beyond the Bindings themselves. */
+interface BindingContext {
+  isBase: boolean;
+  issues: Issues;
+  /** Every Layer a Binding names, collected to check once all Layers are read. */
+  references: LayerReference[];
+}
+
+interface LayerReference {
+  layer: string;
+  /** Where the reference is written: the pointer to its `layer` field. */
+  path: string;
+}
+
 function readLayer(
   layer: unknown,
   path: string,
-  isBase: boolean,
   seen: Set<string>,
-  issues: Issues,
+  context: BindingContext,
 ): LayerInput | undefined {
+  const { issues } = context;
   if (!isFields(layer)) {
     issues.error("invalid-type", path, "A Layer must be an object.");
     return undefined;
@@ -138,7 +170,7 @@ function readLayer(
     seen.add(id);
   }
   const name = readOptionalString(layer, "name", path, issues);
-  const bindings = readBindings(layer, path, isBase, issues);
+  const bindings = readBindings(layer, path, context);
   if (id === undefined || bindings === undefined) return undefined;
   return { id, ...(name === undefined ? {} : { name }), bindings };
 }
@@ -147,9 +179,9 @@ function readLayer(
 function readBindings(
   layer: Fields,
   path: string,
-  isBase: boolean,
-  issues: Issues,
+  context: BindingContext,
 ): LayerInput["bindings"] | undefined {
+  const { issues } = context;
   const bindings = layer.bindings;
   const at = `${path}/bindings`;
   if (bindings === undefined) {
@@ -160,14 +192,14 @@ function readBindings(
     // Array.from turns a hole in a sparse array into undefined, which map
     // would otherwise skip.
     const list = Array.from(bindings as unknown[], (binding, i) =>
-      readBinding(binding, `${at}/${i}`, isBase, issues),
+      readBinding(binding, `${at}/${i}`, context),
     );
     return list.includes(undefined) ? undefined : (list as BindingInput[]);
   }
   if (isFields(bindings)) {
     const entries = Object.entries(bindings).map(
       ([key, binding]) =>
-        [key, readBinding(binding, `${at}/${pointerToken(key)}`, isBase, issues)] as const,
+        [key, readBinding(binding, `${at}/${pointerToken(key)}`, context)] as const,
     );
     return entries.some(([, binding]) => binding === undefined)
       ? undefined
@@ -182,18 +214,19 @@ function readBindings(
 }
 
 /**
- * A Label, `null` for transparent, or `{ none: true }`. Returns undefined
- * only when the Binding has an error, since `null` is itself a Binding.
+ * A Label, a Binding object, `null` for transparent, or `{ none: true }`.
+ * Returns undefined only when the Binding has an error, since `null` is
+ * itself a Binding.
  */
 function readBinding(
   binding: unknown,
   path: string,
-  isBase: boolean,
-  issues: Issues,
+  context: BindingContext,
 ): BindingInput | undefined {
+  const { issues } = context;
   if (typeof binding === "string") return binding;
   if (binding === null) {
-    if (!isBase) return null;
+    if (!context.isBase) return null;
     issues.error(
       "transparent-on-base",
       path,
@@ -201,20 +234,149 @@ function readBinding(
     );
     return undefined;
   }
-  if (isFields(binding) && "none" in binding) {
-    if (binding.none === true) return { none: true };
+  if (!isFields(binding)) {
+    issues.error(
+      "invalid-type",
+      path,
+      'A Binding must be a Label, an object, null for transparent, or { "none": true }.',
+    );
+    return undefined;
+  }
+  return "none" in binding ? readNone(binding, path, issues) : readTapHold(binding, path, context);
+}
+
+/** The fields of a Binding that does something, which a none Binding can't carry. */
+const doingFields = ["tap", "hold", "role", "name", "code"];
+
+function readNone(binding: Fields, path: string, issues: Issues): NoneBinding | undefined {
+  let valid = binding.none === true;
+  if (!valid) {
     issues.error(
       "invalid-value",
       `${path}/none`,
       '"none" can only be true. A Key that does something needs a Label.',
     );
+  }
+  for (const field of doingFields) {
+    if (binding[field] !== undefined) {
+      issues.error(
+        "conflicting-field",
+        `${path}/${field}`,
+        `A none Binding does nothing, so it can't also have "${field}".`,
+      );
+      valid = false;
+    }
+  }
+  return valid ? { none: true } : undefined;
+}
+
+/** A Binding object: a tap, a hold or both. Returns undefined if any field has an error. */
+function readTapHold(
+  binding: Fields,
+  path: string,
+  context: BindingContext,
+): TapHoldBinding | undefined {
+  const { issues } = context;
+  if (binding.tap === undefined && binding.hold === undefined) {
+    issues.error("missing-field", `${path}/tap`, 'A Binding needs a "tap", a "hold", or both.');
     return undefined;
   }
-  issues.error(
-    "invalid-type",
-    path,
-    'A Binding must be a Label, null for transparent, or { "none": true }.',
+  const tap = binding.tap === undefined ? undefined : readTap(binding.tap, `${path}/tap`, context);
+  const hold =
+    binding.hold === undefined ? undefined : readHold(binding.hold, `${path}/hold`, context);
+  const name = readOptionalString(binding, "name", path, issues);
+  const code = readOptionalString(binding, "code", path, issues);
+  // Each reader returns undefined on an error, so a field written but not read failed.
+  const failed = Object.entries({ tap, hold, name, code }).some(
+    ([field, value]) => binding[field] !== undefined && value === undefined,
   );
+  if (failed) return undefined;
+  return {
+    ...(tap === undefined ? {} : { tap }),
+    ...(hold === undefined ? {} : { hold }),
+    ...(name === undefined ? {} : { name }),
+    ...(code === undefined ? {} : { code }),
+  };
+}
+
+/** A tap Label, or a Layer action such as `{ layer: "nav", mode: "toggle" }`. */
+function readTap(
+  tap: unknown,
+  path: string,
+  context: BindingContext,
+): string | LayerTap | undefined {
+  if (typeof tap === "string") return tap;
+  if (!isFields(tap)) {
+    context.issues.error(
+      "invalid-type",
+      path,
+      '"tap" must be a Label, or a Layer action such as { "layer": "nav", "mode": "toggle" }.',
+    );
+    return undefined;
+  }
+  const layer = readLayerReference(tap, path, context);
+  const mode = readMode(tap, path, context.issues);
+  return layer === undefined || mode === undefined ? undefined : { layer, mode };
+}
+
+/** A modifier's Label, or a Layer held active, such as `{ layer: "nav" }`. */
+function readHold(
+  hold: unknown,
+  path: string,
+  context: BindingContext,
+): string | LayerHold | undefined {
+  if (typeof hold === "string") return hold;
+  if (!isFields(hold)) {
+    context.issues.error(
+      "invalid-type",
+      path,
+      '"hold" must be a modifier\'s Label, or a Layer such as { "layer": "nav" }.',
+    );
+    return undefined;
+  }
+  const layer = readLayerReference(hold, path, context);
+  return layer === undefined ? undefined : { layer };
+}
+
+/** A Layer action's `layer`: a Layer id, remembered to check once every Layer is read. */
+function readLayerReference(
+  action: Fields,
+  path: string,
+  context: BindingContext,
+): string | undefined {
+  const layer = readId(action, "layer", path, context.issues);
+  if (layer !== undefined) context.references.push({ layer, path: `${path}/layer` });
+  return layer;
+}
+
+// A Record, so a mode added to LayerMode can't be missed here.
+const modes: readonly string[] = Object.keys({
+  toggle: true,
+  to: true,
+  oneshot: true,
+} satisfies Record<LayerMode, true>);
+
+/** The modes above, as issue messages list them. */
+const modeChoices = '"toggle", "to" or "oneshot"';
+
+const isMode = (value: string): value is LayerMode => modes.includes(value);
+
+function readMode(tap: Fields, path: string, issues: Issues): LayerMode | undefined {
+  const value = tap.mode;
+  const at = `${path}/mode`;
+  if (value === undefined) {
+    issues.error("missing-field", at, `A Layer action needs a "mode": ${modeChoices}.`);
+  } else if (typeof value !== "string") {
+    issues.error("invalid-type", at, `"mode" must be ${modeChoices}.`);
+  } else if (!isMode(value)) {
+    issues.error(
+      "invalid-value",
+      at,
+      `"${value}" is not a mode; use ${modeChoices}. A Layer active only while held is a "hold".`,
+    );
+  } else {
+    return value;
+  }
   return undefined;
 }
 

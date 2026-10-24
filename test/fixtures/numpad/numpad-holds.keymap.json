@@ -1,0 +1,68 @@
+{
+  "kind": "keymap",
+  "version": 1,
+  "id": "numpad-holds",
+  "name": "Holds",
+  "layout": "numpad",
+  "layers": [
+    {
+      "id": "base",
+      "name": "Base",
+      "bindings": [
+        { "tap": { "layer": "media", "mode": "toggle" } },
+        { "tap": "÷", "name": "Divide" },
+        "*",
+        { "tap": "-", "hold": "Ctrl" },
+        "7",
+        "8",
+        "9",
+        "+",
+        "4",
+        "5",
+        "6",
+        "1",
+        "2",
+        "3",
+        { "tap": "Enter", "hold": { "layer": "nav" } },
+        { "hold": { "layer": "nav" } },
+        { "tap": { "layer": "fn", "mode": "oneshot" } }
+      ]
+    },
+    {
+      "id": "nav",
+      "name": "Nav",
+      "bindings": {
+        "num": { "tap": { "layer": "base", "mode": "to" } },
+        "n8": { "tap": "↑", "name": "Up" },
+        "n4": { "tap": "←", "name": "Left" },
+        "n5": { "none": true },
+        "n6": { "tap": "→", "name": "Right" },
+        "n2": { "tap": "↓", "name": "Down" }
+      }
+    },
+    {
+      "id": "media",
+      "name": "Media",
+      "bindings": {
+        "slash": { "tap": "🔇", "name": "Mute", "code": "KC_MUTE" },
+        "n8": { "tap": "🔊", "name": "Volume up", "code": "KC_VOLU" },
+        "n4": { "tap": "⏮", "name": "Previous track", "code": "KC_MPRV" },
+        "n5": { "tap": "⏯", "name": "Play/Pause", "code": "KC_MPLY" },
+        "n6": { "tap": "⏭", "name": "Next track", "code": "KC_MNXT" },
+        "n2": { "tap": "🔉", "name": "Volume down", "code": "KC_VOLD" }
+      }
+    },
+    {
+      "id": "fn",
+      "name": "Fn",
+      "bindings": {
+        "minus": { "hold": "⌥", "name": "Alt" },
+        "n1": "F1",
+        "n2": "F2",
+        "n3": "F3",
+        "n0": { "tap": "Esc", "hold": "Shift" },
+        "dot": { "tap": { "layer": "base", "mode": "to" } }
+      }
+    }
+  ]
+}

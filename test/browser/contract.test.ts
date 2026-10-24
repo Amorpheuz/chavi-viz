@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { render, type BindingInput, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import { numpad, numpadNav } from "../fixtures/index.ts";
+import { numpad, numpadHolds, numpadNav } from "../fixtures/index.ts";
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = html;
@@ -134,6 +134,11 @@ describe("several Layers", () => {
     expect([...board.querySelectorAll(".chavi-tab")].map((tab) => tab.getAttribute("for"))).toEqual(
       radios.map((radio) => radio.id),
     );
+    expect([...board.querySelectorAll(".chavi-tab")].map((tab) => tab.id)).toEqual([
+      "pad-2-layer-base-tab",
+      "pad-2-layer-nav-tab",
+      "pad-2-layer-fn-tab",
+    ]);
     expect([...board.querySelectorAll(".chavi-layer-title")].map((title) => title.id)).toEqual([
       "pad-2-layer-base-title",
       "pad-2-layer-nav-title",
@@ -366,5 +371,214 @@ describe("Labels", () => {
     expect(board.querySelector(".chavi-tab")?.textContent).toBe("<u>");
     expect((board.querySelector(".chavi-switch") as HTMLInputElement).value).toBe("<i>");
     expect(board.querySelectorAll("b, i, u")).toHaveLength(0);
+  });
+});
+
+describe("holds and Layer actions", () => {
+  /** The Keys of one Layer of the holds fixture, in key order. */
+  const keysOf = (layer: string, options?: { id: string }) => {
+    const board = mount(render(numpadHolds.layout, numpadHolds.keymap, options));
+    return [...board.querySelectorAll(`.chavi-layer[data-layer=${layer}] .chavi-key`)];
+  };
+  /** What a screen reader hears from an element: its text, less anything aria-hidden. */
+  const spoken = (el: Element) => {
+    const copy = el.cloneNode(true) as Element;
+    copy.querySelectorAll("[aria-hidden=true]").forEach((hidden) => hidden.remove());
+    return copy.textContent;
+  };
+  /** Text a sighted visitor sees: everything but the hidden `.chavi-sr` text. */
+  const seen = (el: Element) => {
+    const copy = el.cloneNode(true) as Element;
+    copy.querySelectorAll(".chavi-sr").forEach((hidden) => hidden.remove());
+    return copy.textContent;
+  };
+
+  test("a hold shows after the tap in .chavi-hold, spoken after a comma", () => {
+    const minus = keysOf("base")[3]!;
+    expect([...minus.children].map((child) => child.className)).toEqual([
+      "chavi-tap",
+      "chavi-hold",
+    ]);
+    const hold = minus.querySelector(":scope > .chavi-hold")!;
+    expect(hold.hasAttribute("data-mode")).toBe(false);
+    expect(hold.querySelector(".chavi-sr")?.textContent).toBe(", hold: ");
+    expect([seen(hold), spoken(minus)]).toEqual(["Ctrl", "-, hold: Ctrl"]);
+  });
+
+  test("a held Layer is a label for its Layer's radio, named by the Layer", () => {
+    const enter = keysOf("base")[14]!;
+    const hold = enter.querySelector(":scope > .chavi-hold")!;
+    expect(hold.getAttribute("data-mode")).toBe("hold");
+    const link = hold.querySelector(":scope > label.chavi-layer-link") as HTMLLabelElement;
+    expect(link.htmlFor).toBe("numpad-holds-layer-nav");
+    expect([seen(link), spoken(enter)]).toEqual(["Nav", "Enter, hold: Nav"]);
+  });
+
+  test("a hold-only Binding has an empty .chavi-tap, and its hold reads without a comma", () => {
+    const n0 = keysOf("base")[15]!;
+    expect(n0.querySelector(":scope > .chavi-tap")?.childNodes).toHaveLength(0);
+    expect(spoken(n0)).toBe("hold: Nav");
+    expect(spoken(keysOf("fn")[3]!)).toBe("hold: Alt, on -");
+  });
+
+  test.each([
+    ["base", 0, "toggle", "media", "Toggle Media"],
+    ["base", 16, "oneshot", "fn", "One-shot Fn"],
+    ["nav", 0, "to", "base", "Switch to Base, on the Media key"],
+    ["fn", 16, "to", "base", "Switch to Base, on the Fn key"],
+  ])("on %s, Key %i taps to %s the Layer %s, read as %j", (layer, k, mode, target, words) => {
+    const key = keysOf(layer)[k]!;
+    const tap = key.querySelector(":scope > .chavi-tap")!;
+    expect(tap.getAttribute("data-mode")).toBe(mode);
+    const link = tap.querySelector(":scope > label.chavi-layer-link") as HTMLLabelElement;
+    expect(link.htmlFor).toBe(`numpad-holds-layer-${target}`);
+    expect(seen(link)).toBe(target === "base" ? "Base" : target === "fn" ? "Fn" : "Media");
+    expect(spoken(key)).toBe(words);
+  });
+
+  test("each Layer radio is named by its tab alone, though Layer links label it too", () => {
+    const board = mount(render(numpadHolds.layout, numpadHolds.keymap));
+    const radios = [...board.querySelectorAll<HTMLInputElement>(".chavi-switch")];
+    expect(radios.map((radio) => radio.labels!.length)).toEqual([3, 3, 2, 2]);
+    expect(
+      radios.map((radio) => {
+        const tab = board.querySelector(`#${radio.getAttribute("aria-labelledby")}`);
+        return [tab?.className, (tab as HTMLLabelElement | null)?.htmlFor, tab?.id];
+      }),
+    ).toEqual(
+      ["base", "nav", "media", "fn"].map((layer) => [
+        "chavi-tab",
+        `numpad-holds-layer-${layer}`,
+        `numpad-holds-layer-${layer}-tab`,
+      ]),
+    );
+  });
+
+  test("Layer links grow from the id option", () => {
+    const links = keysOf("base", { id: "pad" }).flatMap((key) => [
+      ...key.querySelectorAll<HTMLLabelElement>("label.chavi-layer-link"),
+    ]);
+    expect(links.map((link) => link.htmlFor)).toEqual([
+      "pad-layer-media",
+      "pad-layer-nav",
+      "pad-layer-nav",
+      "pad-layer-fn",
+    ]);
+  });
+
+  test("a Layer action is labelled with the Layer's id when it has no name", () => {
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      layers: [
+        { id: "base", bindings: [{ tap: "A", hold: { layer: "sym" } }] },
+        { id: "sym", bindings: [{ tap: { layer: "base", mode: "to" } }] },
+      ],
+    };
+    const board = mount(render(one, keymap));
+    expect([...board.querySelectorAll(".chavi-layer-link")].map((link) => seen(link))).toEqual([
+      "sym",
+      "base",
+    ]);
+  });
+
+  test("a symbol with a spoken name is hidden beside its name", () => {
+    const n5 = keysOf("media")[9]!;
+    const tap = n5.querySelector(":scope > .chavi-tap")!;
+    expect([...tap.children].map((child) => child.outerHTML)).toEqual([
+      '<span aria-hidden="true">⏯</span>',
+      '<span class="chavi-sr">Play/Pause</span>',
+    ]);
+    expect(spoken(n5)).toBe("Play/Pause, on 5");
+  });
+
+  test("an upper Layer names its spot by what the base Key says first", () => {
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      layers: [
+        {
+          id: "base",
+          bindings: [
+            { tap: "⌫", name: "Backspace", hold: "⇧" },
+            { tap: { layer: "fn", mode: "toggle" } },
+            { tap: { layer: "fn", mode: "oneshot" }, name: "Sticky" },
+            { hold: "Ctrl" },
+            { hold: "⇧", name: "Shift" },
+            { hold: { layer: "fn" }, name: "Fn key" },
+          ],
+        },
+        { id: "fn", name: "Function", bindings: ["F1", "F2", "F3", "F4", "F5", "F6"] },
+      ],
+    };
+    const layout: LayoutInput = { ...one, keys: [0, 1, 2, 3, 4, 5].map((x) => ({ x, y: 0 })) };
+    const fn = [...mount(render(layout, keymap)).querySelectorAll("[data-layer=fn] .chavi-key")];
+    expect(fn.map(spoken)).toEqual([
+      "F1, on Backspace",
+      "F2, on the Function key",
+      "F3, on the Function key",
+      "F4, on Ctrl",
+      "F5, on Shift",
+      "F6, on the Function key",
+    ]);
+  });
+
+  test("a hold-only Binding's spoken name is its hold's", () => {
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: [{ hold: "⇧", name: "Shift" }] }],
+    };
+    const key = mount(render(one, keymap)).querySelector(".chavi-key")!;
+    expect(key.querySelector(":scope > .chavi-tap")?.childNodes).toHaveLength(0);
+    expect(
+      [...key.querySelector(":scope > .chavi-hold")!.children].map((el) => el.outerHTML),
+    ).toEqual([
+      '<span class="chavi-sr">hold: </span>',
+      '<span aria-hidden="true">⇧</span>',
+      '<span class="chavi-sr">Shift</span>',
+    ]);
+    expect(spoken(key)).toBe("hold: Shift");
+  });
+
+  test("a Layer action reads as its Layer, whatever the Binding's name", () => {
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      layers: [
+        { id: "base", bindings: [{ tap: { layer: "fn", mode: "toggle" }, name: "Fn lock" }] },
+        { id: "fn", bindings: [{ hold: { layer: "fn" }, name: "Fn key" }] },
+      ],
+    };
+    const keys = [...mount(render(one, keymap)).querySelectorAll(".chavi-key")];
+    expect(keys.map(spoken)).toEqual(["Toggle fn", "hold: fn, on the fn key"]);
+  });
+
+  test("a transparent Key draws the Binding beneath it, with no Layer link", () => {
+    const num = keysOf("media")[0]!;
+    expect(num.getAttribute("data-binding")).toBe("transparent");
+    expect(num.getAttribute("aria-hidden")).toBe("true");
+    const tap = num.querySelector(":scope > .chavi-tap")!;
+    expect([tap.getAttribute("data-mode"), seen(tap)]).toEqual(["toggle", "Media"]);
+    expect(num.querySelectorAll("label")).toHaveLength(0);
+    const enter = keysOf("media")[14]!;
+    expect(seen(enter)).toBe("EnterNav");
+    expect(enter.querySelector(".chavi-hold")?.getAttribute("data-mode")).toBe("hold");
+    expect(enter.querySelectorAll("label")).toHaveLength(0);
+  });
+
+  test("a Binding's firmware code is never rendered", () => {
+    const html = render(numpadHolds.layout, numpadHolds.keymap);
+    expect(html).not.toContain("KC_");
+  });
+
+  test("Layer names, holds and spoken names are escaped", () => {
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      layers: [
+        { id: "base", bindings: [{ tap: "<s>", name: "<i>", hold: "<b>" }] },
+        { id: "up", name: "<u>", bindings: [{ tap: { layer: "up", mode: "to" } }] },
+      ],
+    };
+    const board = mount(render(one, keymap));
+    expect(spoken(board.querySelector("[data-layer=base] .chavi-key")!)).toBe("<i>, hold: <b>");
+    expect(seen(board.querySelector(".chavi-layer-link")!)).toBe("<u>");
+    expect(board.querySelectorAll("s, i, b, u")).toHaveLength(0);
   });
 });

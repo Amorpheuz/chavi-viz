@@ -86,5 +86,5 @@ function bindingFor(key: Key, bindings: Record<string, BindingInput>): BindingIn
 function normalise(binding: BindingInput): Binding {
   if (binding === null) return { transparent: true };
   if (typeof binding === "string") return { tap: binding };
-  return { none: true };
+  return binding;
 }

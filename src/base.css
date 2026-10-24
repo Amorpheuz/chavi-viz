@@ -46,6 +46,11 @@
   cursor: pointer;
 }
 
+/* A Layer key on the board is a label for its Layer's radio, so it switches Layers too. */
+.chavi-layer-link {
+  cursor: pointer;
+}
+
 /* The Layer is the scroll container, and focusable so a keyboard can scroll it. */
 .chavi-layer {
   display: none;

@@ -15,6 +15,8 @@ export const issueCodes = [
   "layout-mismatch",
   "binding-count-mismatch",
   "unknown-key",
+  "unknown-layer",
+  "conflicting-field",
 ] as const;
 
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */

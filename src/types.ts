@@ -64,20 +64,59 @@ export interface Layout {
 }
 
 /**
- * A Binding as written. A bare string is the Label shown on a tap. `null` is
- * transparent: the Key falls through to the Layer below, and the board draws
- * it as its base Binding. It is an error on the base Layer. `{ none: true }`
- * does nothing.
+ * A Binding as written. A bare string is the Label shown on a tap, short for
+ * `{ tap: "…" }`. The object form adds what a hold does, a spoken name and
+ * the firmware code it came from. `null` is transparent: the Key falls through to the
+ * Layer below, and the board draws it as its base Binding. It is an error on
+ * the base Layer. `{ none: true }` does nothing, and carries no other field.
  */
-export type BindingInput = string | null | NoneBinding;
+export type BindingInput = string | null | TapHoldBinding | NoneBinding;
 
-/** What one Key does on one Layer: a tap, transparent or none. */
-export type Binding = TapBinding | TransparentBinding | NoneBinding;
+/** What one Key does on one Layer: a tap, a hold or both, transparent, or none. */
+export type Binding = TapHoldBinding | TransparentBinding | NoneBinding;
 
-/** A Binding that shows a Label for a tap. */
-export interface TapBinding {
-  /** The Label shown for a tap, as plain text. */
-  tap: string;
+/**
+ * A Binding that does something on a tap, on a hold, or both. It needs at
+ * least one of `tap` and `hold`; with only a hold, the Key shows no tap.
+ */
+export interface TapHoldBinding {
+  /** The Label shown for a tap, as plain text, or a Layer action. */
+  tap?: string | LayerTap;
+  /** What a hold does: a modifier's Label, such as `Shift`, or a Layer held active. */
+  hold?: string | LayerHold;
+  /**
+   * The spoken name of the first Label the Key shows, for a Label that reads
+   * badly aloud, such as `Play/Pause` for `⏯`. That is the tap's Label, or
+   * for a Binding that only holds, the hold's. A screen reader hears it
+   * instead of the Label. A Layer action reads as its Layer, so it never
+   * takes this name.
+   */
+  name?: string;
+  /** The firmware code the Binding came from, such as `KC_MPLY`. Never rendered. */
+  code?: string;
+}
+
+/**
+ * A Layer action on a tap. The Key is labelled with the target Layer's name,
+ * and on the board it switches to that Layer when clicked.
+ */
+export interface LayerTap {
+  /** The `id` of a Layer in the same Keymap. */
+  layer: string;
+  /**
+   * `toggle` turns the Layer on until the Key is tapped again, `to` switches
+   * to it and leaves it on, and `oneshot` keeps it on for the next key only.
+   */
+  mode: LayerMode;
+}
+
+/** How a tapped Layer action reaches its Layer. */
+export type LayerMode = "toggle" | "to" | "oneshot";
+
+/** A Layer action on a hold: it keeps the Layer active while the Key is held. */
+export interface LayerHold {
+  /** The `id` of a Layer in the same Keymap. */
+  layer: string;
 }
 
 /** A Binding that falls through to the Layer below. Never on the base Layer. */

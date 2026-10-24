@@ -78,6 +78,20 @@ describe("check", () => {
     expect(result.issues[0]?.message).toMatch(/1 Binding.*2 Keys/);
   });
 
+  test("a Label becomes a tap, and a Binding object is kept as it is", () => {
+    const result = check(layout, {
+      ...keymap,
+      layers: [
+        { id: "base", bindings: ["A", { tap: "B", hold: { layer: "fn" }, code: "LT(1,KC_B)" }] },
+        { id: "fn", bindings: [{ hold: "Ctrl" }, { tap: { layer: "base", mode: "to" } }] },
+      ],
+    });
+    expect(result.ok && result.value.layers.map((layer) => layer.bindings)).toEqual([
+      [{ tap: "A" }, { tap: "B", hold: { layer: "fn" }, code: "LT(1,KC_B)" }],
+      [{ hold: "Ctrl" }, { tap: { layer: "base", mode: "to" } }],
+    ]);
+  });
+
   test("null becomes transparent and { none: true } stays none", () => {
     const result = check(layout, {
       ...keymap,

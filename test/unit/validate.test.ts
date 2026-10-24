@@ -63,6 +63,66 @@ describe("validate a Keymap", () => {
     expect(validate(numpadNav.keymap)).toEqual({ ok: true, value: numpadNav.keymap, issues: [] });
   });
 
+  test("Bindings in their object form come back with their known fields", () => {
+    const doc = {
+      kind: "keymap",
+      version: 1,
+      id: "k",
+      layout: "l",
+      layers: [
+        {
+          id: "base",
+          bindings: [
+            { tap: "Space", hold: { layer: "nav" } },
+            { tap: "A", hold: "Ctrl", code: "LCTL_T(KC_A)" },
+            { hold: { layer: "fn" } },
+            { tap: { layer: "fn", mode: "oneshot" } },
+          ],
+        },
+        {
+          id: "nav",
+          bindings: {
+            j: { tap: "⏯", name: "Play/Pause" },
+            esc: { tap: { layer: "base", mode: "to" } },
+          },
+        },
+        { id: "fn", bindings: { k: { tap: { layer: "nav", mode: "toggle" } } } },
+      ],
+    };
+    expect(validate(doc)).toEqual({ ok: true, value: doc, issues: [] });
+  });
+
+  test("a Layer action may name its own Layer, or one after it", () => {
+    const result = validate({
+      kind: "keymap",
+      version: 1,
+      id: "k",
+      layout: "l",
+      layers: [
+        { id: "base", bindings: [{ tap: "A", hold: { layer: "nav" } }] },
+        { id: "nav", bindings: [{ tap: { layer: "nav", mode: "toggle" } }] },
+      ],
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  test("the result is a copy of each Binding object", () => {
+    const binding = { tap: { layer: "base", mode: "to" }, hold: { layer: "base" } };
+    const result = validate({
+      kind: "keymap",
+      version: 1,
+      id: "k",
+      layout: "l",
+      layers: [{ id: "base", bindings: [binding] }],
+    });
+    if (!result.ok || result.value.kind !== "keymap") throw new Error("expected a Keymap");
+    const [copy] = result.value.layers[0]!.bindings as object[];
+    expect(copy).toEqual(binding);
+    expect(copy).not.toBe(binding);
+    expect((copy as typeof binding).tap).not.toBe(binding.tap);
+    expect((copy as typeof binding).hold).not.toBe(binding.hold);
+  });
+
   test("a Layer without a name is valid", () => {
     const result = validate({
       kind: "keymap",
