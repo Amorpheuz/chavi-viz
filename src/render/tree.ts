@@ -148,7 +148,7 @@ function arrange(keys: readonly Key[]): { groups: Group[]; top: number; apart?: 
   });
   // validate makes sure that if one Key names a Half, every Key does.
   const groups = keys.some((key) => key.half !== undefined)
-    ? (["left", "right"] as const).flatMap((half) => {
+    ? (["left", "right"] satisfies Half[]).flatMap((half) => {
         const members = indexes.filter((k) => keys[k]!.half === half);
         return members.length === 0 ? [] : [group(members, half)];
       })

@@ -67,7 +67,7 @@ function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | unde
     const keyIds = new Set<string>();
     const written = readList(doc, "keys", "", issues);
     const keys = written?.map((key, i) => readKey(key, `/keys/${i}`, keyIds, issues));
-    if (written !== undefined) readSplit(written, issues);
+    if (written !== undefined) checkSplit(written, issues);
     if (id === undefined || keys === undefined || keys.includes(undefined)) return undefined;
     return { kind, version: 1, id, ...named, keys: keys as Key[] };
   }
@@ -124,15 +124,15 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
     issues.error("invalid-type", path, "A Key must be an object.");
     return undefined;
   }
-  const x = readCoordinate(key, "x", path, issues);
-  const y = readCoordinate(key, "y", path, issues);
+  const x = readNumber(key, "x", path, issues);
+  const y = readNumber(key, "y", path, issues);
   const w = readSize(key, "w", path, issues);
   const h = readSize(key, "h", path, issues);
-  const r = key.r === undefined ? 0 : readCoordinate(key, "r", path, issues, "degrees");
+  const r = key.r === undefined ? 0 : readNumber(key, "r", path, issues, "degrees");
   // The point a Key turns about matters only once it turns, so it is
   // required then, and otherwise kept as KLE writes it.
   const origin = (field: "rx" | "ry") => {
-    if (key[field] !== undefined) return readCoordinate(key, field, path, issues);
+    if (key[field] !== undefined) return readNumber(key, field, path, issues);
     if (r !== undefined && r !== 0) {
       issues.error(
         "missing-field",
@@ -171,13 +171,26 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
   };
 }
 
+// A Record, so a Half added to the type can't be missed here.
+const halves: readonly string[] = Object.keys({
+  left: true,
+  right: true,
+} satisfies Record<Half, true>);
+
+/** The Halves above, as issue messages list them. */
+const halfChoices = '"left" or "right"';
+
+const isHalf = (value: unknown): value is Half =>
+  typeof value === "string" && halves.includes(value);
+
+/** A Key's optional Half: the side of a split keyboard it sits on. */
 function readHalf(key: Fields, path: string, issues: Issues): Half | undefined {
   const value = key.half;
   const at = `${path}/half`;
   if (typeof value !== "string") {
-    issues.error("invalid-type", at, '"half" must be "left" or "right".');
-  } else if (value !== "left" && value !== "right") {
-    issues.error("invalid-value", at, `"${value}" is not a Half; use "left" or "right".`);
+    issues.error("invalid-type", at, `"half" must be ${halfChoices}.`);
+  } else if (!isHalf(value)) {
+    issues.error("invalid-value", at, `"${value}" is not a Half; use ${halfChoices}.`);
   } else {
     return value;
   }
@@ -188,18 +201,18 @@ function readHalf(key: Fields, path: string, issues: Issues): Half | undefined {
  * A Layout is one piece or split, never partly both: once one Key names a
  * Half, every Key must, since a Key on neither would have no list to read in.
  */
-function readSplit(keys: unknown[], issues: Issues): void {
+function checkSplit(keys: unknown[], issues: Issues): void {
   const named = (key: unknown) => isFields(key) && key.half !== undefined;
   const first = keys.findIndex(named);
   if (first === -1) return;
   const half = (keys[first] as Fields).half;
-  const which = half === "left" || half === "right" ? `the ${half} half` : "a Half";
+  const which = isHalf(half) ? `the ${half} half` : "a Half";
   keys.forEach((key, i) => {
     if (isFields(key) && !named(key)) {
       issues.error(
         "missing-field",
         `/keys/${i}/half`,
-        `Key ${first} is on ${which}, so the Layout is split and every Key needs a "half": "left" or "right".`,
+        `Key ${first} is on ${which}, so the Layout is split and every Key needs a "half": ${halfChoices}.`,
       );
     }
   });
@@ -511,8 +524,8 @@ function readOptionalString(
   return value;
 }
 
-/** A required finite number, such as a Key's `x`, or its `r` in degrees. */
-function readCoordinate(
+/** A required finite number: a Key's `x` in key units, say, or its `r` in degrees. */
+function readNumber(
   key: Fields,
   field: string,
   path: string,

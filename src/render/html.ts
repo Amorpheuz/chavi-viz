@@ -1,6 +1,7 @@
 // Contract A: the render tree as one HTML string. Every piece of document
 // text passes through `escape`, as content or as an attribute, so a Label
 // can never become markup.
+import type { Half } from "../types.ts";
 import type { BoardNode, GroupNode, KeyNode, LabelNode, LayerNode } from "./tree.ts";
 
 const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -30,7 +31,7 @@ const properties = (values: Record<string, number | undefined>): string =>
     .flatMap(([name, value]) => (value === undefined ? [] : [`--chavi-${name}:${value}`]))
     .join(";");
 
-const halfNames = { left: "Left half", right: "Right half" } as const;
+const halfNames = { left: "Left half", right: "Right half" } satisfies Record<Half, string>;
 
 export function boardHtml(board: BoardNode): string {
   const { id, headingLevel } = board;

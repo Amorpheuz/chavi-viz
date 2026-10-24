@@ -13,7 +13,7 @@ One physical key on a Layout: a rectangle, or two overlapping rectangles for an 
 _Avoid_: Switch, keycap, position
 
 **Half**:
-The side of a split keyboard a Key sits on, left or right. A Layout whose Keys name no Half is one piece.
+The side of a split keyboard a Key sits on, left or right. A Layout whose Keys name no Half is one piece; once one Key names a Half, every Key does.
 _Avoid_: Side, hand, part
 
 **Keymap**:

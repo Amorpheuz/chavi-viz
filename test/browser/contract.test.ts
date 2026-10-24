@@ -426,10 +426,29 @@ describe("a split board", () => {
     ]);
   });
 
-  test("so it never reads its staggered number row by height alone", () => {
-    const keys = [...base().querySelectorAll(".chavi-key")].map((key) => key.textContent);
-    expect(keys.slice(0, 10).join(" ")).not.toBe("2 3 4 5 6 7 8 9 Esc 1");
-    expect(keys.slice(0, 6).join(" ")).toBe("Esc 1 2 3 4 5");
+  test('written in KLE order, it still never reads "2 3 4 5 6 7 8 9 Esc 1"', () => {
+    // KLE writes a row at a time across the whole board, top to bottom, so
+    // the raised 2 to 9 come before Esc and 1.
+    const bindings = twin.keymap.layers[0]!.bindings as BindingInput[];
+    const order = twin.layout.keys
+      .map((key, k) => ({ key, k }))
+      .toSorted((a, b) => a.key.y - b.key.y || a.key.x - b.key.x)
+      .map(({ k }) => k);
+    const kle = order.map((k) => bindings[k]!);
+    expect(kle.slice(0, 10)).toEqual("2 3 4 5 6 7 8 9 Esc 1".split(" "));
+    const board = mount(
+      render(
+        { ...twin.layout, keys: order.map((k) => twin.layout.keys[k]!) },
+        {
+          ...twin.keymap,
+          layers: [{ ...twin.keymap.layers[0]!, bindings: kle }, twin.keymap.layers[1]!],
+        },
+      ),
+    );
+    const spoken = [...board.querySelectorAll("[data-layer=base] .chavi-key")].map(
+      (key) => key.textContent,
+    );
+    expect(spoken.slice(0, 10).join(" ")).toBe("Esc 1 2 3 4 5 Tab Q W E");
   });
 
   test("an upper Layer reads in the same order", () => {

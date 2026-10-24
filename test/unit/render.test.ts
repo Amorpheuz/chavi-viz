@@ -78,6 +78,12 @@ test("the numpad's golden page with holds and Layer actions", async () => {
   ).toMatchFileSnapshot("../golden/numpad-holds.html");
 });
 
+test("the rotated split board's golden page", async () => {
+  await expect(goldenPage("Twin", render(twin.layout, twin.keymap))).toMatchFileSnapshot(
+    "../golden/twin.html",
+  );
+});
+
 function captureError(fn: () => unknown): unknown {
   try {
     fn();
@@ -86,9 +92,3 @@ function captureError(fn: () => unknown): unknown {
   }
   throw new Error("expected a throw");
 }
-
-test("the rotated split board's golden page", async () => {
-  await expect(goldenPage("Twin", render(twin.layout, twin.keymap))).toMatchFileSnapshot(
-    "../golden/twin.html",
-  );
-});
