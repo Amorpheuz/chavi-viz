@@ -550,6 +550,19 @@ describe("a split board", () => {
     ).toEqual(["0", "1"]);
   });
 
+  test("a Half whose box sits within the other's width spans the whole board", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0, w: 4, half: "left" },
+        { x: 1, y: 2, half: "right" },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap)).querySelector(".chavi-board")!;
+    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["4", "-3"]);
+  });
+
   test("Halves that touch carry no gap", () => {
     const layout: LayoutInput = {
       ...one,
@@ -565,7 +578,7 @@ describe("a split board", () => {
 });
 
 describe("reading order on a column-staggered board", () => {
-  /** A board of rows of 1u Keys, each column raised or lowered by its stagger. */
+  /** A Layout of rows of Keys one key unit wide, each column raised or lowered by its stagger. */
   function staggered(stagger: number[], rows: string[]): [LayoutInput, KeymapInput] {
     const keys = rows.flatMap((_, r) => stagger.map((dy, c) => ({ x: c, y: r + dy })));
     return [
@@ -589,22 +602,14 @@ describe("reading order on a column-staggered board", () => {
     ).toBe("QWERTYASDFGHZXCVBN");
   });
 
-  test("puts a tall Key in the upper row it spans", () => {
-    const layout: LayoutInput = {
-      ...one,
-      keys: [
-        { x: 0, y: 0 },
-        { x: 1, y: 0, h: 2 },
-        { x: 0, y: 1 },
-      ],
-    };
-    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["7", "+", "4"] }] };
-    expect(taps(mount(render(layout, keymap)).querySelector(".chavi-half")!)).toEqual([
-      "7",
-      "+",
-      "4",
-    ]);
-  });
+  // Each offset once tipped a 2u Key's tie with floating-point noise.
+  test.each([0, 0.15, 0.2, 0.4, 0.45, 1.6, 2.4])(
+    "puts a tall Key in the upper row it spans, moved down by %s",
+    (dy) => {
+      const keys = numpad.layout.keys.map((key) => ({ ...key, y: key.y + dy }));
+      expect(order([{ ...numpad.layout, keys }, numpad.keymap])).toBe("Num/*-789+456123Enter0.");
+    },
+  );
 });
 
 describe("a rotated Key on a one-piece board", () => {

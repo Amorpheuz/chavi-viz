@@ -72,7 +72,8 @@
  * The board fits its key unit to its box, between --chavi-unit-min and
  * --chavi-unit. 1px of slack keeps rounding from overflowing a board that
  * exactly fits. Its groups sit side by side in their real arrangement,
- * --chavi-apart key units apart, and wrap only when a site asks.
+ * --chavi-apart key units apart (overlapping, when it is negative), and
+ * wrap only when a site asks.
  */
 .chavi-board {
   --chavi-u-fit: clamp(
