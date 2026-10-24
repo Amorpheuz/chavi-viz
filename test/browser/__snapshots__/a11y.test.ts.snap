@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`the numpad > its accessibility tree 1`] = `
-- region "Numpad Numbers":
+"- region "Numpad Numbers":
   - heading "Numpad Numbers" [level=2]
   - radio "Base" [checked]
   - text: Base
@@ -24,11 +24,11 @@ exports[`the numpad > its accessibility tree 1`] = `
       - listitem: "3"
       - listitem: Enter
       - listitem: "0"
-      - listitem: .
+      - listitem: ."
 `;
 
 exports[`the numpad's golden page with holds and Layer actions, on its base Layer > its accessibility tree 1`] = `
-- region "Numpad Holds":
+"- region "Numpad Holds":
   - heading "Numpad Holds" [level=2]
   - radio "Base" [checked]
   - text: Base
@@ -57,11 +57,11 @@ exports[`the numpad's golden page with holds and Layer actions, on its base Laye
   - radio "Media"
   - text: Media
   - radio "Fn"
-  - text: Fn
+  - text: Fn"
 `;
 
 exports[`the numpad's golden page with holds and Layer actions, on its fn Layer > its accessibility tree 1`] = `
-- region "Numpad Holds":
+"- region "Numpad Holds":
   - heading "Numpad Holds" [level=2]
   - radio "Base"
   - text: Base
@@ -78,12 +78,12 @@ exports[`the numpad's golden page with holds and Layer actions, on its fn Layer 
       - listitem: F1 , on 1
       - listitem: F2 , on 2
       - listitem: F3 , on 3
-      - listitem: "Esc , hold: Shift , on Nav"
-      - listitem: Switch to Base , on Fn
+      - listitem: "Esc , hold: Shift , on the Nav key"
+      - listitem: Switch to Base , on the Fn key"
 `;
 
 exports[`the numpad's golden page with holds and Layer actions, on its media Layer > its accessibility tree 1`] = `
-- region "Numpad Holds":
+"- region "Numpad Holds":
   - heading "Numpad Holds" [level=2]
   - radio "Base"
   - text: Base
@@ -101,11 +101,11 @@ exports[`the numpad's golden page with holds and Layer actions, on its media Lay
       - listitem: Next track , on 6
       - listitem: Volume down , on 2
   - radio "Fn"
-  - text: Fn
+  - text: Fn"
 `;
 
 exports[`the numpad's golden page with holds and Layer actions, on its nav Layer > its accessibility tree 1`] = `
-- region "Numpad Holds":
+"- region "Numpad Holds":
   - heading "Numpad Holds" [level=2]
   - radio "Base"
   - text: Base
@@ -114,7 +114,7 @@ exports[`the numpad's golden page with holds and Layer actions, on its nav Layer
   - region "Nav layer":
     - heading "Nav layer" [level=3]
     - list:
-      - listitem: Switch to Base , on Media
+      - listitem: Switch to Base , on the Media key
       - listitem: Up , on 8
       - listitem: Left , on 4
       - listitem: Right , on 6
@@ -122,11 +122,11 @@ exports[`the numpad's golden page with holds and Layer actions, on its nav Layer
   - radio "Media"
   - text: Media
   - radio "Fn"
-  - text: Fn
+  - text: Fn"
 `;
 
 exports[`the numpad's golden page with three Layers, on its base Layer > its accessibility tree 1`] = `
-- region "Numpad Navigation":
+"- region "Numpad Navigation":
   - heading "Numpad Navigation" [level=2]
   - radio "Base" [checked]
   - text: Base
@@ -153,11 +153,11 @@ exports[`the numpad's golden page with three Layers, on its base Layer > its acc
   - radio "Nav"
   - text: Nav
   - radio "Fn"
-  - text: Fn
+  - text: Fn"
 `;
 
 exports[`the numpad's golden page with three Layers, on its fn Layer > its accessibility tree 1`] = `
-- region "Numpad Navigation":
+"- region "Numpad Navigation":
   - heading "Numpad Navigation" [level=2]
   - radio "Base"
   - text: Base
@@ -170,11 +170,11 @@ exports[`the numpad's golden page with three Layers, on its fn Layer > its acces
     - list:
       - listitem: Esc , on Num
       - listitem: Bksp , on -
-      - listitem: Tab , on Enter
+      - listitem: Tab , on Enter"
 `;
 
 exports[`the numpad's golden page with three Layers, on its nav Layer > its accessibility tree 1`] = `
-- region "Numpad Navigation":
+"- region "Numpad Navigation":
   - heading "Numpad Navigation" [level=2]
   - radio "Base"
   - text: Base
@@ -194,5 +194,5 @@ exports[`the numpad's golden page with three Layers, on its nav Layer > its acce
       - listitem: Ins , on 0
       - listitem: Del , on .
   - radio "Fn"
-  - text: Fn
+  - text: Fn"
 `;

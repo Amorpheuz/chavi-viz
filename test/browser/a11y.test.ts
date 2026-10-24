@@ -2,7 +2,7 @@ import "../../src/base.css";
 
 import axe from "axe-core";
 import { describe, expect, test } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { userEvent, utils } from "vite-plus/test/browser";
 
 import { render } from "../../src/index.ts";
 import { numpad } from "../fixtures/index.ts";
@@ -26,6 +26,14 @@ async function violations(board: HTMLElement): Promise<string[]> {
   );
 }
 
+/**
+ * The board's accessibility tree as text, to compare whole. toMatchAriaSnapshot
+ * matches a list's children partially, so a Key added to the board, or one
+ * that stopped being hidden, would still pass it.
+ */
+const ariaTree = (board: HTMLElement): string =>
+  utils.aria.renderAriaTree(utils.aria.generateAriaTree(board));
+
 /** Shows a Layer the way a visitor would, by clicking its tab. */
 async function choose(board: HTMLElement, layer: string): Promise<void> {
   await userEvent.click(board.querySelector<HTMLElement>(`.chavi-tab[for$="-layer-${layer}"]`)!);
@@ -38,7 +46,7 @@ describe("the numpad", () => {
 
   test("its accessibility tree", async () => {
     const board = mount(render(numpad.layout, numpad.keymap));
-    await expect.element(page.elementLocator(board)).toMatchAriaSnapshot();
+    expect(ariaTree(board)).toMatchSnapshot();
   });
 });
 
@@ -68,6 +76,6 @@ describe.each([
   test("its accessibility tree", async () => {
     const board = mountGolden(golden);
     await choose(board, layer);
-    await expect.element(page.elementLocator(board)).toMatchAriaSnapshot();
+    expect(ariaTree(board)).toMatchSnapshot();
   });
 });
