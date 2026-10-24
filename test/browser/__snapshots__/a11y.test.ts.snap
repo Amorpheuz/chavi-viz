@@ -27,6 +27,103 @@ exports[`the numpad > its accessibility tree 1`] = `
       - listitem: .
 `;
 
+exports[`the numpad's golden page with holds and Layer actions, on its base Layer > its accessibility tree 1`] = `
+- region "Numpad Holds":
+  - heading "Numpad Holds" [level=2]
+  - radio "Base" [checked]
+  - text: Base
+  - region "Base layer":
+    - heading "Base layer" [level=3]
+    - list:
+      - listitem: Toggle Media
+      - listitem: /
+      - listitem: "*"
+      - listitem: "- , hold: Ctrl"
+      - listitem: "7"
+      - listitem: "8"
+      - listitem: "9"
+      - listitem: +
+      - listitem: "4"
+      - listitem: "5"
+      - listitem: "6"
+      - listitem: "1"
+      - listitem: "2"
+      - listitem: "3"
+      - listitem: "Enter , hold: Nav"
+      - listitem: "hold: Nav"
+      - listitem: One-shot Fn
+  - radio "Nav"
+  - text: Nav
+  - radio "Media"
+  - text: Media
+  - radio "Fn"
+  - text: Fn
+`;
+
+exports[`the numpad's golden page with holds and Layer actions, on its fn Layer > its accessibility tree 1`] = `
+- region "Numpad Holds":
+  - heading "Numpad Holds" [level=2]
+  - radio "Base"
+  - text: Base
+  - radio "Nav"
+  - text: Nav
+  - radio "Media"
+  - text: Media
+  - radio "Fn" [checked]
+  - text: Fn
+  - region "Fn layer":
+    - heading "Fn layer" [level=3]
+    - list:
+      - listitem: "hold: Alt , on -"
+      - listitem: F1 , on 1
+      - listitem: F2 , on 2
+      - listitem: F3 , on 3
+      - listitem: "Esc , hold: Shift , on Nav"
+      - listitem: Switch to Base , on Fn
+`;
+
+exports[`the numpad's golden page with holds and Layer actions, on its media Layer > its accessibility tree 1`] = `
+- region "Numpad Holds":
+  - heading "Numpad Holds" [level=2]
+  - radio "Base"
+  - text: Base
+  - radio "Nav"
+  - text: Nav
+  - radio "Media" [checked]
+  - text: Media
+  - region "Media layer":
+    - heading "Media layer" [level=3]
+    - list:
+      - listitem: Volume up , on 8
+      - listitem: Previous track , on 4
+      - listitem: Play/Pause , on 5
+      - listitem: Next track , on 6
+      - listitem: Volume down , on 2
+  - radio "Fn"
+  - text: Fn
+`;
+
+exports[`the numpad's golden page with holds and Layer actions, on its nav Layer > its accessibility tree 1`] = `
+- region "Numpad Holds":
+  - heading "Numpad Holds" [level=2]
+  - radio "Base"
+  - text: Base
+  - radio "Nav" [checked]
+  - text: Nav
+  - region "Nav layer":
+    - heading "Nav layer" [level=3]
+    - list:
+      - listitem: Switch to Base , on Media
+      - listitem: Up , on 8
+      - listitem: Left , on 4
+      - listitem: Right , on 6
+      - listitem: Down , on 2
+  - radio "Media"
+  - text: Media
+  - radio "Fn"
+  - text: Fn
+`;
+
 exports[`the numpad's golden page with three Layers, on its base Layer > its accessibility tree 1`] = `
 - region "Numpad Navigation":
   - heading "Numpad Navigation" [level=2]

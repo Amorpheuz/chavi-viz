@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { ChaviError, render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import { numpad, numpadNav } from "../fixtures/index.ts";
+import { numpad, numpadHolds, numpadNav } from "../fixtures/index.ts";
 import { goldenPage } from "../golden/page.ts";
 
 describe("render", () => {
@@ -67,6 +67,15 @@ test("the numpad's golden page with three Layers", async () => {
   await expect(
     goldenPage("Numpad with three Layers", render(numpadNav.layout, numpadNav.keymap)),
   ).toMatchFileSnapshot("../golden/numpad-nav.html");
+});
+
+test("the numpad's golden page with holds and Layer actions", async () => {
+  await expect(
+    goldenPage(
+      "Numpad with holds and Layer actions",
+      render(numpadHolds.layout, numpadHolds.keymap),
+    ),
+  ).toMatchFileSnapshot("../golden/numpad-holds.html");
 });
 
 function captureError(fn: () => unknown): unknown {

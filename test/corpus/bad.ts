@@ -169,7 +169,7 @@ export const badDocuments: BadDocument[] = [
     issues: [["invalid-type", "/layers/0/bindings"]],
   },
   {
-    name: "a Binding that isn't a string",
+    name: "a Binding that isn't a Label or an object",
     doc: { ...keymap, layers: [{ id: "base", bindings: ["A", 2] }] },
     issues: [["invalid-type", "/layers/0/bindings/1"]],
   },
@@ -229,6 +229,94 @@ export const badDocuments: BadDocument[] = [
     // oxlint-disable-next-line no-sparse-arrays -- the hole is the point
     doc: { ...keymap, layers: [{ id: "base", bindings: ["A", , "C"] }] },
     issues: [["invalid-type", "/layers/0/bindings/1"]],
+  },
+  {
+    name: "a Binding object with neither a tap nor a hold",
+    doc: { ...keymap, layers: [{ id: "base", bindings: ["A", { name: "Bee", code: "KC_B" }] }] },
+    issues: [["missing-field", "/layers/0/bindings/1/tap"]],
+  },
+  {
+    name: "a tap, hold, name and code of the wrong types",
+    doc: {
+      ...keymap,
+      layers: [{ id: "base", bindings: ["A", { tap: 2, hold: true, name: 3, code: 4 }] }],
+    },
+    issues: [
+      ["invalid-type", "/layers/0/bindings/1/tap"],
+      ["invalid-type", "/layers/0/bindings/1/hold"],
+      ["invalid-type", "/layers/0/bindings/1/name"],
+      ["invalid-type", "/layers/0/bindings/1/code"],
+    ],
+  },
+  {
+    name: "a Layer tap and a Layer hold missing their fields",
+    doc: { ...keymap, layers: [{ id: "base", bindings: [{ tap: {} }, { hold: {} }] }] },
+    issues: [
+      ["missing-field", "/layers/0/bindings/0/tap/layer"],
+      ["missing-field", "/layers/0/bindings/0/tap/mode"],
+      ["missing-field", "/layers/0/bindings/1/hold/layer"],
+    ],
+  },
+  {
+    name: "a Layer tap with a bad Layer and modes",
+    doc: {
+      ...keymap,
+      layers: [
+        {
+          id: "base",
+          bindings: [
+            { tap: { layer: 1, mode: "momentary" } },
+            { tap: { layer: "my layer", mode: 2 }, hold: { layer: "" } },
+          ],
+        },
+      ],
+    },
+    issues: [
+      ["invalid-type", "/layers/0/bindings/0/tap/layer"],
+      ["invalid-value", "/layers/0/bindings/0/tap/mode"],
+      ["invalid-value", "/layers/0/bindings/1/tap/layer"],
+      ["invalid-type", "/layers/0/bindings/1/tap/mode"],
+      ["invalid-value", "/layers/0/bindings/1/hold/layer"],
+    ],
+  },
+  {
+    name: "Layer actions naming Layers the Keymap doesn't have",
+    doc: {
+      ...keymap,
+      layers: [
+        {
+          id: "base",
+          bindings: [{ tap: { layer: "nav", mode: "to" } }, { tap: "B", hold: { layer: "fn" } }],
+        },
+        { id: "fn", bindings: { b: { hold: { layer: "media" } } } },
+      ],
+    },
+    issues: [
+      ["unknown-layer", "/layers/0/bindings/0/tap/layer"],
+      ["unknown-layer", "/layers/1/bindings/b/hold/layer"],
+    ],
+  },
+  {
+    name: "a none Binding that also does something",
+    doc: {
+      ...keymap,
+      layers: [
+        {
+          id: "base",
+          bindings: [
+            "A",
+            { none: true, tap: "B", hold: "Ctrl", role: "mod", name: "Bee", code: "KC_B" },
+          ],
+        },
+      ],
+    },
+    issues: [
+      ["conflicting-field", "/layers/0/bindings/1/tap"],
+      ["conflicting-field", "/layers/0/bindings/1/hold"],
+      ["conflicting-field", "/layers/0/bindings/1/role"],
+      ["conflicting-field", "/layers/0/bindings/1/name"],
+      ["conflicting-field", "/layers/0/bindings/1/code"],
+    ],
   },
   {
     name: "two Layers with one id",

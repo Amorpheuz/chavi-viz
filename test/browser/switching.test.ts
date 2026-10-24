@@ -7,7 +7,8 @@ import { commands, userEvent } from "vite-plus/test/browser";
 
 import baseCss from "../../src/base.css?raw";
 import { render } from "../../src/index.ts";
-import { numpadNav } from "../fixtures/index.ts";
+import { numpadHolds, numpadNav } from "../fixtures/index.ts";
+import goldenNumpadHolds from "../golden/numpad-holds.html?raw";
 import goldenNumpadNav from "../golden/numpad-nav.html?raw";
 
 function mount(html: string): HTMLElement {
@@ -25,11 +26,11 @@ const tab = (board: Element, layer: string) =>
   board.querySelector<HTMLElement>(`.chavi-tab[for="${board.id}-layer-${layer}"]`)!;
 
 /**
- * The golden page as a page with JavaScript off can open: it links base.css
- * by a path relative to its file, so the sheet goes inline.
+ * A golden page as a page with JavaScript off can open: it links base.css by
+ * a path relative to its file, so the sheet goes inline.
  */
-function goldenPageInline(): string {
-  const page = goldenNumpadNav.replace(
+function goldenPageInline(golden: string): string {
+  const page = golden.replace(
     /<link rel="stylesheet" href="[^"]*base\.css">/,
     () => `<style>${baseCss}</style>`,
   );
@@ -59,7 +60,7 @@ describe("tabs", () => {
     const steps = ["nav", "fn", "base"].map((layer) => ({
       click: `label.chavi-tab[for="numpad-nav-layer-${layer}"]`,
     }));
-    expect(await commands.stepWithoutScripts(goldenPageInline(), steps)).toEqual([
+    expect(await commands.stepWithoutScripts(goldenPageInline(goldenNumpadNav), steps)).toEqual([
       ["base"],
       ["nav"],
       ["fn"],
@@ -76,6 +77,51 @@ describe("tabs", () => {
     expect(tabs.map((t) => t.left)).toEqual(tabs.map((t) => t.left).toSorted((a, b) => a - b));
     expect(tabs[0]!.left).toBeLessThan(tabs[1]!.left);
     expect(Math.max(...tabs.map((t) => t.bottom))).toBeLessThanOrEqual(layer.top + 0.5);
+  });
+});
+
+describe("Layer links on the board", () => {
+  /** A Layer link on the shown Layer of a board, by the Layer it switches to. */
+  const link = (board: Element, layer: string) =>
+    [
+      ...board.querySelectorAll<HTMLElement>(`.chavi-layer-link[for="${board.id}-layer-${layer}"]`),
+    ].find((el) => el.checkVisibility())!;
+
+  test("clicking one switches its board to that Layer, and leaves another board alone", async () => {
+    document.body.innerHTML =
+      render(numpadHolds.layout, numpadHolds.keymap, { id: "first" }) +
+      render(numpadHolds.layout, numpadHolds.keymap, { id: "second" });
+    const [first, second] = [...document.body.querySelectorAll<HTMLElement>(".chavi")];
+
+    await userEvent.click(link(first!, "nav"));
+    expect([shown(first!), shown(second!)]).toEqual([["nav"], ["base"]]);
+
+    await userEvent.click(link(first!, "base"));
+    expect([shown(first!), shown(second!)]).toEqual([["base"], ["base"]]);
+
+    await userEvent.click(link(second!, "media"));
+    expect([shown(first!), shown(second!)]).toEqual([["base"], ["media"]]);
+  });
+
+  test("switch Layers with JavaScript turned off, on the golden page", async () => {
+    // Each click is on a Layer link on the Layer shown, by its spot and target.
+    const steps = [
+      ["base", "hold", "nav"],
+      ["nav", "tap", "base"],
+      ["base", "tap", "fn"],
+      ["fn", "tap", "base"],
+      ["base", "tap", "media"],
+    ].map(([on, part, to]) => ({
+      click: `[data-layer=${on}] .chavi-${part} > label.chavi-layer-link[for="numpad-holds-layer-${to}"]`,
+    }));
+    expect(await commands.stepWithoutScripts(goldenPageInline(goldenNumpadHolds), steps)).toEqual([
+      ["base"],
+      ["nav"],
+      ["base"],
+      ["fn"],
+      ["base"],
+      ["media"],
+    ]);
   });
 });
 
@@ -111,7 +157,7 @@ describe("the keyboard", () => {
       { press: "ArrowRight" },
       { press: "ArrowLeft" },
     ];
-    expect(await commands.stepWithoutScripts(goldenPageInline(), steps)).toEqual([
+    expect(await commands.stepWithoutScripts(goldenPageInline(goldenNumpadNav), steps)).toEqual([
       ["base"],
       ["base"],
       ["nav"],

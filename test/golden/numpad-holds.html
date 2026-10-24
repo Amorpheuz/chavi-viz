@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numpad with holds and Layer actions - chavi-viz golden page</title>
+<link rel="stylesheet" href="../../src/base.css">
+</head>
+<body>
+<section class="chavi" id="numpad-holds" aria-labelledby="numpad-holds-title">
+<h2 class="chavi-title" id="numpad-holds-title"><span class="chavi-layout-name">Numpad</span> <span class="chavi-keymap-name">Holds</span></h2>
+<div class="chavi-layers" style="--chavi-layers:4">
+<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-base" value="base" checked aria-labelledby="numpad-holds-layer-base-tab">
+<label class="chavi-tab" id="numpad-holds-layer-base-tab" for="numpad-holds-layer-base">Base</label>
+<section class="chavi-layer" data-layer="base" tabindex="0" aria-labelledby="numpad-holds-layer-base-title">
+<h3 class="chavi-layer-title" id="numpad-holds-layer-base-title">Base layer</h3>
+<div class="chavi-board" style="--chavi-span:4">
+<ul class="chavi-half" style="--chavi-half-y:0;--chavi-half-w:4;--chavi-half-h:5">
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="toggle"><label class="chavi-layer-link" for="numpad-holds-layer-media"><span class="chavi-sr">Toggle </span>Media</label></span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">/</span></li>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">*</span></li>
+<li class="chavi-key" style="--chavi-x:3;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">-</span><span class="chavi-hold"><span class="chavi-sr">, hold: </span>Ctrl</span></li>
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">7</span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">8</span></li>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">9</span></li>
+<li class="chavi-key" style="--chavi-x:3;--chavi-y:1;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">+</span></li>
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">4</span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">5</span></li>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">6</span></li>
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">1</span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">2</span></li>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">3</span></li>
+<li class="chavi-key" style="--chavi-x:3;--chavi-y:3;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">Enter</span><span class="chavi-hold" data-mode="hold"><label class="chavi-layer-link" for="numpad-holds-layer-nav"><span class="chavi-sr">, hold: </span>Nav</label></span></li>
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:4;--chavi-w:2;--chavi-h:1"><span class="chavi-tap"></span><span class="chavi-hold" data-mode="hold"><label class="chavi-layer-link" for="numpad-holds-layer-nav"><span class="chavi-sr">hold: </span>Nav</label></span></li>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:4;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="oneshot"><label class="chavi-layer-link" for="numpad-holds-layer-fn"><span class="chavi-sr">One-shot </span>Fn</label></span></li></ul></div></section>
+<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-nav" value="nav" aria-labelledby="numpad-holds-layer-nav-tab">
+<label class="chavi-tab" id="numpad-holds-layer-nav-tab" for="numpad-holds-layer-nav">Nav</label>
+<section class="chavi-layer" data-layer="nav" tabindex="0" aria-labelledby="numpad-holds-layer-nav-title">
+<h3 class="chavi-layer-title" id="numpad-holds-layer-nav-title">Nav layer</h3>
+<div class="chavi-board" style="--chavi-span:4">
+<ul class="chavi-half" style="--chavi-half-y:0;--chavi-half-w:4;--chavi-half-h:5">
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="to"><label class="chavi-layer-link" for="numpad-holds-layer-base"><span class="chavi-sr">Switch to </span>Base</label></span><span class="chavi-sr">, on Media</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:1;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">/</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">*</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">-</span><span class="chavi-hold"><span class="chavi-sr">, hold: </span>Ctrl</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">7</span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"><span aria-hidden="true">↑</span><span class="chavi-sr">Up</span></span><span class="chavi-sr">, on 8</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">9</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:1;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">+</span></li>
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"><span aria-hidden="true">←</span><span class="chavi-sr">Left</span></span><span class="chavi-sr">, on 4</span></li>
+<li class="chavi-key" data-binding="none" aria-hidden="true" style="--chavi-x:1;--chavi-y:2;--chavi-w:1;--chavi-h:1"></li>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"><span aria-hidden="true">→</span><span class="chavi-sr">Right</span></span><span class="chavi-sr">, on 6</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">1</span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"><span aria-hidden="true">↓</span><span class="chavi-sr">Down</span></span><span class="chavi-sr">, on 2</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">3</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:3;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">Enter</span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">, hold: </span>Nav</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:4;--chavi-w:2;--chavi-h:1"><span class="chavi-tap"></span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">hold: </span>Nav</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:4;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="oneshot"><span class="chavi-sr">One-shot </span>Fn</span></li></ul></div></section>
+<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-media" value="media" aria-labelledby="numpad-holds-layer-media-tab">
+<label class="chavi-tab" id="numpad-holds-layer-media-tab" for="numpad-holds-layer-media">Media</label>
+<section class="chavi-layer" data-layer="media" tabindex="0" aria-labelledby="numpad-holds-layer-media-title">
+<h3 class="chavi-layer-title" id="numpad-holds-layer-media-title">Media layer</h3>
+<div class="chavi-board" style="--chavi-span:4">
+<ul class="chavi-half" style="--chavi-half-y:0;--chavi-half-w:4;--chavi-half-h:5">
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="toggle"><span class="chavi-sr">Toggle </span>Media</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:1;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">/</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">*</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">-</span><span class="chavi-hold"><span class="chavi-sr">, hold: </span>Ctrl</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">7</span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"><span aria-hidden="true">🔊</span><span class="chavi-sr">Volume up</span></span><span class="chavi-sr">, on 8</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">9</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:1;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">+</span></li>
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"><span aria-hidden="true">⏮</span><span class="chavi-sr">Previous track</span></span><span class="chavi-sr">, on 4</span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"><span aria-hidden="true">⏯</span><span class="chavi-sr">Play/Pause</span></span><span class="chavi-sr">, on 5</span></li>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"><span aria-hidden="true">⏭</span><span class="chavi-sr">Next track</span></span><span class="chavi-sr">, on 6</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">1</span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"><span aria-hidden="true">🔉</span><span class="chavi-sr">Volume down</span></span><span class="chavi-sr">, on 2</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">3</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:3;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">Enter</span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">, hold: </span>Nav</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:4;--chavi-w:2;--chavi-h:1"><span class="chavi-tap"></span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">hold: </span>Nav</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:4;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="oneshot"><span class="chavi-sr">One-shot </span>Fn</span></li></ul></div></section>
+<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-fn" value="fn" aria-labelledby="numpad-holds-layer-fn-tab">
+<label class="chavi-tab" id="numpad-holds-layer-fn-tab" for="numpad-holds-layer-fn">Fn</label>
+<section class="chavi-layer" data-layer="fn" tabindex="0" aria-labelledby="numpad-holds-layer-fn-title">
+<h3 class="chavi-layer-title" id="numpad-holds-layer-fn-title">Fn layer</h3>
+<div class="chavi-board" style="--chavi-span:4">
+<ul class="chavi-half" style="--chavi-half-y:0;--chavi-half-w:4;--chavi-half-h:5">
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="toggle"><span class="chavi-sr">Toggle </span>Media</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:1;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">/</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">*</span></li>
+<li class="chavi-key" style="--chavi-x:3;--chavi-y:0;--chavi-w:1;--chavi-h:1"><span class="chavi-tap"></span><span class="chavi-hold"><span class="chavi-sr">hold: </span>Alt</span><span class="chavi-sr">, on -</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">7</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:1;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">8</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:1;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">9</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:1;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">+</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">4</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:1;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">5</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:2;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">6</span></li>
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">F1</span><span class="chavi-sr">, on 1</span></li>
+<li class="chavi-key" style="--chavi-x:1;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">F2</span><span class="chavi-sr">, on 2</span></li>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">F3</span><span class="chavi-sr">, on 3</span></li>
+<li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:3;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">Enter</span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">, hold: </span>Nav</span></li>
+<li class="chavi-key" style="--chavi-x:0;--chavi-y:4;--chavi-w:2;--chavi-h:1"><span class="chavi-tap">Esc</span><span class="chavi-hold"><span class="chavi-sr">, hold: </span>Shift</span><span class="chavi-sr">, on Nav</span></li>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:4;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="to"><label class="chavi-layer-link" for="numpad-holds-layer-base"><span class="chavi-sr">Switch to </span>Base</label></span><span class="chavi-sr">, on Fn</span></li></ul></div></section></div></section>
+</body>
+</html>

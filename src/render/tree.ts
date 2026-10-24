@@ -1,7 +1,7 @@
 // The render tree: what a board shows, in key units and plain text, before
 // any markup. HTML is one way to draw it; a later SVG renderer can reuse it.
 // It is internal and never exported.
-import type { Binding, Key, Keymap, Layout } from "../types.ts";
+import type { Binding, Key, Keymap, LayerTap, Layout, TapHoldBinding } from "../types.ts";
 
 export interface BoardNode {
   /** The anchor root every id on the board grows from. */
@@ -40,13 +40,32 @@ export interface KeyNode {
   h: number;
   /** Set on a Key that falls through or does nothing; such a Key is hidden from a screen reader. */
   binding?: "transparent" | "none";
-  /** The Label drawn, if any. A transparent Key draws its base Binding's. */
-  tap?: string;
+  /**
+   * What a tap shows, whenever the Key draws a Binding; empty for a Binding
+   * that only holds. A transparent Key draws its base Binding's.
+   */
+  tap?: LabelNode;
+  /** What a hold shows, after the tap. */
+  hold?: LabelNode;
   /**
    * On an upper Layer, what the base Key this one sits on is called: its
    * spoken base Label, else its id, else "an empty Key".
    */
   on?: string;
+}
+
+/** One Label on a Key: a tap's or a hold's. */
+export interface LabelNode {
+  /** The text drawn. A change of Layer draws the target Layer's name. */
+  text: string;
+  /** Hidden words read before the text, such as "Toggle " or ", hold: ". */
+  before?: string;
+  /** Hidden words read instead of the text, which is then hidden from a screen reader. */
+  spoken?: string;
+  /** Set on a change of Layer: how the Key reaches the Layer. */
+  mode?: LayerTap["mode"] | "hold";
+  /** The id of the Layer a click on this Label switches the board to. */
+  link?: string;
 }
 
 /** Rounds to a thousandth of a key unit, so floating-point noise never reaches the markup. */
@@ -58,6 +77,7 @@ export function buildTree(
   { id, headingLevel }: Pick<BoardNode, "id" | "headingLevel">,
 ): BoardNode {
   const base = keymap.layers[0]!.bindings;
+  const names = new Map(keymap.layers.map((layer) => [layer.id, layer.name ?? layer.id]));
   const left = Math.min(...layout.keys.map((key) => key.x));
   const top = Math.min(...layout.keys.map((key) => key.y));
   const w = Math.max(...layout.keys.map((key) => key.x + key.w)) - left;
@@ -83,7 +103,7 @@ export function buildTree(
             y: round(key.y - top),
             w: round(key.w),
             h: round(key.h),
-            ...face(layer.bindings[k]!, base[k]!, key, i > 0),
+            ...face(layer.bindings[k]!, base[k]!, key, i > 0, names),
           })),
         },
       ],
@@ -91,25 +111,82 @@ export function buildTree(
   };
 }
 
+/** A Layer's name by its id: its `name`, else its id. */
+type LayerNames = ReadonlyMap<string, string>;
+
+const doesSomething = (binding: Binding): binding is TapHoldBinding =>
+  !("none" in binding) && !("transparent" in binding);
+
 /**
  * What a Key shows on one Layer, given the base Binding beneath it. The base
- * Layer is never transparent, so a transparent Key draws the base Binding.
+ * Layer is never transparent, so a transparent Key draws the base Binding,
+ * though not as a link: it is hidden from a screen reader, and dimmed.
  */
 function face(
   binding: Binding,
   base: Binding,
   key: Key,
   upper: boolean,
-): Pick<KeyNode, "binding" | "tap" | "on"> {
+  names: LayerNames,
+): Pick<KeyNode, "binding" | "tap" | "hold" | "on"> {
   if ("none" in binding) return { binding: "none" };
   if ("transparent" in binding)
-    return { binding: "transparent", ...("tap" in base ? { tap: base.tap } : {}) };
-  return { tap: binding.tap, ...(upper ? { on: baseName(base, key) } : {}) };
+    return { binding: "transparent", ...(doesSomething(base) ? labels(base, names, false) : {}) };
+  return { ...labels(binding, names, true), ...(upper ? { on: baseName(base, key, names) } : {}) };
+}
+
+const modeWords: Record<LayerTap["mode"], string> = {
+  toggle: "Toggle ",
+  to: "Switch to ",
+  oneshot: "One-shot ",
+};
+
+/** A Binding's tap and hold Labels, with the words a screen reader hears for each. */
+function labels(
+  binding: TapHoldBinding,
+  names: LayerNames,
+  link: boolean,
+): Pick<KeyNode, "tap" | "hold"> {
+  const { tap, hold, name } = binding;
+  const layerLabel = (
+    layer: string,
+    mode: NonNullable<LabelNode["mode"]>,
+    before: string,
+  ): LabelNode => ({
+    text: names.get(layer)!,
+    before,
+    mode,
+    ...(link ? { link: layer } : {}),
+  });
+  const tapLabel: LabelNode =
+    tap === undefined
+      ? { text: "" }
+      : typeof tap === "string"
+        ? { text: tap, ...(name === undefined ? {} : { spoken: name }) }
+        : layerLabel(tap.layer, tap.mode, modeWords[tap.mode]);
+  if (hold === undefined) return { tap: tapLabel };
+  // After a tap the hold reads as a second phrase; alone it needs no comma.
+  const before = tap === undefined ? "hold: " : ", hold: ";
+  return {
+    tap: tapLabel,
+    hold:
+      typeof hold === "string" ? { text: hold, before } : layerLabel(hold.layer, "hold", before),
+  };
 }
 
 /**
- * How an upper Layer's Key names the spot it sits on: by the base Label a
- * reader would see there, or when the base Key does nothing, by its id.
+ * How an upper Layer's Key names the spot it sits on: by what a reader would
+ * hear for the base Key there (its spoken name, else its tap Label, else its
+ * hold's), or when the base Key does nothing, by its id.
  */
-const baseName = (base: Binding, key: Key): string =>
-  "tap" in base ? base.tap : (key.id ?? "an empty Key");
+function baseName(base: Binding, key: Key, names: LayerNames): string {
+  if (doesSomething(base)) {
+    const { tap, hold, name } = base;
+    if (name !== undefined) return name;
+    if (typeof tap === "string") return tap;
+    if (tap !== undefined) return names.get(tap.layer)!;
+    if (typeof hold === "string") return hold;
+    if (hold !== undefined) return names.get(hold.layer)!;
+  }
+  return key.id ?? "an empty Key";
+}
