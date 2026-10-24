@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { ChaviError, render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import { numpad } from "../fixtures/index.ts";
+import { numpad, numpadNav } from "../fixtures/index.ts";
 import { goldenPage } from "../golden/page.ts";
 
 describe("render", () => {
@@ -48,12 +48,25 @@ describe("render", () => {
       );
     },
   );
+
+  test.each(["", "two words", 7])(
+    "refuses the anchor root %j, since every id grows from it",
+    (id) => {
+      expect(() => render(numpad.layout, numpad.keymap, { id: id as string })).toThrow(RangeError);
+    },
+  );
 });
 
 test("the numpad's golden page", async () => {
   await expect(goldenPage("Numpad", render(numpad.layout, numpad.keymap))).toMatchFileSnapshot(
     "../golden/numpad.html",
   );
+});
+
+test("the numpad's golden page with three Layers", async () => {
+  await expect(
+    goldenPage("Numpad with three Layers", render(numpadNav.layout, numpadNav.keymap)),
+  ).toMatchFileSnapshot("../golden/numpad-nav.html");
 });
 
 function captureError(fn: () => unknown): unknown {

@@ -174,6 +174,51 @@ export const badDocuments: BadDocument[] = [
     issues: [["invalid-type", "/layers/0/bindings/1"]],
   },
   {
+    name: "Key ids that aren't strings or are empty",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, id: 1 },
+        { x: 1, y: 0, id: "" },
+      ],
+    },
+    issues: [
+      ["invalid-type", "/keys/0/id"],
+      ["invalid-value", "/keys/1/id"],
+    ],
+  },
+  {
+    name: "two Keys with one id",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, id: "a" },
+        { x: 1, y: 0, id: "a" },
+      ],
+    },
+    issues: [["duplicate-id", "/keys/1/id"]],
+  },
+  {
+    name: "a transparent Binding on the base Layer, in a list",
+    doc: { ...keymap, layers: [{ id: "base", bindings: ["A", null] }] },
+    issues: [["transparent-on-base", "/layers/0/bindings/1"]],
+  },
+  {
+    name: "a transparent Binding on the base Layer, keyed",
+    doc: { ...keymap, layers: [{ id: "base", bindings: { a: "A", b: null } }] },
+    issues: [["transparent-on-base", "/layers/0/bindings/b"]],
+  },
+  {
+    name: "a none Binding that isn't true",
+    doc: { ...keymap, layers: [{ id: "base", bindings: ["A", { none: false }] }] },
+    issues: [["invalid-value", "/layers/0/bindings/1/none"]],
+  },
+  {
+    name: "a keyed Binding that isn't a Label, and an id needing escape",
+    doc: { ...keymap, layers: [{ id: "base", bindings: { a: "A", "b/~": 2 } }] },
+    issues: [["invalid-type", "/layers/0/bindings/b~1~0"]],
+  },
+  {
     name: "a hole in the keys",
     // oxlint-disable-next-line no-sparse-arrays -- the hole is the point
     doc: { ...layout, keys: [{ x: 0, y: 0 }, , { x: 2, y: 0 }] },
@@ -210,6 +255,37 @@ export const badPairs: BadPair[] = [
     layout,
     keymap: { ...keymap, layers: [{ id: "base", bindings: ["A"] }] },
     issues: [["binding-count-mismatch", "keymap#/layers/0/bindings"]],
+  },
+  {
+    name: "a keyed Binding naming no Key",
+    layout: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, id: "a" },
+        { x: 1, y: 0 },
+      ],
+    },
+    keymap: {
+      ...keymap,
+      layers: [
+        { id: "base", bindings: ["A", "B"] },
+        { id: "fn", bindings: { a: "F1", z: "F2" } },
+      ],
+    },
+    issues: [["unknown-key", "keymap#/layers/1/bindings/z"]],
+  },
+  {
+    name: "a keyed base Layer that leaves Keys out",
+    layout: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, id: "a" },
+        { x: 1, y: 0 },
+        { x: 2, y: 0, id: "c" },
+      ],
+    },
+    keymap: { ...keymap, layers: [{ id: "base", bindings: { a: "A" } }] },
+    issues: [["transparent-on-base", "keymap#/layers/0/bindings"]],
   },
   {
     name: "the Keymap passed as the Layout, and the reverse",

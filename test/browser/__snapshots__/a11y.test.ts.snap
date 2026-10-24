@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the numpad's accessibility tree 1`] = `
+exports[`the numpad > its accessibility tree 1`] = `
 - region "Numpad Numbers":
   - heading "Numpad Numbers" [level=2]
   - radio "Base" [checked]
@@ -25,4 +25,76 @@ exports[`the numpad's accessibility tree 1`] = `
       - listitem: Enter
       - listitem: "0"
       - listitem: .
+`;
+
+exports[`the numpad's golden page with three Layers, on its base Layer > its accessibility tree 1`] = `
+- region "Numpad Navigation":
+  - heading "Numpad Navigation" [level=2]
+  - radio "Base" [checked]
+  - text: Base
+  - region "Base layer":
+    - heading "Base layer" [level=3]
+    - list:
+      - listitem: Num
+      - listitem: /
+      - listitem: "*"
+      - listitem: "-"
+      - listitem: "7"
+      - listitem: "8"
+      - listitem: "9"
+      - listitem: +
+      - listitem: "4"
+      - listitem: "5"
+      - listitem: "6"
+      - listitem: "1"
+      - listitem: "2"
+      - listitem: "3"
+      - listitem: Enter
+      - listitem: "0"
+      - listitem: .
+  - radio "Nav"
+  - text: Nav
+  - radio "Fn"
+  - text: Fn
+`;
+
+exports[`the numpad's golden page with three Layers, on its fn Layer > its accessibility tree 1`] = `
+- region "Numpad Navigation":
+  - heading "Numpad Navigation" [level=2]
+  - radio "Base"
+  - text: Base
+  - radio "Nav"
+  - text: Nav
+  - radio "Fn" [checked]
+  - text: Fn
+  - region "Fn layer":
+    - heading "Fn layer" [level=3]
+    - list:
+      - listitem: Esc , on Num
+      - listitem: Bksp , on -
+      - listitem: Tab , on Enter
+`;
+
+exports[`the numpad's golden page with three Layers, on its nav Layer > its accessibility tree 1`] = `
+- region "Numpad Navigation":
+  - heading "Numpad Navigation" [level=2]
+  - radio "Base"
+  - text: Base
+  - radio "Nav" [checked]
+  - text: Nav
+  - region "Nav layer":
+    - heading "Nav layer" [level=3]
+    - list:
+      - listitem: Home , on 7
+      - listitem: ↑ , on 8
+      - listitem: PgUp , on 9
+      - listitem: ← , on 4
+      - listitem: → , on 6
+      - listitem: End , on 1
+      - listitem: ↓ , on 2
+      - listitem: PgDn , on 3
+      - listitem: Ins , on 0
+      - listitem: Del , on .
+  - radio "Fn"
+  - text: Fn
 `;

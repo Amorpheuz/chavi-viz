@@ -1,2 +1,13 @@
 // Vite's client types, so the browser tests can import base.css for its side effect.
 /// <reference types="vite-plus/client" />
+
+// The custom commands in test/commands.ts, as the browser side calls them.
+// The import makes this file a module, so the block below augments
+// vite-plus/test/browser rather than replacing it.
+import type { Step } from "../commands.ts";
+
+declare module "vite-plus/test/browser" {
+  interface BrowserCommands {
+    stepWithoutScripts(html: string, steps: Step[]): Promise<string[][]>;
+  }
+}

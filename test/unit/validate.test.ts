@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { validate } from "../../src/index.ts";
-import { numpad } from "../fixtures/index.ts";
+import { numpad, numpadNav } from "../fixtures/index.ts";
 
 describe("validate a Layout", () => {
   test("a valid Layout comes back with each Key's width and height defaulted", () => {
@@ -29,6 +29,17 @@ describe("validate a Layout", () => {
     });
   });
 
+  test("Key ids are kept when given", () => {
+    const result = validate(numpad.layout);
+    expect(result.ok && result.value.kind === "layout" && result.value.keys[4]).toEqual({
+      x: 0,
+      y: 1,
+      w: 1,
+      h: 1,
+      id: "n7",
+    });
+  });
+
   test("the name is kept when given", () => {
     const result = validate(numpad.layout);
     expect(result.ok && result.value.name).toBe("Numpad");
@@ -46,6 +57,10 @@ describe("validate a Layout", () => {
 describe("validate a Keymap", () => {
   test("a valid Keymap comes back as written", () => {
     expect(validate(numpad.keymap)).toEqual({ ok: true, value: numpad.keymap, issues: [] });
+  });
+
+  test("Bindings keyed by Key id, transparent and none come back as written", () => {
+    expect(validate(numpadNav.keymap)).toEqual({ ok: true, value: numpadNav.keymap, issues: [] });
   });
 
   test("a Layer without a name is valid", () => {

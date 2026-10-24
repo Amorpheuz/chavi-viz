@@ -1,0 +1,72 @@
+{
+  "kind": "keymap",
+  "version": 1,
+  "id": "numpad-nav",
+  "name": "Navigation",
+  "layout": "numpad",
+  "layers": [
+    {
+      "id": "base",
+      "name": "Base",
+      "bindings": [
+        "Num",
+        "/",
+        "*",
+        "-",
+        "7",
+        "8",
+        "9",
+        "+",
+        "4",
+        "5",
+        "6",
+        "1",
+        "2",
+        "3",
+        "Enter",
+        "0",
+        "."
+      ]
+    },
+    {
+      "id": "nav",
+      "name": "Nav",
+      "bindings": {
+        "n7": "Home",
+        "n8": "↑",
+        "n9": "PgUp",
+        "n4": "←",
+        "n5": { "none": true },
+        "n6": "→",
+        "n1": "End",
+        "n2": "↓",
+        "n3": "PgDn",
+        "n0": "Ins",
+        "dot": "Del"
+      }
+    },
+    {
+      "id": "fn",
+      "name": "Fn",
+      "bindings": [
+        "Esc",
+        null,
+        null,
+        "Bksp",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        "Tab",
+        { "none": true },
+        null
+      ]
+    }
+  ]
+}
