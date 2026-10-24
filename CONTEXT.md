@@ -28,6 +28,10 @@ _Avoid_: Page, mode, level
 What one Key does on one Layer, described for display rather than in any firmware's spelling: a Label for a tap or a change of Layer, optionally what a hold does (a modifier's Label or a Layer), and at most one Role. Two Bindings are special: transparent falls through to the Layer below, and none does nothing. A Binding an Importer wrote remembers the firmware code it came from, which nothing renders.
 _Avoid_: Keycode, action, legend
 
+**Layer action**:
+The part of a Binding that changes Layer: a tap that toggles a Layer, switches to it or turns it on for one key (one-shot), or a hold that keeps it on while the Key is held. It shows as the target Layer's name, and on the board it is a shortcut to that Layer. The one place "action" is used; a Binding as a whole is never an action.
+_Avoid_: Layer switch, layer keycode
+
 **Label**:
 The plain text shown on a Key for a Binding, often a symbol, with an optional spoken name for when the symbol reads badly aloud.
 _Avoid_: Legend, keycap text, glyph
