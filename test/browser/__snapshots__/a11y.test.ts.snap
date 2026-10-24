@@ -36,7 +36,7 @@ exports[`the numpad's golden page with holds and Layer actions, on its base Laye
     - heading "Base layer" [level=3]
     - list:
       - listitem: Toggle Media
-      - listitem: /
+      - listitem: Divide
       - listitem: "*"
       - listitem: "- , hold: Ctrl"
       - listitem: "7"
@@ -94,6 +94,7 @@ exports[`the numpad's golden page with holds and Layer actions, on its media Lay
   - region "Media layer":
     - heading "Media layer" [level=3]
     - list:
+      - listitem: Mute , on Divide
       - listitem: Volume up , on 8
       - listitem: Previous track , on 4
       - listitem: Play/Pause , on 5

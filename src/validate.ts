@@ -248,8 +248,8 @@ function readBinding(
 const doingFields = ["tap", "hold", "role", "name", "code"];
 
 function readNone(binding: Fields, path: string, issues: Issues): NoneBinding | undefined {
-  const failures = issues.list.length;
-  if (binding.none !== true) {
+  let valid = binding.none === true;
+  if (!valid) {
     issues.error(
       "invalid-value",
       `${path}/none`,
@@ -263,9 +263,10 @@ function readNone(binding: Fields, path: string, issues: Issues): NoneBinding | 
         `${path}/${field}`,
         `A none Binding does nothing, so it can't also have "${field}".`,
       );
+      valid = false;
     }
   }
-  return issues.list.length === failures ? { none: true } : undefined;
+  return valid ? { none: true } : undefined;
 }
 
 /**

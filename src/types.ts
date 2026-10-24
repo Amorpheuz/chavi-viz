@@ -66,7 +66,7 @@ export interface Layout {
 /**
  * A Binding as written. A bare string is the Label shown on a tap, short for
  * `{ tap: "…" }`. The object form adds what a hold does, a spoken name and
- * the source keycode. `null` is transparent: the Key falls through to the
+ * the firmware code it came from. `null` is transparent: the Key falls through to the
  * Layer below, and the board draws it as its base Binding. It is an error on
  * the base Layer. `{ none: true }` does nothing, and carries no other field.
  */
@@ -89,7 +89,7 @@ export interface TapHoldBinding {
    * `Play/Pause` for `⏯`. A screen reader hears it instead of the Label.
    */
   name?: string;
-  /** The firmware keycode the Binding came from, such as `KC_MPLY`. Never rendered. */
+  /** The firmware code the Binding came from, such as `KC_MPLY`. Never rendered. */
   code?: string;
 }
 

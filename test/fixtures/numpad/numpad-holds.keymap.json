@@ -10,7 +10,7 @@
       "name": "Base",
       "bindings": [
         { "tap": { "layer": "media", "mode": "toggle" } },
-        "/",
+        { "tap": "÷", "name": "Divide" },
         "*",
         { "tap": "-", "hold": "Ctrl" },
         "7",
@@ -44,6 +44,7 @@
       "id": "media",
       "name": "Media",
       "bindings": {
+        "slash": { "tap": "🔇", "name": "Mute", "code": "KC_MUTE" },
         "n8": { "tap": "🔊", "name": "Volume up", "code": "KC_VOLU" },
         "n4": { "tap": "⏮", "name": "Previous track", "code": "KC_MPRV" },
         "n5": { "tap": "⏯", "name": "Play/Pause", "code": "KC_MPLY" },

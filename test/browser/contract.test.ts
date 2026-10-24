@@ -533,7 +533,7 @@ describe("holds and Layer actions", () => {
     expect(enter.querySelectorAll("label")).toHaveLength(0);
   });
 
-  test("a Binding's keycode is never rendered", () => {
+  test("a Binding's firmware code is never rendered", () => {
     const html = render(numpadHolds.layout, numpadHolds.keymap);
     expect(html).not.toContain("KC_");
   });
