@@ -8,6 +8,7 @@ import { render } from "../../src/index.ts";
 import { numpad } from "../fixtures/index.ts";
 import goldenNumpadHolds from "../golden/numpad-holds.html?raw";
 import goldenNumpadNav from "../golden/numpad-nav.html?raw";
+import goldenTwin from "../golden/twin.html?raw";
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = `<main>${html}</main>`;
@@ -55,18 +56,8 @@ function mountGolden(page: string): HTMLElement {
   return mount(new DOMParser().parseFromString(page, "text/html").body.innerHTML);
 }
 
-describe.each([
-  ...["base", "nav", "fn"].map((layer) => ({
-    title: "with three Layers",
-    golden: goldenNumpadNav,
-    layer,
-  })),
-  ...["base", "nav", "media", "fn"].map((layer) => ({
-    title: "with holds and Layer actions",
-    golden: goldenNumpadHolds,
-    layer,
-  })),
-])("the numpad's golden page $title, on its $layer Layer", ({ golden, layer }) => {
+/** axe and the accessibility tree on a golden page, once its Layer is chosen. */
+function goldenChecks({ golden, layer }: { golden: string; layer: string }): void {
   test("axe finds nothing", async () => {
     const board = mountGolden(golden);
     await choose(board, layer);
@@ -78,4 +69,22 @@ describe.each([
     await choose(board, layer);
     expect(ariaTree(board)).toMatchSnapshot();
   });
-});
+}
+
+describe.each([
+  ...["base", "nav", "fn"].map((layer) => ({
+    title: "with three Layers",
+    golden: goldenNumpadNav,
+    layer,
+  })),
+  ...["base", "nav", "media", "fn"].map((layer) => ({
+    title: "with holds and Layer actions",
+    golden: goldenNumpadHolds,
+    layer,
+  })),
+])("the numpad's golden page $title, on its $layer Layer", goldenChecks);
+
+describe.each(["base", "nav"].map((layer) => ({ golden: goldenTwin, layer })))(
+  "the rotated split board's golden page, on its $layer Layer",
+  goldenChecks,
+);

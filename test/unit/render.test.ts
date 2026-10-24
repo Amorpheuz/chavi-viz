@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { ChaviError, render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import { numpad, numpadHolds, numpadNav } from "../fixtures/index.ts";
+import { numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
 import { goldenPage } from "../golden/page.ts";
 
 describe("render", () => {
@@ -86,3 +86,9 @@ function captureError(fn: () => unknown): unknown {
   }
   throw new Error("expected a throw");
 }
+
+test("the rotated split board's golden page", async () => {
+  await expect(goldenPage("Twin", render(twin.layout, twin.keymap))).toMatchFileSnapshot(
+    "../golden/twin.html",
+  );
+});

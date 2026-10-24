@@ -4,7 +4,7 @@ import { validate } from "../../src/index.ts";
 import { numpad, numpadNav } from "../fixtures/index.ts";
 
 describe("validate a Layout", () => {
-  test("a valid Layout comes back with each Key's width and height defaulted", () => {
+  test("a valid Layout comes back with each Key's width, height and rotation defaulted", () => {
     const result = validate({
       kind: "layout",
       version: 1,
@@ -21,8 +21,8 @@ describe("validate a Layout", () => {
         version: 1,
         id: "pair",
         keys: [
-          { x: 0, y: 0, w: 1, h: 1 },
-          { x: 1, y: 0, w: 2, h: 1.5 },
+          { x: 0, y: 0, w: 1, h: 1, r: 0 },
+          { x: 1, y: 0, w: 2, h: 1.5, r: 0 },
         ],
       },
       issues: [],
@@ -36,8 +36,66 @@ describe("validate a Layout", () => {
       y: 1,
       w: 1,
       h: 1,
+      r: 0,
       id: "n7",
     });
+  });
+
+  test("a rotated Key keeps its angle and the point it turns about", () => {
+    const result = validate({
+      kind: "layout",
+      version: 1,
+      id: "thumbs",
+      keys: [
+        { x: 4.6, y: 4.1, r: 15, rx: 4.6, ry: 4.1 },
+        { x: 0, y: 0, r: -7.5, rx: -1, ry: 0 },
+      ],
+    });
+    expect(result.ok && result.value.kind === "layout" && result.value.keys).toEqual([
+      { x: 4.6, y: 4.1, w: 1, h: 1, r: 15, rx: 4.6, ry: 4.1 },
+      { x: 0, y: 0, w: 1, h: 1, r: -7.5, rx: -1, ry: 0 },
+    ]);
+  });
+
+  test("an unrotated Key may still name a point to turn about, as KLE writes it", () => {
+    const result = validate({
+      kind: "layout",
+      version: 1,
+      id: "kle",
+      keys: [{ x: 0, y: 0, r: 0, rx: 2, ry: 3 }],
+    });
+    expect(result.ok && result.value.kind === "layout" && result.value.keys).toEqual([
+      { x: 0, y: 0, w: 1, h: 1, r: 0, rx: 2, ry: 3 },
+    ]);
+  });
+
+  test("each Key of a split Layout keeps its Half", () => {
+    const result = validate({
+      kind: "layout",
+      version: 1,
+      id: "split",
+      keys: [
+        { x: 0, y: 0, half: "left" },
+        { x: 3, y: 0, half: "right", id: "j" },
+      ],
+    });
+    expect(result.ok && result.value.kind === "layout" && result.value.keys).toEqual([
+      { x: 0, y: 0, w: 1, h: 1, r: 0, half: "left" },
+      { x: 3, y: 0, w: 1, h: 1, r: 0, half: "right", id: "j" },
+    ]);
+  });
+
+  test("a Layout may name one Half only", () => {
+    const result = validate({
+      kind: "layout",
+      version: 1,
+      id: "left-only",
+      keys: [
+        { x: 0, y: 0, half: "left" },
+        { x: 1, y: 0, half: "left" },
+      ],
+    });
+    expect(result.ok).toBe(true);
   });
 
   test("the name is kept when given", () => {

@@ -1,7 +1,7 @@
 // The render tree: what a board shows, in key units and plain text, before
 // any markup. HTML is one way to draw it; a later SVG renderer can reuse it.
 // It is internal and never exported.
-import type { Binding, Key, Keymap, LayerMode, Layout, TapHoldBinding } from "../types.ts";
+import type { Binding, Half, Key, Keymap, LayerMode, Layout, TapHoldBinding } from "../types.ts";
 
 export interface BoardNode {
   /** The anchor root every id on the board grows from. */
@@ -20,24 +20,33 @@ export interface LayerNode {
   checked: boolean;
   /** The width the board's groups need side by side, in key units. */
   span: number;
+  /** The real gap between a split board's Halves, in key units, when they stand apart. */
+  apart?: number;
   groups: GroupNode[];
 }
 
 /** A Half, or the whole of a one-piece board. */
 export interface GroupNode {
-  /** The group's box: its offset from the board's top and its size. */
+  /** Which Half the group is; a one-piece board's one group is neither. */
+  half?: Half;
+  /** The group's box, its Keys as turned: its offset from the board's top and its size. */
   y: number;
   w: number;
   h: number;
+  /** In reading order. */
   keys: KeyNode[];
 }
 
 export interface KeyNode {
-  /** Placed from its group's top-left corner. */
+  /** Placed from its group's top-left corner, before it turns. */
   x: number;
   y: number;
   w: number;
   h: number;
+  /** Set on a rotated Key: clockwise degrees about the point `rx`, `ry`, from the group's corner. */
+  r?: number;
+  rx?: number;
+  ry?: number;
   /** Set on a Key that falls through or does nothing; such a Key is hidden from a screen reader. */
   binding?: "transparent" | "none";
   /**
@@ -78,10 +87,8 @@ export function buildTree(
 ): BoardNode {
   const base = keymap.layers[0]!.bindings;
   const names = new Map(keymap.layers.map((layer) => [layer.id, layer.name ?? layer.id]));
-  const left = Math.min(...layout.keys.map((key) => key.x));
-  const top = Math.min(...layout.keys.map((key) => key.y));
-  const w = Math.max(...layout.keys.map((key) => key.x + key.w)) - left;
-  const h = Math.max(...layout.keys.map((key) => key.y + key.h)) - top;
+  const { groups, top, apart } = arrange(layout.keys);
+  const span = groups.reduce((sum, group) => sum + group.box.w, 0) + (apart ?? 0);
 
   return {
     id,
@@ -92,23 +99,121 @@ export function buildTree(
       id: layer.id,
       name: layer.name ?? layer.id,
       checked: i === 0,
-      span: round(w),
-      groups: [
-        {
-          y: 0,
-          w: round(w),
-          h: round(h),
-          keys: layout.keys.map((key, k) => ({
-            x: round(key.x - left),
-            y: round(key.y - top),
-            w: round(key.w),
-            h: round(key.h),
+      span: round(span),
+      ...(apart === undefined ? {} : { apart: round(apart) }),
+      groups: groups.map(({ half, box, order }) => ({
+        ...(half === undefined ? {} : { half }),
+        y: round(box.y - top),
+        w: round(box.w),
+        h: round(box.h),
+        keys: order.map((k) => {
+          const key = layout.keys[k]!;
+          return {
+            ...placed(key, box),
             ...face(layer.bindings[k]!, base[k]!, key, i > 0, names),
-          })),
-        },
-      ],
+          };
+        }),
+      })),
     })),
   };
+}
+
+/** A box in key units: its top-left corner and its size. */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A group of Keys before any Layer: its Half, its box and its Keys' indexes in reading order. */
+interface Group {
+  half?: Half;
+  box: Box;
+  order: number[];
+}
+
+/**
+ * Splits a Layout into its groups: each Half, left first, or the whole of a
+ * one-piece board. Each group's box holds its Keys as turned. `top` is the
+ * board's top edge, and `apart` the real gap between two Halves that stand
+ * apart.
+ */
+function arrange(keys: readonly Key[]): { groups: Group[]; top: number; apart?: number } {
+  const indexes = keys.map((_, k) => k);
+  const group = (members: number[], half?: Half): Group => ({
+    ...(half === undefined ? {} : { half }),
+    box: bounds(members.map((k) => keys[k]!)),
+    order: readingOrder(keys, members),
+  });
+  // validate makes sure that if one Key names a Half, every Key does.
+  const groups = keys.some((key) => key.half !== undefined)
+    ? (["left", "right"] as const).flatMap((half) => {
+        const members = indexes.filter((k) => keys[k]!.half === half);
+        return members.length === 0 ? [] : [group(members, half)];
+      })
+    : [group(indexes)];
+  const top = Math.min(...groups.map(({ box }) => box.y));
+  const [left, right] = groups;
+  const gap = right === undefined ? 0 : right.box.x - (left!.box.x + left!.box.w);
+  // Halves that touch or overlap sit side by side, with no gap between them.
+  return round(gap) > 0 ? { groups, top, apart: gap } : { groups, top };
+}
+
+/** A Key's box and rotation, from its group's top-left corner. */
+function placed(key: Key, box: Box): Pick<KeyNode, "x" | "y" | "w" | "h" | "r" | "rx" | "ry"> {
+  const at = { x: round(key.x - box.x), y: round(key.y - box.y), w: round(key.w), h: round(key.h) };
+  if (key.r === 0) return at;
+  // validate makes sure a rotated Key has the point it turns about.
+  return { ...at, r: round(key.r), rx: round(key.rx! - box.x), ry: round(key.ry! - box.y) };
+}
+
+/** A Key's four corners as turned, in key units. */
+function corners({ x, y, w, h, r, rx = 0, ry = 0 }: Key): [x: number, y: number][] {
+  const turn = (r * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  return [
+    [x, y],
+    [x + w, y],
+    [x + w, y + h],
+    [x, y + h],
+  ].map(([px, py]): [number, number] => [
+    rx + (px! - rx) * cos - (py! - ry) * sin,
+    ry + (px! - rx) * sin + (py! - ry) * cos,
+  ]);
+}
+
+/** The smallest box holding every Key as turned. */
+function bounds(keys: readonly Key[]): Box {
+  const points = keys.flatMap(corners);
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+/** A Key's centre as turned. */
+function centre(key: Key): [x: number, y: number] {
+  const points = corners(key);
+  const mean = (axis: 0 | 1) => points.reduce((sum, point) => sum + point[axis], 0) / 4;
+  return [mean(0), mean(1)];
+}
+
+/**
+ * Keys in the order a reader meets them: in rows by their centres as turned,
+ * then left to right. A Key's row is its centre's height rounded to a whole
+ * key unit, so a column stagger of under a unit stays in its row. The
+ * centre is first rounded like the markup, so floating-point noise never
+ * moves a Key between rows.
+ */
+function readingOrder(keys: readonly Key[], members: number[]): number[] {
+  const at = new Map(
+    members.map((k) => {
+      const [x, y] = centre(keys[k]!);
+      return [k, { row: Math.round(round(y)), x }];
+    }),
+  );
+  return members.toSorted((a, b) => at.get(a)!.row - at.get(b)!.row || at.get(a)!.x - at.get(b)!.x);
 }
 
 /** A Layer's name by its id: its `name`, else its id. */

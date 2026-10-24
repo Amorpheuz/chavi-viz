@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { render, type BindingInput, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import { numpad, numpadHolds, numpadNav } from "../fixtures/index.ts";
+import { numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = html;
@@ -337,12 +337,236 @@ describe("the Keys", () => {
       ...one,
       keys: [
         { x: 0, y: 0 },
-        { x: 0.1 + 0.2, y: 0, w: 1 / 3 },
+        { x: 1.1 + 0.2, y: 0, w: 1 / 3 },
       ],
     };
     const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
     const key = mount(render(layout, keymap)).querySelectorAll(".chavi-key")[1]!;
-    expect([style(key, "--chavi-x"), style(key, "--chavi-w")]).toEqual(["0.3", "0.333"]);
+    expect([style(key, "--chavi-x"), style(key, "--chavi-w")]).toEqual(["1.3", "0.333"]);
+  });
+});
+
+/** Each Key's tap Label, as a sighted visitor reads it. */
+const taps = (list: Element) =>
+  [...list.querySelectorAll(":scope > .chavi-key")].map((key) => {
+    const tap = key.querySelector(":scope > .chavi-tap")!.cloneNode(true) as Element;
+    tap.querySelectorAll(".chavi-sr").forEach((hidden) => hidden.remove());
+    return tap.textContent;
+  });
+
+/** The geometry custom properties a Key carries, by name. */
+const geometry = (key: Element) =>
+  Object.fromEntries(
+    ["x", "y", "w", "h", "r", "rx", "ry"].flatMap((name) => {
+      const value = style(key, `--chavi-${name}`);
+      return value === "" ? [] : [[name, Number(value)]];
+    }),
+  );
+
+describe("a split board", () => {
+  const base = () => mount(render(twin.layout, twin.keymap)).querySelector(".chavi-layer")!;
+
+  test("renders each Half as its own named list, left then right, in its own box", () => {
+    const halves = [...base().querySelectorAll(".chavi-board > ul")];
+    expect(
+      halves.map((half) => [
+        half.className,
+        half.getAttribute("data-half"),
+        half.getAttribute("aria-label"),
+        style(half, "--chavi-half-y"),
+        style(half, "--chavi-half-w"),
+        style(half, "--chavi-half-h"),
+      ]),
+    ).toEqual([
+      ["chavi-half", "left", "Left half", "0", "6.398", "3.992"],
+      ["chavi-half", "right", "Right half", "0", "6.398", "3.992"],
+    ]);
+  });
+
+  test("the board carries its span and the real gap between its Halves", () => {
+    const board = base().querySelector(".chavi-board")!;
+    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["14", "1.204"]);
+  });
+
+  test("each Half reads in rows by rotated centre, then left to right", () => {
+    const [left, right] = [...base().querySelectorAll(".chavi-half")];
+    expect(taps(left!)).toEqual([
+      "Esc",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "Tab",
+      "Q",
+      "W",
+      "E",
+      "R",
+      "T",
+      "Alt",
+      "Space",
+      "⇧",
+    ]);
+    expect(taps(right!)).toEqual([
+      "6",
+      "7",
+      "8",
+      "9",
+      "0",
+      "Bksp",
+      "Y",
+      "U",
+      "I",
+      "O",
+      "P",
+      "Enter",
+      "Nav",
+      "Del",
+      "AltGr",
+    ]);
+  });
+
+  test("so it never reads its staggered number row by height alone", () => {
+    const keys = [...base().querySelectorAll(".chavi-key")].map((key) => key.textContent);
+    expect(keys.slice(0, 10).join(" ")).not.toBe("2 3 4 5 6 7 8 9 Esc 1");
+    expect(keys.slice(0, 6).join(" ")).toBe("Esc 1 2 3 4 5");
+  });
+
+  test("an upper Layer reads in the same order", () => {
+    const board = mount(render(twin.layout, twin.keymap));
+    const right = board.querySelector("[data-layer=nav] [data-half=right]")!;
+    expect(
+      [...right.querySelectorAll(".chavi-key:not([aria-hidden])")].map((key) => key.textContent),
+    ).toEqual(["Home, on 6", "End, on 9", "←, on Y", "↓, on U", "↑, on I", "→, on O"]);
+  });
+
+  test("Keys are placed from their Half's corner, and rotated Keys carry their rotation", () => {
+    const [left, right] = [...base().querySelectorAll(".chavi-half")];
+    const leftKeys = [...left!.querySelectorAll(".chavi-key")];
+    const rightKeys = [...right!.querySelectorAll(".chavi-key")];
+    expect(geometry(leftKeys[0]!)).toEqual({ x: 0, y: 0.5, w: 1, h: 1 });
+    expect(geometry(leftKeys[12]!)).toEqual({
+      x: 3.5,
+      y: 2.25,
+      w: 1,
+      h: 1,
+      r: 15,
+      rx: 3.5,
+      ry: 2.25,
+    });
+    expect(geometry(rightKeys[0]!)).toEqual({ x: 0.398, y: 0, w: 1, h: 1 });
+    expect(geometry(rightKeys[12]!)).toEqual({
+      x: -0.102,
+      y: 2.25,
+      w: 1,
+      h: 1,
+      r: -15,
+      rx: 2.898,
+      ry: 2.25,
+    });
+  });
+
+  test("unrotated Keys carry no rotation", () => {
+    const keys = [...base().querySelectorAll(".chavi-key")];
+    expect(keys.filter((key) => style(key, "--chavi-r") !== "")).toHaveLength(6);
+    expect(keys.filter((key) => style(key, "--chavi-rx") !== "")).toHaveLength(6);
+  });
+
+  test("the left Half comes first, whichever the Layout lists first", () => {
+    const keys = [...twin.layout.keys.slice(15), ...twin.layout.keys.slice(0, 15)];
+    const bindings = twin.keymap.layers[0]!.bindings as BindingInput[];
+    const board = mount(
+      render(
+        { ...twin.layout, keys },
+        {
+          ...twin.keymap,
+          layers: [
+            {
+              ...twin.keymap.layers[0]!,
+              bindings: [...bindings.slice(15), ...bindings.slice(0, 15)],
+            },
+            twin.keymap.layers[1]!,
+          ],
+        },
+      ),
+    );
+    expect(
+      [...board.querySelectorAll("[data-layer=base] .chavi-half")].map((half) =>
+        half.getAttribute("data-half"),
+      ),
+    ).toEqual(["left", "right"]);
+    expect(board.querySelector("[data-layer=base]")!.innerHTML).toBe(base().innerHTML);
+  });
+
+  test("a Layout on one Half alone is one named list", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0, half: "right" },
+        { x: 1, y: 0, half: "right" },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap));
+    const lists = [...board.querySelectorAll(".chavi-board > ul")];
+    expect(
+      lists.map((list) => [list.getAttribute("data-half"), list.getAttribute("aria-label")]),
+    ).toEqual([["right", "Right half"]]);
+    expect(style(board.querySelector(".chavi-board")!, "--chavi-apart")).toBe("");
+  });
+
+  test("Halves that touch or overlap sit side by side, with no gap", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0, w: 2, half: "left" },
+        { x: 1.5, y: 1, w: 2, half: "right" },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap)).querySelector(".chavi-board")!;
+    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["4", ""]);
+    expect(
+      [...board.querySelectorAll(".chavi-half")].map((half) => style(half, "--chavi-half-y")),
+    ).toEqual(["0", "1"]);
+  });
+});
+
+describe("a rotated Key on a one-piece board", () => {
+  test("widens the board's box to hold the Key as turned", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 0, y: 0, w: 2, r: 90, rx: 0, ry: 0 },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap));
+    const list = board.querySelector(".chavi-half")!;
+    expect(list.hasAttribute("data-half")).toBe(false);
+    expect([style(list, "--chavi-half-w"), style(list, "--chavi-half-h")]).toEqual(["2", "2"]);
+    expect([...list.querySelectorAll(".chavi-key")].map(geometry)).toEqual([
+      { x: 1, y: 0, w: 2, h: 1, r: 90, rx: 1, ry: 0 },
+      { x: 1, y: 0, w: 1, h: 1 },
+    ]);
+  });
+
+  test("reads by where it sits once turned, not where it starts", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 2, y: 0, r: 180, rx: 2, ry: 0 },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B", "C"] }] };
+    expect(taps(mount(render(layout, keymap)).querySelector(".chavi-half")!)).toEqual([
+      "C",
+      "A",
+      "B",
+    ]);
   });
 });
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import { numpad } from "../fixtures/index.ts";
+import { numpad, twin } from "../fixtures/index.ts";
 
 function mount(html: string, style = ""): HTMLElement {
   document.body.innerHTML = `<div style="${style}">${html}</div>`;
@@ -119,6 +119,186 @@ describe("a board wider than its box", () => {
     await page.viewport(320, 640);
     const layer = mount(render(numpad.layout, numpad.keymap)).querySelector(".chavi-layer")!;
     expect(layer.scrollWidth).toBe(layer.clientWidth);
+  });
+});
+
+/** A Keymap on `layout` whose base Layer Labels each Key with its place in the Layout. */
+function numbered(layout: LayoutInput): KeymapInput {
+  return {
+    kind: "keymap",
+    version: 1,
+    id: `${layout.id}-numbered`,
+    layout: layout.id,
+    layers: [{ id: "base", bindings: layout.keys.map((_, i) => String(i)) }],
+  };
+}
+
+/** A Key's corners as turned, in key units. Written apart from the renderer's, on purpose. */
+function turned(key: LayoutInput["keys"][number], inset = 0): [number, number][] {
+  const { x, y, w = 1, h = 1, r = 0, rx = 0, ry = 0 } = key;
+  const a = (r * Math.PI) / 180;
+  return [
+    [x + inset, y + inset],
+    [x + w - inset, y + inset],
+    [x + inset, y + h - inset],
+    [x + w - inset, y + h - inset],
+  ].map(([px, py]) => [
+    rx + (px! - rx) * Math.cos(a) - (py! - ry) * Math.sin(a),
+    ry + (px! - rx) * Math.sin(a) + (py! - ry) * Math.cos(a),
+  ]);
+}
+
+/**
+ * Each Key's box, as the browser draws it turned, against the Layout: its
+ * corners turned about its origin, times the unit, from the board's
+ * top-left corner. The right Half's Keys sit `splitGap` further right.
+ */
+function expectTurnedKeysAt(
+  board: HTMLElement,
+  layout: LayoutInput,
+  unit: number,
+  gap: number,
+  splitGap = 0,
+) {
+  const all = layout.keys.flatMap((key) => turned(key));
+  const left = Math.min(...all.map(([x]) => x));
+  const top = Math.min(...all.map(([, y]) => y));
+  const origin = box(board.querySelector(".chavi-board")!);
+  const keys = [...board.querySelectorAll<HTMLElement>(".chavi-key")];
+  expect(keys).toHaveLength(layout.keys.length);
+  for (const key of keys) {
+    const k = Number(key.textContent);
+    const written = layout.keys[k]!;
+    const corners = turned(written, gap / 2 / unit);
+    const shift = written.half === "right" ? splitGap : 0;
+    const r = box(key);
+    const at = `Key ${k}`;
+    expect(r.left - origin.left, at).toBeCloseTo(
+      (Math.min(...corners.map(([x]) => x)) - left) * unit + shift,
+      0,
+    );
+    expect(r.top - origin.top, at).toBeCloseTo(
+      (Math.min(...corners.map(([, y]) => y)) - top) * unit,
+      0,
+    );
+    expect(r.right - origin.left, at).toBeCloseTo(
+      (Math.max(...corners.map(([x]) => x)) - left) * unit + shift,
+      0,
+    );
+    expect(r.bottom - origin.top, at).toBeCloseTo(
+      (Math.max(...corners.map(([, y]) => y)) - top) * unit,
+      0,
+    );
+    const rotate = getComputedStyle(key).rotate;
+    expect(rotate === "none" ? 0 : Number.parseFloat(rotate), at).toBeCloseTo(written.r ?? 0, 3);
+  }
+}
+
+describe("rotated Keys and split Halves", () => {
+  const twinNumbered = () => render(twin.layout, numbered(twin.layout));
+  /** The board's width in pixels with its Halves side by side at the 3rem unit. */
+  const sideBySide = (splitGap: number) => 14 * 48 + splitGap;
+
+  test("every Key's box and rotation match the Layout", () => {
+    const board = mount(twinNumbered(), "--chavi-split-gap: 0px");
+    expectTurnedKeysAt(board, twin.layout, 48, 4);
+  });
+
+  test("with no gap, every Key's box and rotation match it exactly", () => {
+    const board = mount(twinNumbered(), "--chavi-split-gap: 0px; --chavi-gap: 0px");
+    expectTurnedKeysAt(board, twin.layout, 48, 0);
+  });
+
+  test("a rotated Key on a one-piece board turns about its origin", () => {
+    const layout: LayoutInput = {
+      kind: "layout",
+      version: 1,
+      id: "alice",
+      keys: [
+        { x: 0, y: 0, w: 1.5 },
+        { x: 1.5, y: 0.2, w: 2.25, r: 12, rx: 1.5, ry: 1 },
+        { x: 4, y: 0, r: -8, rx: 5, ry: 1.5 },
+      ],
+    };
+    const board = mount(render(layout, numbered(layout)));
+    expectTurnedKeysAt(board, layout, 48, 4);
+  });
+
+  test("the split gap sits between the Halves, and only there", () => {
+    const board = mount(twinNumbered(), "--chavi-split-gap: 20px");
+    expectTurnedKeysAt(board, twin.layout, 48, 4, 20);
+    const [left, right] = [...board.querySelectorAll(".chavi-half")].map(box);
+    expect(left!.left).toBeCloseTo(box(board.querySelector(".chavi-board")!).left, 0);
+    expect(right!.left - left!.right).toBeCloseTo(1.204 * 48 + 20, 0);
+  });
+
+  test("a one-piece board ignores the split gap", () => {
+    const board = mount(render(numpad.layout, numpad.keymap), "--chavi-split-gap: 20px");
+    expectKeysAt(board, numpad.layout, 48, 4);
+    const list = box(board.querySelector(".chavi-half")!);
+    expect(list.left).toBeCloseTo(box(board.querySelector(".chavi-board")!).left, 0);
+  });
+
+  test("Halves stay side by side and the Layer scrolls when they don't fit", () => {
+    const board = mount(twinNumbered(), `--chavi-split-gap: 20px; width: ${sideBySide(20) - 4}px`);
+    const [left, right] = [...board.querySelectorAll(".chavi-half")].map(box);
+    expect(right!.top).toBeCloseTo(left!.top, 0);
+    const layer = board.querySelector(".chavi-layer")!;
+    expect(layer.scrollWidth).toBeGreaterThan(layer.clientWidth);
+  });
+
+  test("--chavi-wrap: wrap stacks the Halves once they don't fit side by side", () => {
+    const board = mount(
+      twinNumbered(),
+      `--chavi-split-gap: 20px; --chavi-wrap: wrap; width: ${sideBySide(20) - 4}px`,
+    );
+    const [left, right] = [...board.querySelectorAll(".chavi-half")].map(box);
+    const origin = box(board.querySelector(".chavi-board")!);
+    expect(right!.left).toBeCloseTo(origin.left, 0);
+    expect(right!.top - left!.bottom).toBeCloseTo(24, 0);
+    expect([left!.width, right!.width].map((w) => w / 6.398)).toEqual([
+      expect.closeTo(48, 0),
+      expect.closeTo(48, 0),
+    ]);
+    const layer = board.querySelector(".chavi-layer")!;
+    expect(layer.scrollWidth).toBeLessThanOrEqual(layer.clientWidth);
+  });
+
+  test("but keeps them side by side while the board fits, with no breakpoint", () => {
+    const board = mount(
+      twinNumbered(),
+      `--chavi-split-gap: 20px; --chavi-wrap: wrap; width: ${sideBySide(20) + 4}px`,
+    );
+    expectTurnedKeysAt(board, twin.layout, 48, 4, 20);
+  });
+
+  test("shrinks Halves to fit together, split gap included, when a site lowers --chavi-unit-min", () => {
+    const width = 480;
+    const board = mount(
+      twinNumbered(),
+      `--chavi-split-gap: 20px; --chavi-unit-min: 1rem; width: ${width}px`,
+    );
+    const layer = board.querySelector(".chavi-layer")!;
+    expect(layer.scrollWidth).toBeLessThanOrEqual(layer.clientWidth);
+    const unit = (width - 1 - 20) / 14;
+    const [left, right] = [...board.querySelectorAll(".chavi-half")].map(box);
+    expect(right!.top).toBeCloseTo(left!.top, 0);
+    expect(right!.left - left!.right).toBeCloseTo(1.204 * unit + 20, 0);
+    // The 1px of slack is shared between the Halves, so each may grow by half of it.
+    for (const half of [left!, right!]) {
+      expect(half.width).toBeGreaterThanOrEqual(6.398 * unit - 0.01);
+      expect(half.width).toBeLessThanOrEqual(6.398 * unit + 0.51);
+    }
+  });
+
+  test("at half the viewport, the page reflows while the board scrolls in its Layer", async () => {
+    await page.viewport(512, 768);
+    const board = mount(twinNumbered());
+    const layer = board.querySelector<HTMLElement>(".chavi-layer")!;
+    expect(layer.scrollWidth).toBeGreaterThan(layer.clientWidth);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    layer.scrollLeft = 200;
+    expect(layer.scrollLeft).toBeGreaterThan(0);
   });
 });
 
