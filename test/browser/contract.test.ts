@@ -608,6 +608,20 @@ describe("reading order on a column-staggered board", () => {
     ).toBe("QWERTYASDFGHZXCVBN");
   });
 
+  test("gives a row two Keys are equally near to the upper one", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 1 },
+        { x: 1, y: 0.5 },
+        { x: 1, y: 1.5 },
+        { x: 2, y: 0.5 },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B", "C", "D"] }] };
+    expect(order([layout, keymap])).toBe("ABDC");
+  });
+
   // Each offset once tipped a 2u Key's tie with floating-point noise.
   test.each([0, 0.15, 0.2, 0.4, 0.45, 1.6, 2.4])(
     "puts a tall Key in the upper row it spans, moved down by %s",
@@ -620,7 +634,7 @@ describe("reading order on a column-staggered board", () => {
 
 describe("reading order with Keys turned together", () => {
   type Labelled = [label: string, key: KeyInput];
-  /** The Labels of a one-piece Layout's Keys, in the order the board reads them. */
+  /** The Labels of a one-piece Layout's Keys, in reading order. */
   function labelsInOrder(labelled: Labelled[]): string {
     const layout: LayoutInput = { ...one, keys: labelled.map(([, key]) => key) };
     const keymap = {
@@ -635,35 +649,45 @@ describe("reading order with Keys turned together", () => {
       row.split(" ").map((label, c): Labelled => [label, { x: dx + c, y: r, ...turn }]),
     );
 
-  // An Ergodox-like left hand: a staggered bottom row, then a thumb cluster turned 30°.
+  // Ergodox-like: a staggered bottom row, then a thumb cluster turned 30° to its right.
   const stagger = [0.375, 0.125, 0, 0.125, 0.25];
-  const thumb = (label: string, x: number, y: number, h = 1): Labelled => [
+  const bottom = stagger.map((dy, c): Labelled => [`b${c}`, { x: 0.5 + c, y: 4 + dy }]);
+  const thumb = (label: string, x: number, y: number, h = 1, r = 30): Labelled => [
     label,
-    { x, y, h, r: 30, rx: 6.5, ry: 4.25 },
+    { x, y, h, r, rx: 6.5, ry: 4.25 },
   ];
-  const ergodox: Labelled[] = [
-    ...stagger.map((dy, c): Labelled => [`b${c}`, { x: 0.5 + c, y: 4 + dy }]),
+  const cluster = [
     thumb("t1", 7.5, 3.25),
     thumb("t2", 8.5, 3.25),
     thumb("BS", 6.5, 4.25, 2),
     thumb("Del", 7.5, 4.25, 2),
     thumb("t3", 8.5, 4.25),
-    thumb("t4", 8.5, 5.25),
   ];
+  const ergodox: Labelled[] = [...bottom, ...cluster, thumb("t4", 8.5, 5.25)];
 
-  test("reads a thumb cluster after the rows above it, in the rows it was written in", () => {
+  test("puts the rows a thumb cluster was written in among the rows around it", () => {
     expect(labelsInOrder(ergodox)).toBe("b0 b1 b2 b3 b4 t1 t2 BS Del t3 t4");
   });
 
-  test("reads a thumb cluster on each hand after every row, left first", () => {
-    // The left hand mirrored about x = 10.5, each Label renamed.
-    const rename = (label: string) => label.replace("b", "d").replace("t", "u");
-    const right = ergodox.map(([label, { x, w = 1, r, rx, ...key }]): Labelled => [
+  test.each<[string, Labelled]>([
+    ["an unturned Key below it", ["Fn", { x: 0, y: 6.5 }]],
+    ["one of its Keys turned alone", thumb("t4", 8.5, 5.25, 1, 35)],
+  ])("reads a thumb cluster in its rows beside %s", (_, extra) => {
+    expect(labelsInOrder([...bottom, ...cluster, extra])).toMatch(
+      /^b0 b1 b2 b3 b4 t1 t2 BS Del t3 /,
+    );
+  });
+
+  test("reads the rows of thumb clusters turned opposite ways across both", () => {
+    // The Layout above mirrored about x = 10.5, with its Labels renamed.
+    const renamed: Record<string, string> = { BS: "Ent", Del: "Spc" };
+    const rename = (label: string) => renamed[label] ?? label.replace(/^b/, "d").replace(/^t/, "u");
+    const mirrored = ergodox.map(([label, { x, w = 1, r, rx, ...key }]): Labelled => [
       rename(label),
       { ...key, x: 21 - x - w, ...(r === undefined ? {} : { r: -r, rx: 21 - rx! }) },
     ]);
-    expect(labelsInOrder([...ergodox, ...right])).toBe(
-      "b0 b1 b2 b3 b4 d4 d3 d2 d1 d0 t1 t2 BS Del t3 t4 u2 u1 u3 Del BS u4",
+    expect(labelsInOrder([...ergodox, ...mirrored])).toBe(
+      "b0 b1 b2 b3 b4 t1 t2 u2 u1 d4 d3 d2 d1 d0 BS Del t3 u3 Spc Ent t4 u4",
     );
   });
 
@@ -672,23 +696,36 @@ describe("reading order with Keys turned together", () => {
     expect(labelsInOrder(steep)).toBe("Q W E R T A S D F G");
   });
 
-  test("keeps hands turned as wholes in rows shared with unturned Keys", () => {
-    // Alice-like: each hand turned 12° the other way, unturned Keys down the left edge.
-    const edge = grid(["Esc", "Tab", "Cap"]);
-    const left = grid(["1 2 3 4 5", "Q W E R T", "A S D F G"], { r: 12, rx: 3, ry: 1.5 }, 1);
-    const right = grid(["6 7 8 9 0", "Y U I O P", "H J K L ;"], { r: -12, rx: 10, ry: 1.5 }, 8);
-    expect(labelsInOrder([...edge, ...left, ...right])).toBe(
+  // Alice-like: two groups each turned 12° the other way as a whole.
+  const aliceLeft = grid(["1 2 3 4 5", "Q W E R T", "A S D F G"], { r: 12, rx: 3, ry: 1.5 }, 1);
+  const aliceRight = grid(["6 7 8 9 0", "Y U I O P", "H J K L ;"], { r: -12, rx: 10, ry: 1.5 }, 8);
+  test.each([
+    [[], "1 2 3 4 5 6 7 8 9 0 Q W E R T Y U I O P A S D F G H J K L ;"],
+    [["Esc"], "Esc 1 2 3 4 5 6 7 8 9 0 Q W E R T Y U I O P A S D F G H J K L ;"],
+    [["Esc", "Tab"], "Esc 1 2 3 4 5 6 7 8 9 0 Tab Q W E R T Y U I O P A S D F G H J K L ;"],
+    [
+      ["Esc", "Tab", "Cap"],
       "Esc 1 2 3 4 5 6 7 8 9 0 Tab Q W E R T Y U I O P Cap A S D F G H J K L ;",
+    ],
+  ])("reads groups turned as wholes in shared rows, beside unturned Keys %j", (edge, read) => {
+    expect(labelsInOrder([...grid(edge), ...aliceLeft, ...aliceRight])).toBe(read);
+  });
+
+  // Atreus-like: two groups turned ±10°, the left with one Key more, lowering its average height.
+  const atreus: Labelled[] = [
+    ...grid(["Q W E R T", "A S D F G", "Z X C V B"], { r: 10, rx: 5, ry: 0 }),
+    ["Esc", { x: 5, y: 2, r: 10, rx: 5, ry: 0 }],
+    ...grid(["Y U I O P", "H J K L ;", "N M , . /"], { r: -10, rx: 6, ry: 0 }, 6),
+  ];
+  test("reads groups turned as wholes in shared rows, with no Key unturned", () => {
+    expect(labelsInOrder(atreus)).toBe(
+      "Q W E R T Y U I O P A S D F G H J K L ; Z X C V B Esc N M , . /",
     );
   });
 
-  test("keeps hands turned as wholes in shared rows when no Key is unturned", () => {
-    // Atreus-like, with one Key more on the left lowering that hand's average height.
-    const left = grid(["Q W E R T", "A S D F G", "Z X C V B"], { r: 10, rx: 5, ry: 0 });
-    const right = grid(["Y U I O P", "H J K L ;", "N M , . /"], { r: -10, rx: 6, ry: 0 }, 6);
-    const extra: Labelled = ["Esc", { x: 5, y: 2, r: 10, rx: 5, ry: 0 }];
-    expect(labelsInOrder([...left, extra, ...right])).toBe(
-      "Q W E R T Y U I O P A S D F G H J K L ; Z X C V B Esc N M , . /",
+  test("reads groups turned as wholes in shared rows, under an unturned Key between them", () => {
+    expect(labelsInOrder([["Fn", { x: 5.5, y: -0.6 }], ...atreus])).toMatch(
+      /^Q W E R T Fn Y U I O P A S D F G H J K L ; /,
     );
   });
 
@@ -699,7 +736,15 @@ describe("reading order with Keys turned together", () => {
     );
   });
 
-  test("compares turns modulo 360°, in thousandths of a key unit", () => {
+  test("reads a thumb cluster below a group turned another way after its rows", () => {
+    const turned = grid(["Q W E R T", "A S D F G", "Z X C V B"], { r: 15, rx: 0, ry: 0 });
+    const thumbs = grid(["t1 t2 t3"], { r: 35, rx: 3, ry: 3.2 }, 3).map(
+      ([label, key]): Labelled => [label, { ...key, y: 3.2 }],
+    );
+    expect(labelsInOrder([...turned, ...thumbs])).toBe("Q W E R T A S D F G Z X C V B t1 t2 t3");
+  });
+
+  test("compares turns modulo 360°, in thousandths", () => {
     expect(
       labelsInOrder([
         ...grid(["Q W E R"]),

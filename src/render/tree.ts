@@ -244,39 +244,39 @@ const keyCentre = (k: number, [x, y]: [number, number]): KeyCentre => ({
   y: milli(y),
 });
 
+/** The average height of some Keys' centres. */
 const meanY = (points: KeyCentre[]): number =>
   points.reduce((sum, point) => sum + point.y, 0) / points.length;
 
-const indexes = (rows: KeyCentre[][]): number[] => rows.flat().map((point) => point.k);
+/** The Keys in some rows, as indexes into the Layout's Keys, row by row. */
+const keysIn = (rows: KeyCentre[][]): number[] => rows.flat().map((point) => point.k);
 
 /**
  * Keys in the order a reader meets them: in rows by their centres as turned,
- * then left to right. Keys turned together read in the rows they were
- * written in when they are every Key there is, as on a Layout turned as a
- * whole, or when they sit below every row of the Keys that aren't, as a
- * thumb cluster does. Thumb clusters read after those rows, left first.
+ * then left to right. Keys turned together are first put in the rows they
+ * were written in, and each of those rows joins the rest at its average
+ * height as turned, its Keys sharing that height. When every Key is
+ * turned together, as on a Layout turned as a whole, the rows as written
+ * are the reading order.
  */
 function readingOrder(keys: readonly Key[], members: number[]): number[] {
   const turned = (ks: number[]) => ks.map((k) => keyCentre(k, centre(keys[k]!)));
   const asWritten = (ks: number[]) => ks.map((k) => keyCentre(k, centre({ ...keys[k]!, r: 0 })));
-  const together = turnedTogether(keys, members);
-  if (together.length === 1 && together[0]!.length === members.length) {
-    return indexes(inRows(asWritten(members)));
+  const groups = turnedTogether(keys, members);
+  if (groups.length === 1 && groups[0]!.length === members.length) {
+    return keysIn(inRows(asWritten(members)));
   }
 
-  const grouped = new Set(together.flat());
-  const others = members.filter((k) => !grouped.has(k));
-  // With no other Keys, nothing sits above a group, so none is a thumb cluster.
-  const lowest = others.length === 0 ? Infinity : Math.max(...inRows(turned(others)).map(meanY));
-  const thumbs = together.filter((group) => meanY(turned(group)) > lowest);
-  const inThumbs = new Set(thumbs.flat());
-  const leftmost = (group: number[]) => Math.min(...turned(group).map((point) => point.x));
-  return [
-    ...indexes(inRows(turned(members.filter((k) => !inThumbs.has(k))))),
-    ...thumbs
-      .toSorted((a, b) => leftmost(a) - leftmost(b))
-      .flatMap((group) => indexes(inRows(asWritten(group)))),
-  ];
+  const grouped = new Set(groups.flat());
+  const points = turned(members.filter((k) => !grouped.has(k)));
+  for (const group of groups) {
+    for (const row of inRows(asWritten(group))) {
+      const turnedRow = turned(keysIn([row]));
+      const y = Math.round(meanY(turnedRow));
+      points.push(...turnedRow.map((point) => ({ ...point, y })));
+    }
+  }
+  return keysIn(inRows(points));
 }
 
 /**
@@ -286,10 +286,11 @@ function readingOrder(keys: readonly Key[], members: number[]): number[] {
 function turnedTogether(keys: readonly Key[], members: number[]): number[][] {
   const groups = new Map<string, number[]>();
   for (const k of members) {
-    const { r, rx = 0, ry = 0 } = keys[k]!;
+    const { r, rx, ry } = keys[k]!;
     const angle = ((milli(r) % 360_000) + 360_000) % 360_000;
     if (angle === 0) continue;
-    const turn = `${angle} ${milli(rx)} ${milli(ry)}`;
+    // validate makes sure a rotated Key has the point it turns about.
+    const turn = `${angle} ${milli(rx!)} ${milli(ry!)}`;
     const group = groups.get(turn);
     if (group === undefined) groups.set(turn, [k]);
     else group.push(k);
@@ -327,6 +328,7 @@ function inRows(points: KeyCentre[]): KeyCentre[][] {
     });
   }
 
+  // Columns join left to right, so a row's first Key is its leftmost.
   return rows
     .toSorted((a, b) => meanY(a.centres) - meanY(b.centres) || a.centres[0]!.x - b.centres[0]!.x)
     .map((row) => row.centres.toSorted((a, b) => a.x - b.x));
@@ -365,7 +367,7 @@ function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
       i -= 1;
     } else {
       // Neither leaving row j nor starting a row costs costOf(i, j), so the
-      // Key joined row j; at j 0 the branch above always holds.
+      // Key joined row j. When j is 0, the branch above always holds.
       matched[i - 1] = rows[j - 1];
       i -= 1;
       j -= 1;
