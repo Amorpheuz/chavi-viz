@@ -1,5 +1,59 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`the ISO block's golden page, on its base Layer > its accessibility tree 1`] = `
+"- region "ISO block Daily":
+  - heading "ISO block Daily" [level=2]
+  - radio "Base" [checked]
+  - text: Base
+  - region "Base layer":
+    - heading "Base layer" [level=3]
+    - list:
+      - listitem: Tab
+      - listitem: Q
+      - listitem: W
+      - listitem: E
+      - listitem: R
+      - listitem: T
+      - listitem: "Y"
+      - listitem: U
+      - listitem: I
+      - listitem: O
+      - listitem: P
+      - listitem: "["
+      - listitem: "]"
+      - listitem: Enter
+      - listitem: PgUp
+      - listitem: Caps
+      - listitem: A
+      - listitem: S
+      - listitem: D
+      - listitem: F
+      - listitem: G
+      - listitem: H
+      - listitem: J
+      - listitem: K
+      - listitem: L
+      - listitem: ;
+      - listitem: "'"
+      - listitem: "#"
+      - listitem: PgDn
+      - listitem: Shift
+      - listitem: \\
+      - listitem: Z
+      - listitem: X
+      - listitem: C
+      - listitem: V
+      - listitem: B
+      - listitem: "N"
+      - listitem: M
+      - listitem: ","
+      - listitem: .
+      - listitem: /
+      - listitem: Shift
+      - listitem: Up
+      - listitem: End"
+`;
+
 exports[`the numpad > its accessibility tree 1`] = `
 "- region "Numpad Numbers":
   - heading "Numpad Numbers" [level=2]

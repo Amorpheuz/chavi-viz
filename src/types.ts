@@ -18,6 +18,18 @@ export interface KeyInput {
   /** The y of the point the Key turns about, in key units. Required when `r` is not 0. */
   ry?: number;
   /**
+   * The x of a second rectangle, as KLE writes an ISO Enter: an offset from
+   * the Key's `x`, in key units, turning with the Key. Defaults to 0 once
+   * any of `x2`, `y2`, `w2` and `h2` is written.
+   */
+  x2?: number;
+  /** The y of the second rectangle: an offset from the Key's `y`, in key units. Defaults to 0. */
+  y2?: number;
+  /** The width of the second rectangle, in key units. Defaults to the Key's `w`. */
+  w2?: number;
+  /** The height of the second rectangle, in key units. Defaults to the Key's `h`. */
+  h2?: number;
+  /**
    * The Half of a split keyboard the Key sits on. A Layout whose Keys name no
    * Half is one piece; once one Key names a Half, every Key must.
    */
@@ -48,6 +60,14 @@ export interface Key {
   rx?: number;
   /** The y of the point the Key turns about, in key units. Always set when `r` is not 0. */
   ry?: number;
+  /**
+   * The second rectangle of a Key such as an ISO Enter, offset from `x`, `y`
+   * and turning with the Key, in key units. Either all four are set, or none.
+   */
+  x2?: number;
+  y2?: number;
+  w2?: number;
+  h2?: number;
   /** The Half the Key sits on. Either every Key of a Layout has one, or none does. */
   half?: Half;
   /** A handle unique within the Layout, which keyed Bindings name the Key by. */

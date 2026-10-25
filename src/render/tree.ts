@@ -51,6 +51,11 @@ export interface KeyNode {
   r?: number;
   rx?: number;
   ry?: number;
+  /** Set on a Key with a second rectangle, such as an ISO Enter: offset from `x`, `y`, turning with it. */
+  x2?: number;
+  y2?: number;
+  w2?: number;
+  h2?: number;
   /** Set on a Key that falls through or does nothing; such a Key is hidden from a screen reader. */
   binding?: "transparent" | "none";
   /**
@@ -168,9 +173,22 @@ function arrange(keys: readonly Key[]): {
   return round(gap) === 0 ? { groups, top, span } : { groups, top, span, apart: gap };
 }
 
-/** A Key's box and rotation, from its group's top-left corner. */
-function placed(key: Key, box: Box): Pick<KeyNode, "x" | "y" | "w" | "h" | "r" | "rx" | "ry"> {
-  const at = { x: round(key.x - box.x), y: round(key.y - box.y), w: round(key.w), h: round(key.h) };
+/** A Key's box, rotation and second rectangle, from its group's top-left corner. */
+function placed(
+  key: Key,
+  box: Box,
+): Pick<KeyNode, "x" | "y" | "w" | "h" | "r" | "rx" | "ry" | "x2" | "y2" | "w2" | "h2"> {
+  const at = {
+    x: round(key.x - box.x),
+    y: round(key.y - box.y),
+    w: round(key.w),
+    h: round(key.h),
+    // validate sets all four fields of a second rectangle, or none. Its
+    // offset is from the Key, so it moves with the Key and needs no placing.
+    ...(key.x2 === undefined
+      ? {}
+      : { x2: round(key.x2), y2: round(key.y2!), w2: round(key.w2!), h2: round(key.h2!) }),
+  };
   if (key.r === 0) return at;
   // validate makes sure a rotated Key has the point it turns about.
   return { ...at, r: round(key.r), rx: round(key.rx! - box.x), ry: round(key.ry! - box.y) };
@@ -191,16 +209,25 @@ function corners({ x, y, w, h, r, rx = 0, ry = 0 }: Key): [x: number, y: number]
   ]);
 }
 
-/** The smallest box holding every Key as turned. */
+/**
+ * A Key's rectangles: itself, and its second rectangle when it has one, each
+ * turning about the Key's origin.
+ */
+function rectangles(key: Key): Key[] {
+  if (key.x2 === undefined) return [key];
+  return [key, { ...key, x: key.x + key.x2, y: key.y + key.y2!, w: key.w2!, h: key.h2! }];
+}
+
+/** The smallest box holding every Key as turned, second rectangles included. */
 function bounds(keys: readonly Key[]): Box {
-  const points = keys.flatMap(corners);
+  const points = keys.flatMap(rectangles).flatMap(corners);
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
-/** A Key's centre as turned. */
+/** A Key's centre as turned. A Key with a second rectangle is read by its first. */
 function centre(key: Key): [x: number, y: number] {
   const points = corners(key);
   const mean = (axis: 0 | 1) => points.reduce((sum, point) => sum + point[axis], 0) / 4;

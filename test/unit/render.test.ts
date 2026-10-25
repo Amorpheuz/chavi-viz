@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { ChaviError, render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import { numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
+import { iso, numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
 import { goldenPage } from "../golden/page.ts";
 
 describe("render", () => {
@@ -81,6 +81,12 @@ test("the numpad's golden page with holds and Layer actions", async () => {
 test("the rotated split board's golden page", async () => {
   await expect(goldenPage("Twin", render(twin.layout, twin.keymap))).toMatchFileSnapshot(
     "../golden/twin.html",
+  );
+});
+
+test("the ISO block's golden page", async () => {
+  await expect(goldenPage("ISO block", render(iso.layout, iso.keymap))).toMatchFileSnapshot(
+    "../golden/iso.html",
   );
 });
 

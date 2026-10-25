@@ -1,6 +1,8 @@
 // Test Layouts and Keymaps, written by hand for this repo and MIT like the rest of it.
 // JSON loses the literal types of `kind` and `version`, hence the casts.
 import type { KeymapInput, LayoutInput } from "../../src/index.ts";
+import isoKeymap from "./iso/iso.keymap.json" with { type: "json" };
+import isoLayout from "./iso/iso.layout.json" with { type: "json" };
 import numpadHoldsKeymap from "./numpad/numpad-holds.keymap.json" with { type: "json" };
 import numpadNavKeymap from "./numpad/numpad-nav.keymap.json" with { type: "json" };
 import numpadKeymap from "./numpad/numpad.keymap.json" with { type: "json" };
@@ -53,4 +55,14 @@ export const numpadHolds: Fixture = {
 export const twin: Fixture = {
   layout: twinLayout as LayoutInput,
   keymap: twinKeymap as KeymapInput,
+};
+
+/**
+ * The right-hand ISO block of a 65% board, shaped like the Kohaku's: three
+ * rows from Tab to Shift, an ISO Enter written with the row above it as KLE
+ * writes it, a # beside its lower part, and a column of nav Keys. One Layer.
+ */
+export const iso: Fixture = {
+  layout: isoLayout as LayoutInput,
+  keymap: isoKeymap as KeymapInput,
 };

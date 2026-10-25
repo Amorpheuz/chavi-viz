@@ -8,7 +8,7 @@ import {
   type KeymapInput,
   type LayoutInput,
 } from "../../src/index.ts";
-import { numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
+import { iso, numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = html;
@@ -363,7 +363,7 @@ const taps = (list: Element) =>
 /** The geometry custom properties a Key carries, by name. */
 const geometry = (key: Element) =>
   Object.fromEntries(
-    ["x", "y", "w", "h", "r", "rx", "ry"].flatMap((name) => {
+    ["x", "y", "w", "h", "r", "rx", "ry", "x2", "y2", "w2", "h2"].flatMap((name) => {
       const value = style(key, `--chavi-${name}`);
       return value === "" ? [] : [[name, Number(value)]];
     }),
@@ -831,6 +831,57 @@ describe("a rotated Key on a one-piece board", () => {
       "A",
       "B",
     ]);
+  });
+});
+
+describe("an ISO Enter", () => {
+  /** An ISO Enter whose upper part reaches past its lower part on the left, and a Key below it. */
+  const enter = { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, w2: 1.5, h2: 1 };
+  const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["Enter", "B"] }] };
+
+  test("carries its second rectangle, and the board's box holds both", () => {
+    const layout: LayoutInput = { ...one, keys: [enter, { x: 0.25, y: 2, w: 1.25 }] };
+    const list = mount(render(layout, keymap)).querySelector(".chavi-half")!;
+    expect([style(list, "--chavi-half-w"), style(list, "--chavi-half-h")]).toEqual(["1.5", "3"]);
+    expect([...list.querySelectorAll(".chavi-key")].map(geometry)).toEqual([
+      { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, y2: 0, w2: 1.5, h2: 1 },
+      { x: 0.25, y: 2, w: 1.25, h: 1 },
+    ]);
+  });
+
+  test("turns its second rectangle with it", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { ...enter, x: 0, r: 90, rx: 0, ry: 0 },
+        { x: -2, y: 1.25, w: 2 },
+      ],
+    };
+    const list = mount(render(layout, keymap)).querySelector(".chavi-half")!;
+    // Turned a quarter, the second rectangle reaches a quarter above the first.
+    expect([style(list, "--chavi-half-w"), style(list, "--chavi-half-h")]).toEqual(["2", "2.5"]);
+    expect(geometry(list.querySelector(".chavi-key")!)).toEqual({
+      x: 2,
+      y: 0.25,
+      w: 1.25,
+      h: 2,
+      r: 90,
+      rx: 2,
+      ry: 0.25,
+      x2: -0.25,
+      y2: 0,
+      w2: 1.5,
+      h2: 1,
+    });
+  });
+
+  test("reads in the row its upper part sits in, before the Key beside its lower part", () => {
+    const board = mount(render(iso.layout, iso.keymap));
+    expect(taps(board.querySelector(".chavi-half")!).join(" ")).toBe(
+      "Tab Q W E R T Y U I O P [ ] Enter PgUp " +
+        "Caps A S D F G H J K L ; ' # PgDn " +
+        "Shift \\ Z X C V B N M , . / Shift ↑ End",
+    );
   });
 });
 

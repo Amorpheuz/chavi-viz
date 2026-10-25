@@ -125,6 +125,10 @@ function keyHtml(board: BoardNode, key: KeyNode): string {
         r: key.r,
         rx: key.rx,
         ry: key.ry,
+        x2: key.x2,
+        y2: key.y2,
+        w2: key.w2,
+        h2: key.h2,
       }),
     },
     (key.tap === undefined ? "" : labelHtml(board, "chavi-tap", key.tap)) +
