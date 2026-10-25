@@ -249,3 +249,90 @@ describe("validate never throws", () => {
     ]);
   });
 });
+
+describe("validate a Keymap's Roles", () => {
+  const keymap = {
+    kind: "keymap",
+    version: 1,
+    id: "k",
+    layout: "l",
+    roles: [
+      { id: "mod", label: "Modifier", match: ["Ctrl", "Shift"] },
+      { id: "nav", label: "Navigation" },
+    ],
+    layers: [
+      { id: "base", bindings: ["Ctrl", { tap: "Space", hold: { layer: "nav" }, role: "nav" }] },
+      { id: "nav", bindings: { j: { tap: "↓", role: "nav" } } },
+    ],
+  };
+
+  test("Roles and each Binding's role come back as written", () => {
+    expect(validate(keymap)).toEqual({ ok: true, value: keymap, issues: [] });
+  });
+
+  test("the result is a copy of each Role and its match", () => {
+    const result = validate(keymap);
+    if (!result.ok || result.value.kind !== "keymap") throw new Error("expected a Keymap");
+    const [mod] = result.value.roles!;
+    expect(mod).not.toBe(keymap.roles[0]);
+    expect(mod!.match).not.toBe(keymap.roles[0]!.match);
+  });
+
+  test("a Role may be declared and never used", () => {
+    expect(
+      validate({ ...keymap, roles: [...keymap.roles, { id: "spare", label: "Spare" }] }),
+    ).toEqual(expect.objectContaining({ ok: true, issues: [] }));
+  });
+
+  test("a match that reaches no Binding is a warning, and the Keymap still validates", () => {
+    const result = validate({
+      ...keymap,
+      roles: [{ id: "mod", label: "Modifier", match: ["Alt"] }, keymap.roles[1]],
+    });
+    expect(result).toEqual({
+      ok: true,
+      value: expect.anything(),
+      issues: [
+        {
+          severity: "warning",
+          code: "unused-match",
+          path: "/roles/0/match",
+          message: expect.stringContaining('"mod"'),
+        },
+      ],
+    });
+  });
+
+  test("a match whose Labels each carry their own role reaches nothing", () => {
+    const result = validate({
+      ...keymap,
+      layers: [{ id: "base", bindings: [{ tap: "Ctrl", role: "nav" }, "A"] }],
+    });
+    expect(result.issues.map(({ code, path }) => [code, path])).toEqual([
+      ["unused-match", "/roles/0/match"],
+    ]);
+  });
+
+  test("a match whose Labels an earlier Role takes reaches nothing", () => {
+    const result = validate({
+      ...keymap,
+      roles: [
+        { id: "mod", label: "Modifier", match: ["Ctrl"] },
+        { id: "ctrl", label: "Control", match: ["Ctrl"] },
+      ],
+      layers: [{ id: "base", bindings: ["Ctrl", "A"] }],
+    });
+    expect(result.issues.map(({ code, path }) => [code, path])).toEqual([
+      ["unused-match", "/roles/1/match"],
+    ]);
+  });
+
+  test("a match is not checked once the Keymap has errors", () => {
+    const result = validate({
+      ...keymap,
+      roles: [{ id: "mod", label: "Modifier", match: ["Alt"] }],
+      layers: [{ id: "base", bindings: ["Ctrl", 2] }],
+    });
+    expect(result.issues.map(({ code }) => code)).toEqual(["invalid-type"]);
+  });
+});

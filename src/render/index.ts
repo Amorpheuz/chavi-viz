@@ -18,6 +18,13 @@ export interface RenderOptions {
    * own, so that two copies of one Keymap never share ids or Layer radios.
    */
   id?: string;
+  /**
+   * Whether the Keymap's Roles are listed as a Legend after the Layers.
+   * Defaults to true. Set it to false when several boards on a page share
+   * one Legend; Keys carry their Roles either way. A Keymap with no Roles
+   * has no Legend.
+   */
+  legend?: boolean;
 }
 
 /** Names the document a validate issue points into, since render takes two. */
@@ -55,6 +62,10 @@ export function render(
       `id must be non-empty and contain no whitespace, not ${JSON.stringify(id)}.`,
     );
   }
+  const legend: unknown = options.legend === undefined ? true : options.legend;
+  if (typeof legend !== "boolean") {
+    throw new RangeError(`legend must be true or false, not ${JSON.stringify(legend)}.`);
+  }
 
   const layoutResult = validate(layout);
   const keymapResult = validate(keymap);
@@ -77,7 +88,11 @@ export function render(
   if (!joined.ok) throw new ChaviError(issues);
 
   return boardHtml(
-    buildTree(layoutResult.value, joined.value, { id: id ?? joined.value.id, headingLevel }),
+    buildTree(layoutResult.value, joined.value, {
+      id: id ?? joined.value.id,
+      headingLevel,
+      legend,
+    }),
   );
 }
 

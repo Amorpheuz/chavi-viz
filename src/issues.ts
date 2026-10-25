@@ -17,6 +17,8 @@ export const issueCodes = [
   "unknown-key",
   "unknown-layer",
   "conflicting-field",
+  "unknown-role",
+  "unused-match",
 ] as const;
 
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */
@@ -83,6 +85,10 @@ export class Issues {
 
   error(code: IssueCode, path: string, message: string): void {
     this.list.push({ severity: "error", code, ...this.#document, path, message });
+  }
+
+  warning(code: IssueCode, path: string, message: string): void {
+    this.list.push({ severity: "warning", code, ...this.#document, path, message });
   }
 
   get failed(): boolean {

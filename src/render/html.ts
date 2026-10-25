@@ -2,7 +2,14 @@
 // text passes through `escape`, as content or as an attribute, so a Label
 // can never become markup.
 import type { Half } from "../types.ts";
-import type { BoardNode, GroupNode, KeyNode, LabelNode, LayerNode } from "./tree.ts";
+import type {
+  BoardNode,
+  GroupNode,
+  KeyNode,
+  LabelNode,
+  LayerNode,
+  LegendItemNode,
+} from "./tree.ts";
 
 const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 
@@ -49,10 +56,27 @@ export function boardHtml(board: BoardNode): string {
     { class: "chavi-layers", style: properties({ layers: board.layers.length }) },
     board.layers.map((layer) => layerHtml(board, layer)).join(""),
   );
+  const legend =
+    board.legend === undefined
+      ? ""
+      : element(
+          "ul",
+          { class: "chavi-legend", "aria-label": "Legend" },
+          board.legend.map(legendItemHtml).join(""),
+        );
   return element(
     "section",
     { class: "chavi", id, "aria-labelledby": `${id}-title` },
-    title + layers,
+    title + layers + legend,
+  );
+}
+
+/** A Role in the Legend: a swatch a theme marks like the Role's Keys, then its label. */
+function legendItemHtml(item: LegendItemNode): string {
+  return element(
+    "li",
+    { class: "chavi-legend-item", "data-role": item.role, "data-role-slot": item.roleSlot },
+    element("span", { class: "chavi-swatch", "aria-hidden": "true" }) + escape(item.label),
   );
 }
 
@@ -115,6 +139,8 @@ function keyHtml(board: BoardNode, key: KeyNode): string {
     "li",
     {
       class: "chavi-key",
+      "data-role": key.role,
+      "data-role-slot": key.roleSlot,
       "data-shape": key.shape,
       "data-binding": key.binding,
       "aria-hidden": key.binding === undefined ? undefined : "true",

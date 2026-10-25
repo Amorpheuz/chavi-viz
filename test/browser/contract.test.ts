@@ -1142,3 +1142,189 @@ describe("holds and Layer actions", () => {
     expect(board.querySelectorAll("s, i, b, u")).toHaveLength(0);
   });
 });
+
+describe("Roles", () => {
+  /** The Keys of one Layer of the rotated split board, in reading order. */
+  const keysOf = (layer: string, options?: { legend: boolean }) => {
+    const board = mount(render(twin.layout, twin.keymap, options));
+    return [...board.querySelectorAll(`.chavi-layer[data-layer=${layer}] .chavi-key`)];
+  };
+  /** Each Key with a Role as its tap's text, its Role and its slot. */
+  const marked = (keys: Element[]) =>
+    keys
+      .filter((key) => key.hasAttribute("data-role"))
+      .map((key) => [
+        key.querySelector(":scope > .chavi-tap")!.textContent,
+        key.getAttribute("data-role"),
+        key.getAttribute("data-role-slot"),
+      ]);
+
+  test("Keys carry their Role's id and its 1-based place in the Legend", () => {
+    expect(marked(keysOf("base"))).toEqual([
+      ["Alt", "mod", "1"],
+      ["Space", "layer", "2"],
+      ["⇧Shift", "mod", "1"],
+      ["Toggle Nav", "layer", "2"],
+      ["AltGr", "mod", "1"],
+    ]);
+  });
+
+  test("a Key with no Role carries neither attribute", () => {
+    const unmarked = keysOf("base").filter((key) => !key.hasAttribute("data-role"));
+    expect(unmarked).toHaveLength(25);
+    expect(unmarked.filter((key) => key.hasAttribute("data-role-slot"))).toEqual([]);
+  });
+
+  test("a transparent Key carries the Role of the base Binding it draws, and a none Key none", () => {
+    const keys = keysOf("nav");
+    expect(marked(keys)).toEqual([
+      ["Switch to Base", "layer", "2"],
+      ["Alt", "mod", "1"],
+      ["Space", "layer", "2"],
+      ["⇧Shift", "mod", "1"],
+      ["Home", "nav", "3"],
+      ["End", "nav", "3"],
+      ["←", "nav", "3"],
+      ["↓", "nav", "3"],
+      ["↑", "nav", "3"],
+      ["→", "nav", "3"],
+      ["Toggle Nav", "layer", "2"],
+      ["AltGr", "mod", "1"],
+    ]);
+    const transparent = keys.filter((key) => key.getAttribute("data-binding") === "transparent");
+    expect(marked(transparent).map(([tap]) => tap)).toEqual([
+      "Alt",
+      "Space",
+      "⇧Shift",
+      "Toggle Nav",
+      "AltGr",
+    ]);
+    const none = keys.find((key) => key.getAttribute("data-binding") === "none")!;
+    expect(none.hasAttribute("data-role")).toBe(false);
+  });
+
+  test("a Role's attributes follow the class and come before every other", () => {
+    const space = keysOf("nav").find(
+      (key) =>
+        key.getAttribute("data-binding") === "transparent" && key.textContent?.startsWith("Space"),
+    )!;
+    expect(space.getAttributeNames()).toEqual([
+      "class",
+      "data-role",
+      "data-role-slot",
+      "data-binding",
+      "aria-hidden",
+      "style",
+    ]);
+  });
+
+  test("an ISO Enter with a Role carries its shape too", () => {
+    const keymap: KeymapInput = {
+      ...iso.keymap,
+      roles: [{ id: "edit", label: "Editing", match: ["Enter"] }],
+    };
+    const enter = [...mount(render(iso.layout, keymap)).querySelectorAll(".chavi-key")].find(
+      (key) => key.textContent === "Enter",
+    )!;
+    expect(enter.getAttributeNames()).toEqual([
+      "class",
+      "data-role",
+      "data-role-slot",
+      "data-shape",
+      "style",
+    ]);
+    expect([enter.getAttribute("data-role"), enter.getAttribute("data-shape")]).toEqual([
+      "edit",
+      "two-rectangles",
+    ]);
+  });
+
+  test("slots keep counting past the six a theme marks", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: Array.from({ length: 8 }, (_, x) => ({ x, y: 0 })),
+    };
+    const labels = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      roles: labels.map((label) => ({ id: label.toLowerCase(), label, match: [label] })),
+      layers: [{ id: "base", bindings: labels }],
+    };
+    const keys = [...mount(render(layout, keymap)).querySelectorAll(".chavi-key")];
+    expect(keys.map((key) => key.getAttribute("data-role-slot"))).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+    ]);
+  });
+});
+
+describe("the Legend", () => {
+  test("follows the Layers as a list labelled Legend, one item per Role in order", () => {
+    const board = mount(render(twin.layout, twin.keymap));
+    expect(board.children).toHaveLength(3);
+    const legend = board.lastElementChild!;
+    expect(legend.matches("ul.chavi-legend")).toBe(true);
+    expect(legend.previousElementSibling!.matches(".chavi-layers")).toBe(true);
+    expect(legend.getAttribute("aria-label")).toBe("Legend");
+    expect(
+      [...legend.children].map((item) => [
+        item.className,
+        item.getAttribute("data-role"),
+        item.getAttribute("data-role-slot"),
+        item.textContent,
+      ]),
+    ).toEqual([
+      ["chavi-legend-item", "mod", "1", "Modifier"],
+      ["chavi-legend-item", "layer", "2", "Layer key"],
+      ["chavi-legend-item", "nav", "3", "Navigation"],
+    ]);
+  });
+
+  test("each item starts with a swatch hidden from a screen reader", () => {
+    const board = mount(render(twin.layout, twin.keymap));
+    for (const item of board.querySelectorAll(".chavi-legend-item")) {
+      const swatch = item.firstElementChild!;
+      expect(swatch.matches("span.chavi-swatch[aria-hidden=true]")).toBe(true);
+      expect(swatch.childNodes).toHaveLength(0);
+    }
+  });
+
+  test("lists a Role no Binding uses", () => {
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      roles: [{ id: "spare", label: "Spare" }],
+    };
+    const legend = mount(render(one, keymap)).querySelector(".chavi-legend")!;
+    expect(legend.textContent).toBe("Spare");
+  });
+
+  test("legend: false leaves it out, and Keys keep their Roles", () => {
+    const board = mount(render(twin.layout, twin.keymap, { legend: false }));
+    expect(board.children).toHaveLength(2);
+    expect(board.querySelectorAll(".chavi-legend")).toHaveLength(0);
+    expect(board.querySelectorAll(".chavi-key[data-role]").length).toBeGreaterThan(0);
+  });
+
+  test("a Keymap with no Roles has none", () => {
+    const board = mount(render(numpad.layout, numpad.keymap));
+    expect(board.querySelectorAll(".chavi-legend")).toHaveLength(0);
+  });
+
+  test("Role ids and labels are escaped", () => {
+    const keymap: KeymapInput = {
+      ...oneKeymap("A"),
+      roles: [{ id: 'm"<', label: "<b>Mod</b>", match: ["A"] }],
+    };
+    const board = mount(render(one, keymap));
+    expect(board.querySelector(".chavi-key")!.getAttribute("data-role")).toBe('m"<');
+    const item = board.querySelector(".chavi-legend-item")!;
+    expect([item.getAttribute("data-role"), item.textContent]).toEqual(['m"<', "<b>Mod</b>"]);
+    expect(board.querySelectorAll("b")).toHaveLength(0);
+  });
+});

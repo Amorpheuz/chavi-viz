@@ -1,5 +1,6 @@
 import { count, Issues, pointerToken, type Result } from "./issues.ts";
-import type { Binding, BindingInput, Key, Keymap, KeymapInput, Layout } from "./types.ts";
+import { matchedRole } from "./roles.ts";
+import type { Binding, BindingInput, Key, Keymap, KeymapInput, Layout, Role } from "./types.ts";
 
 /**
  * Joins a Keymap to its Layout: the Keymap must name the Layout, every Layer
@@ -7,7 +8,8 @@ import type { Binding, BindingInput, Key, Keymap, KeymapInput, Layout } from "./
  * Key id must name real Keys. Both documents should already have passed
  * {@link validate}. Every issue points into the Keymap, so each has
  * `document: "keymap"`. On success the Keymap comes back normalised, with
- * every Layer's Bindings as a list in key order.
+ * every Layer's Bindings as a list in key order, each carrying the Role it
+ * ends up with: its own `role`, else the one a {@link Role.match} gives it.
  */
 export function check(layout: Layout, keymap: KeymapInput): Result<Keymap> {
   const issues = new Issues("keymap");
@@ -58,15 +60,18 @@ export function check(layout: Layout, keymap: KeymapInput): Result<Keymap> {
   });
   if (issues.failed) return { ok: false, issues: issues.list };
 
+  const roles = keymap.roles ?? [];
   return {
     ok: true,
     value: {
       ...keymap,
+      roles,
       layers: keymap.layers.map((layer) => ({
         ...layer,
-        bindings: Array.isArray(layer.bindings)
-          ? layer.bindings.map(normalise)
-          : inKeyOrder(layout, layer.bindings),
+        bindings: (Array.isArray(layer.bindings)
+          ? layer.bindings
+          : inKeyOrder(layout, layer.bindings)
+        ).map((binding) => normalise(binding, roles)),
       })),
     },
     issues: issues.list,
@@ -74,8 +79,8 @@ export function check(layout: Layout, keymap: KeymapInput): Result<Keymap> {
 }
 
 /** Keyed Bindings as a list in key order, with every Key they leave out transparent. */
-function inKeyOrder(layout: Layout, bindings: Record<string, BindingInput>): Binding[] {
-  return layout.keys.map((key) => normalise(bindingFor(key, bindings) ?? null));
+function inKeyOrder(layout: Layout, bindings: Record<string, BindingInput>): BindingInput[] {
+  return layout.keys.map((key) => bindingFor(key, bindings) ?? null);
 }
 
 /** The Binding a keyed Layer gives a Key, or undefined when it leaves the Key out. */
@@ -83,8 +88,10 @@ function bindingFor(key: Key, bindings: Record<string, BindingInput>): BindingIn
   return key.id !== undefined && Object.hasOwn(bindings, key.id) ? bindings[key.id] : undefined;
 }
 
-function normalise(binding: BindingInput): Binding {
+function normalise(binding: BindingInput, roles: readonly Role[]): Binding {
   if (binding === null) return { transparent: true };
-  if (typeof binding === "string") return { tap: binding };
-  return binding;
+  const written = typeof binding === "string" ? { tap: binding } : binding;
+  if ("none" in written) return written;
+  const role = written.role ?? matchedRole(written, roles);
+  return role === undefined ? written : { ...written, role };
 }

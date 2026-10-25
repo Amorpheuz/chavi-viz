@@ -111,8 +111,8 @@ export interface Layout {
 
 /**
  * A Binding as written. A bare string is the Label shown on a tap, short for
- * `{ tap: "…" }`. The object form adds what a hold does, a spoken name and
- * the firmware code it came from. `null` is transparent: the Key falls through to the
+ * `{ tap: "…" }`. The object form adds what a hold does, a Role, a spoken
+ * name and the firmware code it came from. `null` is transparent: the Key falls through to the
  * Layer below, and the board draws it as its base Binding. It is an error on
  * the base Layer. `{ none: true }` does nothing, and carries no other field.
  */
@@ -130,6 +130,12 @@ export interface TapHoldBinding {
   tap?: string | LayerTap;
   /** What a hold does: a modifier's Label, such as `Shift`, or a Layer held active. */
   hold?: string | LayerHold;
+  /**
+   * The `id` of one of the Keymap's Roles. It wins over any {@link Role.match}.
+   * In a Keymap {@link check} returns, it is the Role the Binding ends up
+   * with, whichever way it got it.
+   */
+  role?: string;
   /**
    * The spoken name of the first Label the Key shows, for a Label that reads
    * badly aloud, such as `Play/Pause` for `⏯`. That is the tap's Label, or
@@ -175,6 +181,26 @@ export interface NoneBinding {
   none: true;
 }
 
+/**
+ * An owner-defined name for a kind of Binding, such as modifier or
+ * navigation, that styling and the Legend select on. A Keymap's Roles, in order, are its
+ * Legend.
+ */
+export interface Role {
+  /** Unique within its Keymap: non-empty, with no whitespace. Keys carry it as `data-role`. */
+  id: string;
+  /** The text the Legend shows for the Role. Non-empty. */
+  label: string;
+  /**
+   * Labels that give a Binding this Role, compared exactly with the first
+   * Label the Binding shows: its tap's, or for a Binding that only holds, its
+   * hold's. A Layer action has no Label of its own, so it is never matched. A
+   * Binding's own `role` wins, and of two Roles listing one Label, the first
+   * wins.
+   */
+  match?: string[];
+}
+
 /** A Layer as written. */
 export interface LayerInput {
   /** Unique within its Keymap: non-empty, with no whitespace. */
@@ -212,6 +238,8 @@ export interface KeymapInput {
   name?: string;
   /** The `id` of the Layout this Keymap sits on. */
   layout: string;
+  /** The Keymap's Roles, in the order the Legend lists them. */
+  roles?: Role[];
   /** At least one Layer; the first is the base. */
   layers: LayerInput[];
 }
@@ -227,6 +255,11 @@ export interface Keymap {
   name?: string;
   /** The `id` of the Layout this Keymap sits on. */
   layout: string;
-  /** Every Layer; the first is the base. */
+  /** The Keymap's Roles, in the order the Legend lists them; empty when it declares none. */
+  roles: Role[];
+  /**
+   * Every Layer; the first is the base. Each Binding carries the Role it
+   * ends up with, given directly or through a `match`.
+   */
   layers: Layer[];
 }

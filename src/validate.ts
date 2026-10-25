@@ -1,4 +1,5 @@
 import { Issues, pointerToken, type Result } from "./issues.ts";
+import { matchedRole } from "./roles.ts";
 import type {
   BindingInput,
   Half,
@@ -10,6 +11,7 @@ import type {
   LayerTap,
   Layout,
   NoneBinding,
+  Role,
   TapHoldBinding,
 } from "./types.ts";
 
@@ -73,10 +75,13 @@ function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | unde
   }
 
   const layout = readId(doc, "layout", "", issues);
+  // Roles are read first, so each Binding's role is checked as it is read.
+  const roleIds = new Set<string>();
+  const roles = doc.roles === undefined ? [] : readRoles(doc.roles, roleIds, issues);
   const seen = new Set<string>();
   const references: LayerReference[] = [];
   const layers = readList(doc, "layers", "", issues)?.map((layer, i) =>
-    readLayer(layer, `/layers/${i}`, seen, { isBase: i === 0, issues, references }),
+    readLayer(layer, `/layers/${i}`, seen, { isBase: i === 0, issues, references, roleIds }),
   );
   // A Binding may name a Layer that comes after its own, so references are
   // checked once every Layer has been read.
@@ -87,12 +92,23 @@ function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | unde
   if (
     id === undefined ||
     layout === undefined ||
+    roles === undefined ||
     layers === undefined ||
     layers.includes(undefined)
   ) {
     return undefined;
   }
-  return { kind, version: 1, id, ...named, layout, layers: layers as LayerInput[] };
+  // A match is judged against Bindings that are all valid, or not at all.
+  if (!issues.failed) checkMatches(roles, layers as LayerInput[], issues);
+  return {
+    kind,
+    version: 1,
+    id,
+    ...named,
+    layout,
+    ...(doc.roles === undefined ? {} : { roles }),
+    layers: layers as LayerInput[],
+  };
 }
 
 /** False when the rest of the document can't be read. */
@@ -252,12 +268,112 @@ function checkSplit(keys: unknown[], issues: Issues): void {
   });
 }
 
+/** A Keymap's Roles, in order: the Legend. Returns undefined if any Role has an error. */
+function readRoles(roles: unknown, seen: Set<string>, issues: Issues): Role[] | undefined {
+  if (!Array.isArray(roles)) {
+    issues.error("invalid-type", "/roles", '"roles" must be a list.');
+    return undefined;
+  }
+  // A hole becomes undefined, so readRole reports it.
+  const list = Array.from(roles as unknown[], (role, i) =>
+    readRole(role, `/roles/${i}`, seen, issues),
+  );
+  return list.includes(undefined) ? undefined : (list as Role[]);
+}
+
+function readRole(
+  role: unknown,
+  path: string,
+  seen: Set<string>,
+  issues: Issues,
+): Role | undefined {
+  if (!isFields(role)) {
+    issues.error("invalid-type", path, 'A Role must be an object with an "id" and a "label".');
+    return undefined;
+  }
+  const id = readId(role, "id", path, issues);
+  if (id !== undefined) {
+    if (seen.has(id))
+      issues.error("duplicate-id", `${path}/id`, `Another Role already has the id "${id}".`);
+    seen.add(id);
+  }
+  const label = readRoleLabel(role, path, issues);
+  const match = role.match === undefined ? undefined : readMatch(role.match, path, issues);
+  if (id === undefined || label === undefined || (role.match !== undefined && !match)) {
+    return undefined;
+  }
+  return { id, label, ...(match === undefined ? {} : { match }) };
+}
+
+/** A Role's `label`: the Legend's text for it, so it can't be empty. */
+function readRoleLabel(role: Fields, path: string, issues: Issues): string | undefined {
+  const value = role.label;
+  const at = `${path}/label`;
+  if (value === undefined) {
+    issues.error("missing-field", at, 'A Role needs a "label", the text the Legend shows for it.');
+  } else if (typeof value !== "string") {
+    issues.error("invalid-type", at, '"label" must be a string.');
+  } else if (value === "") {
+    issues.error("invalid-value", at, '"label" must be non-empty.');
+  } else {
+    return value;
+  }
+  return undefined;
+}
+
+/** A Role's `match`: the Labels that give a Binding the Role. */
+function readMatch(match: unknown, path: string, issues: Issues): string[] | undefined {
+  const at = `${path}/match`;
+  if (!Array.isArray(match)) {
+    issues.error("invalid-type", at, '"match" must be a list of Labels.');
+    return undefined;
+  }
+  // A hole becomes undefined, which is not a Label.
+  const labels = Array.from(match as unknown[]);
+  let valid = true;
+  labels.forEach((label, i) => {
+    if (typeof label !== "string") {
+      issues.error("invalid-type", `${at}/${i}`, 'Each Label in "match" must be a string.');
+      valid = false;
+    }
+  });
+  return valid ? (labels as string[]) : undefined;
+}
+
+/**
+ * Warns of each `match` that gives its Role to no Binding: none shows one of
+ * its Labels first, or each that does has its own `role` or is taken by an
+ * earlier Role's `match`.
+ */
+function checkMatches(roles: Role[], layers: LayerInput[], issues: Issues): void {
+  const reached = new Set<string>();
+  for (const { bindings } of layers) {
+    for (const binding of Object.values(bindings)) {
+      if (binding === null || (typeof binding === "object" && "none" in binding)) continue;
+      const tapHold = typeof binding === "string" ? { tap: binding } : binding;
+      if (tapHold.role !== undefined) continue;
+      const role = matchedRole(tapHold, roles);
+      if (role !== undefined) reached.add(role);
+    }
+  }
+  roles.forEach(({ id, match }, i) => {
+    if (match === undefined || reached.has(id)) return;
+    issues.warning(
+      "unused-match",
+      `/roles/${i}/match`,
+      `The Role "${id}" matches no Binding. A match reaches a Binding whose first Label it lists, unless the Binding has its own "role" or an earlier Role lists that Label too.`,
+    );
+  });
+}
+
 /** What reading a Layer's Bindings needs to know beyond the Bindings themselves. */
 interface BindingContext {
   isBase: boolean;
   issues: Issues;
   /** Every Layer a Binding names, collected to check once all Layers are read. */
   references: LayerReference[];
+  /** The ids of the Keymap's Roles, which a Binding's `role` must name. */
+  roleIds: ReadonlySet<string>;
 }
 
 interface LayerReference {
@@ -398,16 +514,25 @@ function readTapHold(
   const tap = binding.tap === undefined ? undefined : readTap(binding.tap, `${path}/tap`, context);
   const hold =
     binding.hold === undefined ? undefined : readHold(binding.hold, `${path}/hold`, context);
+  const role = readOptionalString(binding, "role", path, issues);
+  if (role !== undefined && !context.roleIds.has(role)) {
+    issues.error(
+      "unknown-role",
+      `${path}/role`,
+      `No Role in the Keymap has the id "${role}". Declare it in "roles" first.`,
+    );
+  }
   const name = readOptionalString(binding, "name", path, issues);
   const code = readOptionalString(binding, "code", path, issues);
   // Each reader returns undefined on an error, so a field written but not read failed.
-  const failed = Object.entries({ tap, hold, name, code }).some(
+  const failed = Object.entries({ tap, hold, role, name, code }).some(
     ([field, value]) => binding[field] !== undefined && value === undefined,
   );
   if (failed) return undefined;
   return {
     ...(tap === undefined ? {} : { tap }),
     ...(hold === undefined ? {} : { hold }),
+    ...(role === undefined ? {} : { role }),
     ...(name === undefined ? {} : { name }),
     ...(code === undefined ? {} : { code }),
   };

@@ -8,6 +8,8 @@ export interface BadDocument {
   name: string;
   doc: unknown;
   issues: [code: IssueCode, path: string][];
+  /** True when every issue is a warning, so the document still validates. */
+  valid?: true;
 }
 
 /**
@@ -396,6 +398,103 @@ export const badDocuments: BadDocument[] = [
       ["conflicting-field", "/layers/0/bindings/1/name"],
       ["conflicting-field", "/layers/0/bindings/1/code"],
     ],
+  },
+  {
+    name: "Roles that aren't a list",
+    doc: { ...keymap, roles: { mod: "Modifier" } },
+    issues: [["invalid-type", "/roles"]],
+  },
+  {
+    name: "a Role that isn't an object",
+    doc: { ...keymap, roles: ["mod"] },
+    issues: [["invalid-type", "/roles/0"]],
+  },
+  {
+    name: "a Role without an id or a label",
+    doc: { ...keymap, roles: [{ match: ["A"] }] },
+    issues: [
+      ["missing-field", "/roles/0/id"],
+      ["missing-field", "/roles/0/label"],
+    ],
+  },
+  {
+    name: "a Role with a bad id, label and match",
+    doc: { ...keymap, roles: [{ id: "my role", label: 1, match: "A" }] },
+    issues: [
+      ["invalid-value", "/roles/0/id"],
+      ["invalid-type", "/roles/0/label"],
+      ["invalid-type", "/roles/0/match"],
+    ],
+  },
+  {
+    name: "a Role with an empty label, and a match listing something other than a Label",
+    doc: { ...keymap, roles: [{ id: "mod", label: "", match: ["A", 2] }] },
+    issues: [
+      ["invalid-value", "/roles/0/label"],
+      ["invalid-type", "/roles/0/match/1"],
+    ],
+  },
+  {
+    name: "two Roles with one id",
+    doc: {
+      ...keymap,
+      roles: [
+        { id: "mod", label: "Modifier" },
+        { id: "mod", label: "Mod" },
+      ],
+    },
+    issues: [["duplicate-id", "/roles/1/id"]],
+  },
+  {
+    name: "a Binding's role that isn't a string",
+    doc: {
+      ...keymap,
+      roles: [{ id: "mod", label: "Modifier" }],
+      layers: [{ id: "base", bindings: ["A", { tap: "B", role: 1 }] }],
+    },
+    issues: [["invalid-type", "/layers/0/bindings/1/role"]],
+  },
+  {
+    name: "Bindings naming Roles the Keymap doesn't declare",
+    doc: {
+      ...keymap,
+      roles: [{ id: "mod", label: "Modifier" }],
+      layers: [
+        {
+          id: "base",
+          bindings: [
+            { tap: "A", role: "alpha" },
+            { hold: "Ctrl", role: "mod" },
+          ],
+        },
+        { id: "fn", bindings: { b: { tap: "F2", role: "fn" } } },
+      ],
+    },
+    issues: [
+      ["unknown-role", "/layers/0/bindings/0/role"],
+      ["unknown-role", "/layers/1/bindings/b/role"],
+    ],
+  },
+  {
+    name: "a Binding naming a Role in a Keymap that declares none",
+    doc: { ...keymap, layers: [{ id: "base", bindings: ["A", { tap: "B", role: "mod" }] }] },
+    issues: [["unknown-role", "/layers/0/bindings/1/role"]],
+  },
+  {
+    name: "a match that reaches no Binding",
+    doc: {
+      ...keymap,
+      roles: [
+        { id: "mod", label: "Modifier", match: ["Ctrl", "Shift"] },
+        { id: "alpha", label: "Letter", match: ["A"] },
+        { id: "nav", label: "Navigation", match: [] },
+      ],
+    },
+    issues: [
+      ["unused-match", "/roles/0/match"],
+      ["unused-match", "/roles/2/match"],
+    ],
+    valid: true,
   },
   {
     name: "two Layers with one id",

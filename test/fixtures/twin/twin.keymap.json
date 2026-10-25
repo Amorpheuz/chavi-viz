@@ -4,6 +4,11 @@
   "id": "twin-main",
   "name": "Daily",
   "layout": "twin",
+  "roles": [
+    { "id": "mod", "label": "Modifier", "match": ["Alt", "AltGr", "⇧"] },
+    { "id": "layer", "label": "Layer key" },
+    { "id": "nav", "label": "Navigation", "match": ["←", "↓", "↑", "→", "Home", "End"] }
+  ],
   "layers": [
     {
       "id": "base",
@@ -22,7 +27,7 @@
         "R",
         "T",
         "Alt",
-        { "tap": "Space", "hold": { "layer": "nav" } },
+        { "tap": "Space", "hold": { "layer": "nav" }, "role": "layer" },
         { "tap": "⇧", "name": "Shift" },
         "Bksp",
         "0",
@@ -38,14 +43,14 @@
         "Y",
         "AltGr",
         "Del",
-        { "tap": { "layer": "nav", "mode": "toggle" } }
+        { "tap": { "layer": "nav", "mode": "toggle" }, "role": "layer" }
       ]
     },
     {
       "id": "nav",
       "name": "Nav",
       "bindings": {
-        "esc": { "tap": { "layer": "base", "mode": "to" } },
+        "esc": { "tap": { "layer": "base", "mode": "to" }, "role": "layer" },
         "y": "←",
         "u": "↓",
         "i": "↑",

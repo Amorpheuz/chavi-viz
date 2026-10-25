@@ -10,6 +10,16 @@ export interface BoardNode {
   layoutName: string;
   keymapName: string;
   layers: LayerNode[];
+  /** The Keymap's Roles in order, unless the Legend is left out or there are none. */
+  legend?: LegendItemNode[];
+}
+
+/** One Role in the Legend. */
+export interface LegendItemNode {
+  role: string;
+  /** The Role's 1-based place in the Legend. */
+  roleSlot: number;
+  label: string;
 }
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5;
@@ -51,6 +61,13 @@ export interface KeyNode {
   r?: number;
   rx?: number;
   ry?: number;
+  /**
+   * Set on a Key whose Binding has a Role: its id, and its 1-based place in
+   * the Legend. A transparent Key carries the Role of the base Binding it
+   * draws; a none Key has none.
+   */
+  role?: string;
+  roleSlot?: number;
   /** Set on a Key drawn as two rectangles, such as an ISO Enter, which base.css and themes select by. */
   shape?: "two-rectangles";
   /** Set on a Key with a second rectangle, such as an ISO Enter: offset from `x`, `y`, turning with it. */
@@ -94,10 +111,23 @@ const round = (n: number): number => Math.round(n * 1000) / 1000 || 0;
 export function buildTree(
   layout: Layout,
   keymap: Keymap,
-  { id, headingLevel }: Pick<BoardNode, "id" | "headingLevel">,
+  {
+    id,
+    headingLevel,
+    legend,
+  }: Pick<BoardNode, "id" | "headingLevel"> & {
+    /** Whether to list the Keymap's Roles as a Legend. */
+    legend: boolean;
+  },
 ): BoardNode {
   const base = keymap.layers[0]!.bindings;
   const names = new Map(keymap.layers.map((layer) => [layer.id, layer.name ?? layer.id]));
+  const legendItems = keymap.roles.map((role, i): LegendItemNode => ({
+    role: role.id,
+    roleSlot: i + 1,
+    label: role.label,
+  }));
+  const slots = new Map(legendItems.map((item) => [item.role, item.roleSlot]));
   const { groups, top, span, apart } = arrange(layout.keys);
 
   return {
@@ -118,14 +148,33 @@ export function buildTree(
         h: round(box.h),
         keys: order.map((k) => {
           const key = layout.keys[k]!;
+          const binding = layer.bindings[k]!;
           return {
             ...placed(key, box),
-            ...face(layer.bindings[k]!, base[k]!, key, i > 0, names),
+            ...roleMark(binding, base[k]!, slots),
+            ...face(binding, base[k]!, key, i > 0, names),
           };
         }),
       })),
     })),
+    ...(legend && legendItems.length > 0 ? { legend: legendItems } : {}),
   };
+}
+
+/**
+ * A Key's Role and its place in the Legend. A transparent Key draws the base
+ * Binding beneath it, so it carries that Binding's Role too, and its mark
+ * shows through; a none Key does nothing, so it has none.
+ */
+function roleMark(
+  binding: Binding,
+  base: Binding,
+  slots: ReadonlyMap<string, number>,
+): Pick<KeyNode, "role" | "roleSlot"> {
+  const shown = "transparent" in binding ? base : binding;
+  // check gives each Binding its Role, and validate makes sure the Role is declared.
+  const role = doesSomething(shown) ? shown.role : undefined;
+  return role === undefined ? {} : { role, roleSlot: slots.get(role)! };
 }
 
 /** A box in key units: its top-left corner and its size. */
