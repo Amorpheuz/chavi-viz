@@ -141,7 +141,15 @@ describe("validate a Keymap", () => {
   });
 
   test("Bindings keyed by Key id, transparent and none come back as written", () => {
-    expect(validate(numpadNav.keymap)).toEqual({ ok: true, value: numpadNav.keymap, issues: [] });
+    expect(validate(numpadNav.keymap)).toEqual({
+      ok: true,
+      value: numpadNav.keymap,
+      // Its upper Layers are switched to by their tabs alone.
+      issues: [
+        expect.objectContaining({ code: "unreachable-layer", path: "/layers/1" }),
+        expect.objectContaining({ code: "unreachable-layer", path: "/layers/2" }),
+      ],
+    });
   });
 
   test("Bindings in their object form come back with their known fields", () => {
@@ -334,5 +342,149 @@ describe("validate a Keymap's Roles", () => {
       layers: [{ id: "base", bindings: ["Ctrl", 2] }],
     });
     expect(result.issues.map(({ code }) => code)).toEqual(["invalid-type"]);
+  });
+});
+
+describe("validate tolerates what a newer package may write", () => {
+  const keymap = {
+    kind: "keymap",
+    version: 1,
+    id: "k",
+    layout: "l",
+    roles: [{ id: "layer", label: "Layer key" }],
+    layers: [
+      { id: "base", bindings: ["A"] },
+      { id: "fn", name: "Fn", bindings: ["F1"] },
+    ],
+  };
+  const withBase = (...bindings: unknown[]) => ({
+    ...keymap,
+    layers: [{ id: "base", bindings }, ...keymap.layers.slice(1)],
+  });
+
+  test("an unknown field is a warning naming it, and the value leaves it out", () => {
+    const result = validate({
+      kind: "layout",
+      version: 1,
+      id: "one",
+      colour: "red",
+      keys: [{ x: 0, y: 0, legend: "A" }],
+    });
+    expect(result).toEqual({
+      ok: true,
+      value: { kind: "layout", version: 1, id: "one", keys: [{ x: 0, y: 0, w: 1, h: 1, r: 0 }] },
+      issues: [
+        {
+          severity: "warning",
+          code: "unknown-field",
+          path: "/colour",
+          message: expect.stringContaining('"colour"'),
+        },
+        {
+          severity: "warning",
+          code: "unknown-field",
+          path: "/keys/0/legend",
+          message: expect.stringContaining('"legend"'),
+        },
+      ],
+    });
+  });
+
+  test("$schema is known, and left out of the value", () => {
+    const result = validate({
+      ...keymap,
+      $schema: "https://chavi.amorpheuz.dev/schema/v1/keymap.json",
+      layers: [{ id: "base", bindings: ["A"] }],
+    });
+    expect(result).toEqual({
+      ok: true,
+      value: { ...keymap, layers: [{ id: "base", bindings: ["A"] }] },
+      issues: [],
+    });
+  });
+
+  test("a Layer action in an unknown mode is a warning, and the Key shows its Layer's name", () => {
+    const result = validate(withBase({ tap: { layer: "fn", mode: "momentary" } }));
+    expect(result).toEqual({
+      ok: true,
+      value: withBase({ tap: "Fn" }),
+      issues: [
+        {
+          severity: "warning",
+          code: "unknown-value",
+          path: "/layers/0/bindings/0/tap/mode",
+          message: expect.stringContaining('"momentary"'),
+        },
+      ],
+    });
+  });
+
+  test("a Layer with no name lends its id instead", () => {
+    const result = validate({
+      ...keymap,
+      layers: [{ id: "base", bindings: [{ tap: { layer: "base", mode: "momentary" } }] }],
+    });
+    expect(result.ok && result.value.kind === "keymap" && result.value.layers[0]!.bindings).toEqual(
+      [{ tap: "base" }],
+    );
+  });
+
+  test("the Key keeps the Binding's role, spoken name and code, and drops its hold", () => {
+    const result = validate(
+      withBase({
+        tap: { layer: "fn", mode: "momentary" },
+        hold: "Ctrl",
+        role: "layer",
+        name: "Momentary Fn",
+        code: "MO(1)",
+      }),
+    );
+    expect(result.ok && result.value).toEqual(
+      withBase({ tap: "Fn", role: "layer", name: "Momentary Fn", code: "MO(1)" }),
+    );
+  });
+
+  test("a Layer action in an unknown mode still reaches its Layer", () => {
+    const result = validate(withBase({ tap: { layer: "fn", mode: "x" } }));
+    expect(result.issues.map(({ code }) => code)).toEqual(["unknown-value"]);
+  });
+
+  test("a Layer is reached through a tap, a hold, or a Layer reached first", () => {
+    const result = validate({
+      ...keymap,
+      layers: [
+        { id: "base", bindings: [{ tap: "Space", hold: { layer: "nav" } }] },
+        { id: "nav", bindings: [{ tap: { layer: "media", mode: "oneshot" } }] },
+        { id: "media", bindings: [{ tap: { layer: "fn", mode: "toggle" } }] },
+        { id: "fn", bindings: [null] },
+      ],
+    });
+    expect(result).toEqual(expect.objectContaining({ ok: true, issues: [] }));
+  });
+
+  test("Layers are not checked for reach once the Keymap has errors", () => {
+    const result = validate({
+      ...keymap,
+      layers: [
+        { id: "base", bindings: [2] },
+        { id: "fn", bindings: ["F1"] },
+      ],
+    });
+    expect(result.issues.map(({ code }) => code)).toEqual(["invalid-type"]);
+  });
+
+  test("a newer major version is an error, with no word on its fields", () => {
+    const result = validate({ ...keymap, version: 2, colour: "red" });
+    expect(result).toEqual({
+      ok: false,
+      issues: [
+        {
+          severity: "error",
+          code: "unsupported-version",
+          path: "/version",
+          message: expect.stringContaining("version 2"),
+        },
+      ],
+    });
   });
 });

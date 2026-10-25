@@ -233,6 +233,20 @@ describe("transparent and none Keys", () => {
   });
 });
 
+describe("a Binding with a value this package doesn't know", () => {
+  test("shows its target Layer's name as a plain Label, with no link or mode", () => {
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [
+        { id: "base", bindings: [{ tap: { layer: "fn", mode: "momentary" }, hold: "Ctrl" }] },
+        { id: "fn", name: "Fn", bindings: ["F1"] },
+      ],
+    } as unknown as KeymapInput;
+    const key = mount(render(one, keymap)).querySelector("[data-layer=base] .chavi-key")!;
+    expect(key.innerHTML).toBe('<span class="chavi-tap">Fn</span>');
+  });
+});
+
 describe("the base Key beneath, on upper Layers", () => {
   test("each Key names the base Key it sits on by that Key's Label, in hidden text", () => {
     const board = mount(render(numpadNav.layout, numpadNav.keymap));
