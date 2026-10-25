@@ -429,7 +429,7 @@ describe("validate tolerates what a newer package may write", () => {
     );
   });
 
-  test("the Key keeps the Binding's role, spoken name and code, and drops its hold", () => {
+  test("the Key keeps the Binding's hold, role and code, and drops its spoken name", () => {
     const result = validate(
       withBase({
         tap: { layer: "fn", mode: "momentary" },
@@ -440,7 +440,7 @@ describe("validate tolerates what a newer package may write", () => {
       }),
     );
     expect(result.ok && result.value).toEqual(
-      withBase({ tap: "Fn", role: "layer", name: "Momentary Fn", code: "MO(1)" }),
+      withBase({ tap: "Fn", hold: "Ctrl", role: "layer", code: "MO(1)" }),
     );
   });
 

@@ -26,9 +26,11 @@ const currentVersion = 1;
 /**
  * Checks one document's own shape, switching on its `kind`. It never throws:
  * every problem comes back as an issue. A Layout comes back with its
- * defaults applied; a Keymap comes back as written, and {@link check} joins
- * it to its Layout. Either leaves out any field it doesn't know, with an
- * `unknown-field` warning, since a newer package may have written it.
+ * defaults applied; a Keymap comes back as written, but for a Layer action
+ * in a mode this package doesn't know, which becomes its Layer's name as a
+ * plain Label. {@link check} joins it to its Layout. Either leaves out any
+ * field it doesn't know, with an `unknown-field` warning, since a newer
+ * package may have written it.
  */
 export function validate(doc: unknown): Result<Layout | KeymapInput> {
   const issues = new Issues();
@@ -68,7 +70,7 @@ type Values<T extends Table> = {
 };
 
 /** An object read by its table; when a field has an error, only the others have values. */
-type Read<T extends Table> =
+type ReadObject<T extends Table> =
   | { ok: true; values: Values<T> }
   | { ok: false; values: Partial<Values<T>> };
 
@@ -100,7 +102,7 @@ function readFields<T extends Table>(
   path: string,
   what: string,
   issues: Issues,
-): Read<T> {
+): ReadObject<T> {
   for (const [field, value] of Object.entries(object)) {
     if (value === undefined || Object.hasOwn(table, field)) continue;
     issues.warning(
@@ -127,7 +129,7 @@ function readFields<T extends Table>(
     if (read === undefined) ok = false;
     else values[field] = read;
   }
-  return { ok, values } as Read<T>;
+  return { ok, values } as ReadObject<T>;
 }
 
 function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | undefined {
@@ -180,14 +182,17 @@ function readVersion(doc: Fields, issues: Issues): boolean {
   return true;
 }
 
-/** Any value, for `kind` and `version`: they are read before the rest of a document, which depends on them. */
-const readFirst = optional((value: unknown) => value);
+/**
+ * Any value, for `kind` and `version`, which are already read: the rest of
+ * a document depends on them. Listing them keeps them from being unknown.
+ */
+const alreadyRead = optional((value: unknown) => value);
 
 /** The fields every document has. */
 const documentFields = {
   $schema: optional(asString),
-  kind: readFirst,
-  version: readFirst,
+  kind: alreadyRead,
+  version: alreadyRead,
   id: required(asId),
   name: optional(asString),
 };
@@ -224,7 +229,7 @@ function readKeymap(doc: Fields, issues: Issues): KeymapInput | undefined {
       layers: required(
         asList(
           (layer, at, _issues, i) =>
-            readLayer(layer, at, layerIds, { layer: i, issues, references, roleIds }),
+            readLayer(layer, at, layerIds, { layerIndex: i, issues, references, roleIds }),
           { nonEmpty: true },
         ),
       ),
@@ -262,7 +267,7 @@ function readKeymap(doc: Fields, issues: Issues): KeymapInput | undefined {
 }
 
 /** A required number of key units, as a Key's `x` and `y` are. */
-const keyPosition = required(asNumber(), (field) => `A Key needs "${field}", in key units.`);
+const keyCoordinate = required(asNumber(), (field) => `A Key needs "${field}", in key units.`);
 
 /** The fields of a second rectangle, as KLE writes an ISO Enter. */
 const secondRectangleFields = ["x2", "y2", "w2", "h2"] as const;
@@ -275,8 +280,8 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
   const read = readFields(
     key,
     {
-      x: keyPosition,
-      y: keyPosition,
+      x: keyCoordinate,
+      y: keyCoordinate,
       w: withDefault(asSize, 1),
       h: withDefault(asSize, 1),
       r: withDefault(asNumber("degrees"), 0),
@@ -412,6 +417,7 @@ function asRoleLabel(
   issues: Issues,
 ): string | undefined {
   const label = asString(value, at, field, issues);
+  // An error from asString comes back undefined, which passes through.
   if (label !== "") return label;
   issues.error("invalid-value", at, '"label" must be non-empty.');
   return undefined;
@@ -481,7 +487,7 @@ function checkReach(
 /** What reading a Layer's Bindings needs to know beyond the Bindings themselves. */
 interface BindingContext {
   /** The index of the Layer being read; 0 is the base. */
-  layer: number;
+  layerIndex: number;
   issues: Issues;
   /** Every Layer a Binding names, collected to check once all Layers are read. */
   references: LayerReference[];
@@ -498,23 +504,16 @@ interface LayerReference {
 }
 
 /**
- * A Binding holding a value this package doesn't know, as read. It is shown
- * as one Label once every Layer's name is known; see {@link shown}.
+ * A Binding object as read, whose tap may be a Layer action in a mode this
+ * package doesn't know. That tap is shown as a Label once every Layer's
+ * name is known; see {@link shown}.
  */
-interface Fallback {
-  fallback: {
-    tap: ReadTap | undefined;
-    hold: string | LayerHold | undefined;
-    role: string | undefined;
-    name: string | undefined;
-    code: string | undefined;
-  };
-}
+type ReadTapHold = Omit<TapHoldBinding, "tap"> & { tap?: ReadTap };
 
-/** A Binding as read, before any {@link Fallback} is shown as its Label. */
-type ReadBinding = BindingInput | Fallback;
+/** A Binding as read, before {@link shown} gives an unknown tap its Label. */
+type ReadBinding = BindingInput | ReadTapHold;
 
-/** A Layer as read, before any {@link Fallback} is shown as its Label. */
+/** A Layer as read, before {@link shown} gives each unknown tap its Label. */
 interface ReadLayer {
   id: string;
   name?: string;
@@ -590,7 +589,7 @@ function readBinding(
   const { issues } = context;
   if (typeof binding === "string") return binding;
   if (binding === null) {
-    if (context.layer !== 0) return null;
+    if (context.layerIndex !== 0) return null;
     issues.error(
       "transparent-on-base",
       path,
@@ -645,16 +644,12 @@ function readNone(binding: Fields, path: string, issues: Issues): NoneBinding | 
   return read.ok ? { none: true } : undefined;
 }
 
-/**
- * A Binding object: a tap, a hold or both. Returns undefined if any field
- * has an error, and a {@link Fallback} if one holds a value this package
- * doesn't know.
- */
+/** A Binding object: a tap, a hold or both. Returns undefined if any field has an error. */
 function readTapHold(
   binding: Fields,
   path: string,
   context: BindingContext,
-): TapHoldBinding | Fallback | undefined {
+): ReadTapHold | undefined {
   const { issues } = context;
   const read = readFields(
     binding,
@@ -675,11 +670,8 @@ function readTapHold(
   }
   if (!read.ok) return undefined;
   const { tap, hold, role, name, code } = read.values;
-  if (typeof tap === "object" && tap.mode === unknownValue) {
-    return { fallback: { tap, hold, role, name, code } };
-  }
   return {
-    ...(tap === undefined ? {} : { tap: tap as string | LayerTap }),
+    ...(tap === undefined ? {} : { tap }),
     ...(hold === undefined ? {} : { hold }),
     ...(role === undefined ? {} : { role }),
     ...(name === undefined ? {} : { name }),
@@ -765,7 +757,7 @@ const asLayerReference =
   (context: BindingContext): Reader<string> =>
   (value, at, field, issues) => {
     const layer = asId(value, at, field, issues);
-    if (layer !== undefined) context.references.push({ layer, path: at, from: context.layer });
+    if (layer !== undefined) context.references.push({ layer, path: at, from: context.layerIndex });
     return layer;
   };
 
@@ -804,7 +796,7 @@ function asMode(
 /** A Layer's name by its id: its `name`, else its id. */
 type LayerNames = ReadonlyMap<string, string>;
 
-/** A Layer's Bindings, each {@link Fallback} shown as its Label. */
+/** A Layer's Bindings as the board shows them; see {@link shown}. */
 function shownBindings(bindings: ReadLayer["bindings"], names: LayerNames): LayerInput["bindings"] {
   if (Array.isArray(bindings)) return bindings.map((binding) => shown(binding, names));
   return Object.fromEntries(
@@ -813,28 +805,20 @@ function shownBindings(bindings: ReadLayer["bindings"], names: LayerNames): Laye
 }
 
 /**
- * A Binding as the board shows it. One holding a value this package
- * doesn't know shows a single Label: its tap's Label, else its target
- * Layer's name, else its spoken name. It keeps its Role and code, and with
- * none of those Labels it does nothing. An unknown Layer action mode is the
- * only such value in format version 1, so its Layer's name is the Label.
+ * A Binding as the board shows it. A Layer action in a mode this package
+ * doesn't know is shown as its target Layer's name, as a plain Label, since
+ * what it does is unknown. The spec's fallback runs from the tap's Label to
+ * the Layer's name to the spoken name, then to none; in format version 1
+ * only a mode can be unknown, and its Layer always exists, so the Layer's
+ * name is always the Label. The Binding keeps its hold, Role and code, and
+ * drops its spoken name, which a Layer action never takes.
  */
 function shown(binding: ReadBinding, names: LayerNames): BindingInput {
-  if (binding === null || typeof binding !== "object" || !("fallback" in binding)) return binding;
-  const { tap, hold, role, name, code } = binding.fallback;
-  const action = typeof tap === "object" ? tap : typeof hold === "object" ? hold : undefined;
-  const label =
-    (typeof tap === "string" ? tap : undefined) ??
-    (action === undefined ? undefined : names.get(action.layer)) ??
-    name;
-  if (label === undefined) return { none: true };
-  return {
-    tap: label,
-    ...(role === undefined ? {} : { role }),
-    // A spoken name that became the Label has nothing left to name.
-    ...(name === undefined || name === label ? {} : { name }),
-    ...(code === undefined ? {} : { code }),
-  };
+  if (binding === null || typeof binding !== "object" || "none" in binding) return binding;
+  const { tap, name: _name, ...rest } = binding;
+  if (typeof tap !== "object" || tap.mode !== unknownValue) return binding as TapHoldBinding;
+  // readKeymap shows Bindings only once every Layer they name exists.
+  return { tap: names.get(tap.layer)!, ...rest };
 }
 
 /**
@@ -881,6 +865,7 @@ const unique =
  */
 function asKeyId(value: unknown, at: string, field: string, issues: Issues): string | undefined {
   const id = asString(value, at, field, issues);
+  // An error from asString comes back undefined, which passes through.
   if (id !== "") return id;
   issues.error("invalid-value", at, `"${field}" must be non-empty.`);
   return undefined;

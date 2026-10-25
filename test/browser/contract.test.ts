@@ -234,7 +234,7 @@ describe("transparent and none Keys", () => {
 });
 
 describe("a Binding with a value this package doesn't know", () => {
-  test("shows its target Layer's name as a plain Label, with no link or mode", () => {
+  test("shows its target Layer's name as a plain Label, with no link or mode, then its hold", () => {
     const keymap = {
       ...oneKeymap("A"),
       layers: [
@@ -243,7 +243,8 @@ describe("a Binding with a value this package doesn't know", () => {
       ],
     } as unknown as KeymapInput;
     const key = mount(render(one, keymap)).querySelector("[data-layer=base] .chavi-key")!;
-    expect(key.innerHTML).toBe('<span class="chavi-tap">Fn</span>');
+    expect(key.querySelector(".chavi-tap")?.outerHTML).toBe('<span class="chavi-tap">Fn</span>');
+    expect(key.querySelector(".chavi-hold")?.textContent).toBe(", hold: Ctrl");
   });
 });
 
