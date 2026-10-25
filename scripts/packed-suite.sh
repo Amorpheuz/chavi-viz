@@ -30,6 +30,7 @@ case $runtime in
   node) node --test ;;
   bun) bun test ;;
   # The suite checks behaviour, not types; Deno's checker would want
-  # @types/node for the node: imports. It runs the chavi bin as a process.
-  deno) deno test --no-check --allow-read --allow-run ;;
+  # @types/node for the node: imports. It runs the chavi bin as a process,
+  # which needs the environment to pass on to it.
+  deno) deno test --no-check --allow-read --allow-run --allow-env ;;
 esac
