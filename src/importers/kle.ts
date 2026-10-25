@@ -2,22 +2,25 @@
 // every Importer's Geometry stage. It follows what KLE's serial.js does,
 // written afresh, without using or copying serial.js or kle-serial.
 
-/** One row of a KLE layout as a definition writes it: Keys as strings, each led by any changes. */
+/** One of KLE's rows as a definition writes it: Keys as strings, each led by any changes. */
 export type KleRow = readonly (string | KleProps)[];
 
-/** The fields of a KLE object that move or shape the Keys after it. Others are ignored. */
+/**
+ * The fields of a KLE object that move or shape the Keys after it. Others
+ * are ignored, and KLE reads a field written as null as one left out.
+ */
 export interface KleProps {
-  x?: number;
-  y?: number;
-  w?: number;
-  h?: number;
-  x2?: number;
-  y2?: number;
-  w2?: number;
-  h2?: number;
-  r?: number;
-  rx?: number;
-  ry?: number;
+  x?: number | null;
+  y?: number | null;
+  w?: number | null;
+  h?: number | null;
+  x2?: number | null;
+  y2?: number | null;
+  w2?: number | null;
+  h2?: number | null;
+  r?: number | null;
+  rx?: number | null;
+  ry?: number | null;
 }
 
 /**
@@ -43,7 +46,7 @@ export interface KleKey {
 }
 
 /**
- * Places the Keys of a KLE layout as KLE does. Each Key starts where the one
+ * Places the Keys of KLE's rows as KLE does. Each Key starts where the one
  * before it ended, and each row a key unit lower. Setting `rx` or `ry` starts
  * a rotation group: the cursor moves to the rotation origin, keeping
  * whichever of `rx` and `ry` the group didn't set, and each later row starts
@@ -95,13 +98,13 @@ export function deserialize(rows: readonly unknown[]): KleKey[] {
         x2 = y2 = w2 = h2 = 0;
         continue;
       }
-      const movesOrigin = item.rx !== undefined || item.ry !== undefined;
-      if (index > 0 && (item.r !== undefined || movesOrigin)) {
+      const movesOrigin = item.rx != null || item.ry != null;
+      if (index > 0 && (item.r != null || movesOrigin)) {
         throw new Error("KLE allows rotation only before the first Key in a row.");
       }
-      if (item.r !== undefined) r = item.r;
-      if (item.rx !== undefined) rx = item.rx;
-      if (item.ry !== undefined) ry = item.ry;
+      r = item.r ?? r;
+      rx = item.rx ?? rx;
+      ry = item.ry ?? ry;
       if (movesOrigin) {
         x = rx;
         y = ry;

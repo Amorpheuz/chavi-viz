@@ -1,15 +1,32 @@
 // chavi-viz's KLE deserializer against an MIT oracle, @kcf-hub/kle-serial,
 // which places rotated Keys exactly where KLE's own serial.js does. Only the
 // test uses it; the package never does.
+/// <reference types="vite-plus/client" />
 import { deserialize as oracle } from "@kcf-hub/kle-serial";
 import { describe, expect, test } from "vite-plus/test";
 
 import { deserialize, type KleRow } from "../../src/importers/kle.ts";
 import { randomRows } from "../kle-rows.ts";
-import city42 from "../fixtures/via/city42.json" with { type: "json" };
-import dilemmaMax from "../fixtures/via/dilemma_4x6_4.json" with { type: "json" };
-import ensoE from "../fixtures/via/hybrid_enso_e_1_1_0.json" with { type: "json" };
-import scylla from "../fixtures/via/scylla.json" with { type: "json" };
+
+/** A VIA definition, as far as this test reads it. */
+interface Definition {
+  layouts: { keymap: KleRow[] };
+}
+
+// Every VIA fixture, so one added later is compared too.
+const fixtures = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<Definition>("../fixtures/via/*.json", { eager: true, import: "default" }),
+  ).map(([path, definition]) => [path.slice(path.lastIndexOf("/") + 1), definition]),
+);
+
+/** What each fixture is here for, by file name. A fixture with no line is still compared. */
+const exercises: Record<string, string> = {
+  "hybrid_enso_e_1_1_0.json": "rx without ry, ry without rx keeping r, ±10°",
+  "dilemma_4x6_4.json": "rotated split thumbs",
+  "city42.json": "eight rotation origins",
+  "scylla.json": "the cursor reset without rotation",
+};
 
 /**
  * Where each Key sits, its shape and how it turns, as chavi-viz places it
@@ -47,14 +64,17 @@ function placements(rows: KleRow[]): { ours: object[]; theirs: object[] } {
 }
 
 describe("place Keys where KLE does", () => {
-  test.each([
-    ["Hybrid Enso-E: rx without ry, ry without rx keeping r, ±10°", ensoE],
-    ["Dilemma Max: rotated split thumbs", dilemmaMax],
-    ["City42: eight rotation origins", city42],
-    ["Scylla, VIA's own: the cursor reset without rotation", scylla],
-  ])("%s", (_, definition) => {
-    const { ours, theirs } = placements(definition.layouts.keymap as KleRow[]);
+  const named = Object.entries(fixtures).map(
+    ([file, definition]) =>
+      [exercises[file] === undefined ? file : `${file}: ${exercises[file]}`, definition] as const,
+  );
+  test.each(named)("%s", (_, definition) => {
+    const { ours, theirs } = placements(definition.layouts.keymap);
     expect(ours).toEqual(theirs);
+  });
+
+  test("each fixture described here is in the folder", () => {
+    expect(Object.keys(fixtures)).toEqual(expect.arrayContaining(Object.keys(exercises)));
   });
 });
 
@@ -93,4 +113,22 @@ test("ignore items in a row that are neither Keys nor changes, as KLE does", () 
   ] as KleRow[]);
   expect(ours).toHaveLength(3);
   expect(ours).toEqual(theirs);
+});
+
+// KLE reads an explicit null as a field left out.
+describe("read null as unset, as KLE does", () => {
+  test.each([
+    [
+      "rx: null in a later row",
+      [
+        [{ r: 10, rx: 1, ry: 1 }, "a"],
+        [{ rx: null }, "b"],
+      ],
+    ],
+    ["r: null", [[{ r: null }, "a"]]],
+    ["rx: null after a row's first Key", [["a", { rx: null }, "b"]]],
+  ])("%s", (_, rows) => {
+    const { ours, theirs } = placements(rows as KleRow[]);
+    expect(ours).toEqual(theirs);
+  });
 });

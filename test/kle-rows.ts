@@ -1,4 +1,4 @@
-// Random rotated KLE layouts for checking the deserializer against its
+// Random rotated KLE rows for checking the deserializer against its
 // oracle beyond the fixtures. Each comes from a seed, so a failing one can be
 // rebuilt and read. No property-testing library: the generator is small, and
 // it writes only what a KLE row can hold.
@@ -17,12 +17,13 @@ function seededRandom(seed: number): () => number {
 }
 
 /**
- * A layout of up to eight rows. A row may open by turning, moving the
+ * Up to eight rows of KLE. A row may open by turning, moving the
  * rotation origin, or both, with `r`, `rx` and `ry` each written alone or
  * together, so rotation groups start, carry on and end, with origins on
  * either side of zero. Any Key may be led by an `x`/`y` offset,
- * a size, or an ISO Enter's second rectangle. Values fall on tenths as well
- * as quarters, so the sums don't come out round.
+ * a size, or an ISO Enter's second rectangle, and any may write a field as
+ * null, which KLE reads as left out. Values fall on tenths as well as
+ * quarters, so the sums don't come out round.
  */
 export function randomRows(seed: number): KleRow[] {
   const next = seededRandom(seed);
@@ -52,6 +53,10 @@ export function randomRows(seed: number): KleRow[] {
         props.y2 = 0;
         props.w2 = 1.5;
         props.h2 = 1;
+      }
+      if (chance(0.1)) {
+        const field = (["r", "rx", "ry", "x", "w"] as const)[Math.floor(next() * 5)]!;
+        props[field] ??= null;
       }
       if (Object.keys(props).length > 0) items.push(props);
       items.push(`${row},${key}`);
