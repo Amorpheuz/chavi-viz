@@ -122,7 +122,12 @@ export function buildTree(
 ): BoardNode {
   const base = keymap.layers[0]!.bindings;
   const names = new Map(keymap.layers.map((layer) => [layer.id, layer.name ?? layer.id]));
-  const slots = new Map(keymap.roles.map((role, i) => [role.id, i + 1]));
+  const legendItems = keymap.roles.map((role, i): LegendItemNode => ({
+    role: role.id,
+    roleSlot: i + 1,
+    label: role.label,
+  }));
+  const slots = new Map(legendItems.map((item) => [item.role, item.roleSlot]));
   const { groups, top, span, apart } = arrange(layout.keys);
 
   return {
@@ -146,21 +151,13 @@ export function buildTree(
           const binding = layer.bindings[k]!;
           return {
             ...placed(key, box),
-            ...marked(binding, base[k]!, slots),
+            ...roleMark(binding, base[k]!, slots),
             ...face(binding, base[k]!, key, i > 0, names),
           };
         }),
       })),
     })),
-    ...(legend && keymap.roles.length > 0
-      ? {
-          legend: keymap.roles.map((role, i) => ({
-            role: role.id,
-            roleSlot: i + 1,
-            label: role.label,
-          })),
-        }
-      : {}),
+    ...(legend && legendItems.length > 0 ? { legend: legendItems } : {}),
   };
 }
 
@@ -169,7 +166,7 @@ export function buildTree(
  * Binding beneath it, so it carries that Binding's Role too, and its mark
  * shows through; a none Key does nothing, so it has none.
  */
-function marked(
+function roleMark(
   binding: Binding,
   base: Binding,
   slots: ReadonlyMap<string, number>,

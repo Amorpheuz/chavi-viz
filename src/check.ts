@@ -9,7 +9,7 @@ import type { Binding, BindingInput, Key, Keymap, KeymapInput, Layout, Role } fr
  * {@link validate}. Every issue points into the Keymap, so each has
  * `document: "keymap"`. On success the Keymap comes back normalised, with
  * every Layer's Bindings as a list in key order, each carrying the Role it
- * ends up with: its own `role`, else the one a `match` gives it.
+ * ends up with: its own `role`, else the one a {@link Role.match} gives it.
  */
 export function check(layout: Layout, keymap: KeymapInput): Result<Keymap> {
   const issues = new Issues("keymap");

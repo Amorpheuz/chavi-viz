@@ -131,9 +131,9 @@ export interface TapHoldBinding {
   /** What a hold does: a modifier's Label, such as `Shift`, or a Layer held active. */
   hold?: string | LayerHold;
   /**
-   * The `id` of one of the Keymap's Roles. It wins over any Role whose
-   * `match` lists the Binding's Label. In a Keymap {@link check} returns, it
-   * is the Role the Binding ends up with, whichever way it got it.
+   * The `id` of one of the Keymap's Roles. It wins over any {@link Role.match}.
+   * In a Keymap {@link check} returns, it is the Role the Binding ends up
+   * with, whichever way it got it.
    */
   role?: string;
   /**
@@ -182,8 +182,8 @@ export interface NoneBinding {
 }
 
 /**
- * An owner-defined category of Bindings, such as modifiers or navigation,
- * that styling and the Legend select on. A Keymap's Roles, in order, are its
+ * An owner-defined name for a kind of Binding, such as modifier or
+ * navigation, that styling and the Legend select on. A Keymap's Roles, in order, are its
  * Legend.
  */
 export interface Role {
