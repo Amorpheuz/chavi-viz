@@ -144,7 +144,8 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
   };
   const rx = origin("rx");
   const ry = origin("ry");
-  const second = readSecond(key, path, w, h, issues);
+  // Only the defaults use the Key's size, and a Key whose size has an error fails anyway.
+  const second = readSecondRectangle(key, path, w ?? 1, h ?? 1, issues);
   const half = key.half === undefined ? undefined : readHalf(key, path, issues);
   const id = key.id === undefined ? undefined : readKeyId(key, path, issues);
   if (id !== undefined) {
@@ -158,8 +159,9 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
   const failed = Object.entries({ rx, ry, half, id }).some(
     ([field, value]) => key[field] !== undefined && value === undefined,
   );
-  if (failed || (r !== 0 && (rx === undefined || ry === undefined))) return undefined;
-  if (second === undefined) return undefined;
+  if (failed || second === undefined || (r !== 0 && (rx === undefined || ry === undefined))) {
+    return undefined;
+  }
   return {
     x,
     y,
@@ -175,22 +177,22 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
 }
 
 /** The fields of a Key's second rectangle. */
-const secondFields = ["x2", "y2", "w2", "h2"] as const;
+const secondRectangleFields = ["x2", "y2", "w2", "h2"] as const;
 
 /**
  * A Key's second rectangle, as KLE writes an ISO Enter: all four fields once
  * any is written, offset from the Key and sized like it by default, or none.
  * Returns undefined if a field has an error. `w` and `h` are the Key's own
- * size, or undefined when it has an error, since the defaults need them.
+ * size, the defaults of `w2` and `h2`.
  */
-function readSecond(
+function readSecondRectangle(
   key: Fields,
   path: string,
-  w: number | undefined,
-  h: number | undefined,
+  w: number,
+  h: number,
   issues: Issues,
-): Pick<Key, (typeof secondFields)[number]> | undefined {
-  if (secondFields.every((field) => key[field] === undefined)) return {};
+): Pick<Key, (typeof secondRectangleFields)[number]> | undefined {
+  if (secondRectangleFields.every((field) => key[field] === undefined)) return {};
   const offset = (field: "x2" | "y2") =>
     key[field] === undefined ? 0 : readNumber(key, field, path, issues);
   const x2 = offset("x2");
@@ -584,7 +586,7 @@ function readSize(
   field: string,
   path: string,
   issues: Issues,
-  fallback: number | undefined = 1,
+  fallback = 1,
 ): number | undefined {
   const value = key[field];
   const at = `${path}/${field}`;

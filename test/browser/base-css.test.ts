@@ -151,7 +151,7 @@ function turned(key: LayoutInput["keys"][number], inset = 0): [number, number][]
 type WrittenKey = LayoutInput["keys"][number];
 
 /** A Key's second rectangle as a Key of its own, turning about the same point, as KLE defines it. */
-const second = (key: WrittenKey): WrittenKey => ({
+const secondRectangle = (key: WrittenKey): WrittenKey => ({
   ...key,
   x: key.x + (key.x2 ?? 0),
   y: key.y + (key.y2 ?? 0),
@@ -159,12 +159,36 @@ const second = (key: WrittenKey): WrittenKey => ({
   h: key.h2 ?? key.h ?? 1,
 });
 
-const hasSecond = (key: WrittenKey) =>
+const hasSecondRectangle = (key: WrittenKey) =>
   [key.x2, key.y2, key.w2, key.h2].some((field) => field !== undefined);
 
 /** Every corner of every Key's rectangles as turned, in key units. */
 const allCorners = (layout: LayoutInput) =>
-  layout.keys.flatMap((key) => [...turned(key), ...(hasSecond(key) ? turned(second(key)) : [])]);
+  layout.keys.flatMap((key) => [
+    ...turned(key),
+    ...(hasSecondRectangle(key) ? turned(secondRectangle(key)) : []),
+  ]);
+
+/**
+ * Checks drawn boxes against the Layout on one board, within half a pixel:
+ * a box against some corners as turned, in key units, times the unit, from
+ * the corner of the board that holds every Key's rectangles as turned. The
+ * right Half's boxes sit `shift` pixels further right.
+ */
+function onBoard(board: HTMLElement, layout: LayoutInput, unit: number) {
+  const all = allCorners(layout);
+  const left = Math.min(...all.map(([x]) => x));
+  const top = Math.min(...all.map(([, y]) => y));
+  const origin = box(board.querySelector(".chavi-board")!);
+  return (r: DOMRect, corners: [number, number][], at: string, shift = 0) => {
+    const xs = corners.map(([x]) => x);
+    const ys = corners.map(([, y]) => y);
+    expect(r.left - origin.left, at).toBeCloseTo((Math.min(...xs) - left) * unit + shift, 0);
+    expect(r.top - origin.top, at).toBeCloseTo((Math.min(...ys) - top) * unit, 0);
+    expect(r.right - origin.left, at).toBeCloseTo((Math.max(...xs) - left) * unit + shift, 0);
+    expect(r.bottom - origin.top, at).toBeCloseTo((Math.max(...ys) - top) * unit, 0);
+  };
+}
 
 /**
  * Each Key's box, as the browser draws it turned, against the Layout: its
@@ -178,10 +202,7 @@ function expectTurnedKeysAt(
   gap: number,
   splitGap = 0,
 ) {
-  const all = allCorners(layout);
-  const left = Math.min(...all.map(([x]) => x));
-  const top = Math.min(...all.map(([, y]) => y));
-  const origin = box(board.querySelector(".chavi-board")!);
+  const expectBox = onBoard(board, layout, unit);
   const keys = [...board.querySelectorAll<HTMLElement>(".chavi-key")];
   expect(keys).toHaveLength(layout.keys.length);
   for (const key of keys) {
@@ -191,22 +212,7 @@ function expectTurnedKeysAt(
     const shift = written.half === "right" ? splitGap : 0;
     const r = box(key);
     const at = `Key ${k}`;
-    expect(r.left - origin.left, at).toBeCloseTo(
-      (Math.min(...corners.map(([x]) => x)) - left) * unit + shift,
-      0,
-    );
-    expect(r.top - origin.top, at).toBeCloseTo(
-      (Math.min(...corners.map(([, y]) => y)) - top) * unit,
-      0,
-    );
-    expect(r.right - origin.left, at).toBeCloseTo(
-      (Math.max(...corners.map(([x]) => x)) - left) * unit + shift,
-      0,
-    );
-    expect(r.bottom - origin.top, at).toBeCloseTo(
-      (Math.max(...corners.map(([, y]) => y)) - top) * unit,
-      0,
-    );
+    expectBox(r, corners, at, shift);
     const rotate = getComputedStyle(key).rotate;
     expect(rotate === "none" ? 0 : Number.parseFloat(rotate), at).toBeCloseTo(written.r ?? 0, 3);
   }
@@ -371,47 +377,36 @@ describe("rotated Keys and split Halves", () => {
  * measure, so a stand-in takes its used position and size inside the Key,
  * turns with the Key as it does, and is measured instead.
  */
-function expectSecondsAt(board: HTMLElement, layout: LayoutInput, unit: number, gap: number) {
-  const all = allCorners(layout);
-  const left = Math.min(...all.map(([x]) => x));
-  const top = Math.min(...all.map(([, y]) => y));
-  const origin = box(board.querySelector(".chavi-board")!);
-  let seconds = 0;
+function expectSecondRectanglesAt(
+  board: HTMLElement,
+  layout: LayoutInput,
+  unit: number,
+  gap: number,
+) {
+  const expectBox = onBoard(board, layout, unit);
+  let measured = 0;
   for (const key of board.querySelectorAll<HTMLElement>(".chavi-key")) {
     const k = Number(key.textContent);
     const written = layout.keys[k]!;
     const drawn = getComputedStyle(key, "::before");
     const at = `Key ${k}`;
-    if (!hasSecond(written)) {
+    if (!hasSecondRectangle(written)) {
       expect(drawn.content, at).toBe("none");
       continue;
     }
-    seconds += 1;
+    measured += 1;
+    // A pseudo-element's used box resolves even when it isn't drawn, so its content is checked first.
+    expect(drawn.content, at).toBe('""');
     expect(drawn.position, at).toBe("absolute");
     const standIn = document.createElement("span");
     standIn.style.cssText = `position: absolute; box-sizing: border-box; left: ${drawn.left}; top: ${drawn.top}; width: ${drawn.width}; height: ${drawn.height}`;
     key.append(standIn);
     const r = box(standIn);
     standIn.remove();
-    const corners = turned(second(written), gap / 2 / unit);
-    expect(r.left - origin.left, at).toBeCloseTo(
-      (Math.min(...corners.map(([x]) => x)) - left) * unit,
-      0,
-    );
-    expect(r.top - origin.top, at).toBeCloseTo(
-      (Math.min(...corners.map(([, y]) => y)) - top) * unit,
-      0,
-    );
-    expect(r.right - origin.left, at).toBeCloseTo(
-      (Math.max(...corners.map(([x]) => x)) - left) * unit,
-      0,
-    );
-    expect(r.bottom - origin.top, at).toBeCloseTo(
-      (Math.max(...corners.map(([, y]) => y)) - top) * unit,
-      0,
-    );
+    const corners = turned(secondRectangle(written), gap / 2 / unit);
+    expectBox(r, corners, at);
   }
-  expect(seconds).toBeGreaterThan(0);
+  expect(measured).toBeGreaterThan(0);
 }
 
 describe("an ISO Enter", () => {
@@ -420,12 +415,12 @@ describe("an ISO Enter", () => {
   test("its second rectangle is drawn where the Layout puts it", () => {
     const board = mount(isoNumbered());
     expectTurnedKeysAt(board, iso.layout, 48, 4);
-    expectSecondsAt(board, iso.layout, 48, 4);
+    expectSecondRectanglesAt(board, iso.layout, 48, 4);
   });
 
   test("with no gap, its second rectangle meets the Keys around it exactly", () => {
     const board = mount(isoNumbered(), "--chavi-gap: 0px");
-    expectSecondsAt(board, iso.layout, 48, 0);
+    expectSecondRectanglesAt(board, iso.layout, 48, 0);
   });
 
   test("its second rectangle turns with it", () => {
@@ -442,16 +437,19 @@ describe("an ISO Enter", () => {
     };
     const board = mount(render(layout, numbered(layout)));
     expectTurnedKeysAt(board, layout, 48, 4);
-    expectSecondsAt(board, layout, 48, 4);
+    expectSecondRectanglesAt(board, layout, 48, 4);
   });
 
-  test("its second rectangle sits under its Label", () => {
+  test("its second rectangle is part of the Key, under its Label", () => {
     const board = mount(render(iso.layout, iso.keymap));
     const label = [...board.querySelectorAll(".chavi-tap")].find(
       (tap) => tap.textContent === "Enter",
     )!;
     const r = box(label);
     expect(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)).toBe(label);
+    // The middle of the upper part's quarter-unit overhang, left of the lower part.
+    const key = box(label.closest(".chavi-key")!);
+    expect(document.elementFromPoint(key.left - 6, key.top + 22)).toBe(label.closest(".chavi-key"));
   });
 });
 

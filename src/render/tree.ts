@@ -178,16 +178,16 @@ function placed(
   key: Key,
   box: Box,
 ): Pick<KeyNode, "x" | "y" | "w" | "h" | "r" | "rx" | "ry" | "x2" | "y2" | "w2" | "h2"> {
+  const second = secondRectangle(key);
   const at = {
     x: round(key.x - box.x),
     y: round(key.y - box.y),
     w: round(key.w),
     h: round(key.h),
-    // validate sets all four fields of a second rectangle, or none. Its
-    // offset is from the Key, so it moves with the Key and needs no placing.
-    ...(key.x2 === undefined
+    // Its offset is from the Key, so it moves with the Key and needs no placing.
+    ...(second === undefined
       ? {}
-      : { x2: round(key.x2), y2: round(key.y2!), w2: round(key.w2!), h2: round(key.h2!) }),
+      : { x2: round(second.x), y2: round(second.y), w2: round(second.w), h2: round(second.h) }),
   };
   if (key.r === 0) return at;
   // validate makes sure a rotated Key has the point it turns about.
@@ -214,8 +214,15 @@ function corners({ x, y, w, h, r, rx = 0, ry = 0 }: Key): [x: number, y: number]
  * turning about the Key's origin.
  */
 function rectangles(key: Key): Key[] {
-  if (key.x2 === undefined) return [key];
-  return [key, { ...key, x: key.x + key.x2, y: key.y + key.y2!, w: key.w2!, h: key.h2! }];
+  const second = secondRectangle(key);
+  if (second === undefined) return [key];
+  return [key, { ...key, x: key.x + second.x, y: key.y + second.y, w: second.w, h: second.h }];
+}
+
+/** A Key's second rectangle, when it has one: its offset from the Key, and its size. */
+function secondRectangle({ x2, y2, w2, h2 }: Key): Box | undefined {
+  // validate sets all four fields of a second rectangle, or none.
+  return x2 === undefined ? undefined : { x: x2, y: y2!, w: w2!, h: h2! };
 }
 
 /** The smallest box holding every Key as turned, second rectangles included. */

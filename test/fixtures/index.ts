@@ -58,9 +58,10 @@ export const twin: Fixture = {
 };
 
 /**
- * The right-hand ISO block of a 65% board, shaped like the Kohaku's: three
- * rows from Tab to Shift, an ISO Enter written with the row above it as KLE
- * writes it, a # beside its lower part, and a column of nav Keys. One Layer.
+ * The ISO rows of a 65% board, shaped like the Kohaku's: from Tab to Shift,
+ * with an ISO Enter written in the row of its upper part as KLE writes it, a
+ * # beside its lower part, a split left Shift and a column of nav Keys. One
+ * Layer.
  */
 export const iso: Fixture = {
   layout: isoLayout as LayoutInput,

@@ -61,12 +61,16 @@ export interface Key {
   /** The y of the point the Key turns about, in key units. Always set when `r` is not 0. */
   ry?: number;
   /**
-   * The second rectangle of a Key such as an ISO Enter, offset from `x`, `y`
-   * and turning with the Key, in key units. Either all four are set, or none.
+   * The x of a second rectangle, such as an ISO Enter's: an offset from `x`,
+   * in key units, turning with the Key. A Key has all four of `x2`, `y2`,
+   * `w2` and `h2`, or none.
    */
   x2?: number;
+  /** The y of the second rectangle: an offset from `y`, in key units. */
   y2?: number;
+  /** The width of the second rectangle, in key units. */
   w2?: number;
+  /** The height of the second rectangle, in key units. */
   h2?: number;
   /** The Half the Key sits on. Either every Key of a Layout has one, or none does. */
   half?: Half;

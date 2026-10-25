@@ -139,19 +139,16 @@
     )
     calc((var(--chavi-ry, 0) - var(--chavi-y)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) / 2);
   rotate: calc(var(--chavi-r, 0) * 1deg);
+  /* Anything a Key draws behind its Labels stays above the Key's own background. */
+  isolation: isolate;
 }
 
 /*
  * A Key with a second rectangle, such as an ISO Enter, draws it as a
- * pseudo-element placed from the Key's own corner, so it turns with the Key.
- * Only the renderer writes a Key's style, so the property it carries marks
- * it. The Key is isolated, so the rectangle sits above its own ground and
- * below its Labels.
+ * pseudo-element placed from the Key's own corner, so it turns with the Key,
+ * above the Key's background and below its Labels. Only the renderer writes a
+ * Key's style, so the custom property it carries marks the Key.
  */
-.chavi-key[style*="--chavi-w2:"] {
-  isolation: isolate;
-}
-
 .chavi-key[style*="--chavi-w2:"]::before {
   content: "";
   position: absolute;
