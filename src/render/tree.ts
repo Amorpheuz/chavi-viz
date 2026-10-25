@@ -51,6 +51,8 @@ export interface KeyNode {
   r?: number;
   rx?: number;
   ry?: number;
+  /** Set on a Key drawn as two rectangles, such as an ISO Enter, for themes to select. */
+  shape?: "two-rectangles";
   /** Set on a Key with a second rectangle, such as an ISO Enter: offset from `x`, `y`, turning with it. */
   x2?: number;
   y2?: number;
@@ -173,21 +175,27 @@ function arrange(keys: readonly Key[]): {
   return round(gap) === 0 ? { groups, top, span } : { groups, top, span, apart: gap };
 }
 
-/** A Key's box, rotation and second rectangle, from its group's top-left corner. */
+/** A Key's box, rotation, shape and second rectangle, from its group's top-left corner. */
 function placed(
   key: Key,
   box: Box,
-): Pick<KeyNode, "x" | "y" | "w" | "h" | "r" | "rx" | "ry" | "x2" | "y2" | "w2" | "h2"> {
+): Pick<KeyNode, "x" | "y" | "w" | "h" | "r" | "rx" | "ry" | "shape" | "x2" | "y2" | "w2" | "h2"> {
   const second = secondRectangle(key);
   const at = {
     x: round(key.x - box.x),
     y: round(key.y - box.y),
     w: round(key.w),
     h: round(key.h),
-    // Its offset is from the Key, so it moves with the Key and needs no placing.
+    // A second rectangle's offset is from the Key, so it moves with the Key and needs no placing.
     ...(second === undefined
       ? {}
-      : { x2: round(second.x), y2: round(second.y), w2: round(second.w), h2: round(second.h) }),
+      : {
+          shape: "two-rectangles" as const,
+          x2: round(second.x),
+          y2: round(second.y),
+          w2: round(second.w),
+          h2: round(second.h),
+        }),
   };
   if (key.r === 0) return at;
   // validate makes sure a rotated Key has the point it turns about.

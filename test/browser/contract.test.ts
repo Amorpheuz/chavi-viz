@@ -837,10 +837,10 @@ describe("a rotated Key on a one-piece board", () => {
 describe("an ISO Enter", () => {
   /** An ISO Enter whose upper part reaches past its lower part on the left, and a Key below it. */
   const enter = { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, w2: 1.5, h2: 1 };
+  const layout: LayoutInput = { ...one, keys: [enter, { x: 0.25, y: 2, w: 1.25 }] };
   const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["Enter", "B"] }] };
 
   test("carries its second rectangle, and the board's box holds both", () => {
-    const layout: LayoutInput = { ...one, keys: [enter, { x: 0.25, y: 2, w: 1.25 }] };
     const list = mount(render(layout, keymap)).querySelector(".chavi-half")!;
     expect([style(list, "--chavi-half-w"), style(list, "--chavi-half-h")]).toEqual(["1.5", "3"]);
     expect([...list.querySelectorAll(".chavi-key")].map(geometry)).toEqual([
@@ -850,9 +850,31 @@ describe("an ISO Enter", () => {
   });
 
   test("is marked as two rectangles for styling, and other Keys carry no shape", () => {
-    const layout: LayoutInput = { ...one, keys: [enter, { x: 0.25, y: 2, w: 1.25 }] };
     const keys = [...mount(render(layout, keymap)).querySelectorAll(".chavi-key")];
     expect(keys.map((key) => key.getAttribute("data-shape"))).toEqual(["two-rectangles", null]);
+  });
+
+  test.each([
+    ["transparent", null],
+    ["none", { none: true }],
+  ] as const)("keeps its shape on an upper Layer where it is %s", (binding, written) => {
+    const layered = {
+      ...keymap,
+      layers: [...keymap.layers, { id: "fn", bindings: [written, "C"] }],
+    };
+    const key = mount(render(layout, layered)).querySelector('[data-layer="fn"] .chavi-key')!;
+    expect(key.getAttribute("data-binding")).toBe(binding);
+    expect(key.getAttribute("data-shape")).toBe("two-rectangles");
+    expect(geometry(key)).toEqual({
+      x: 0.25,
+      y: 0,
+      w: 1.25,
+      h: 2,
+      x2: -0.25,
+      y2: 0,
+      w2: 1.5,
+      h2: 1,
+    });
   });
 
   test("turns its second rectangle with it", () => {
