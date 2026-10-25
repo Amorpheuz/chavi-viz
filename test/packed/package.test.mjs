@@ -9,7 +9,7 @@ import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { ChaviError, check, render, validate } from "chavi-viz";
+import { ChaviError, check, migrate, render, validate } from "chavi-viz";
 import manifest from "chavi-viz/package.json" with { type: "json" };
 
 import keymap from "./pair.keymap.json" with { type: "json" };
@@ -31,6 +31,10 @@ test("the root export validates, checks and renders", () => {
   const html = render(layout, keymap);
   assert.match(html, /^<section class="chavi" id="pair-main"/);
   assert.match(html, /<span class="chavi-tap">&lt;B&gt;<\/span>/);
+});
+
+test("the root export migrates, leaving a document of the newest version as written", () => {
+  assert.deepEqual(migrate(layout), { ok: true, value: layout, issues: [] });
 });
 
 test("render throws a ChaviError carrying its issues", () => {
@@ -115,6 +119,14 @@ test("chavi render prints each error as a line and writes no HTML", () => {
     stderr,
     /^\S+overfull\.keymap\.json#\/layers\/0\/bindings {2}error {2}binding-count-mismatch {2}/,
   );
+});
+
+test("chavi migrate writes the document to stdout", () => {
+  assert.deepEqual(chavi("migrate", here("pair.keymap.json")), {
+    status: 0,
+    stdout: `${JSON.stringify(keymap, null, 2)}\n`,
+    stderr: "",
+  });
 });
 
 // What a script or CI job runs: the link npm made, through its shebang.

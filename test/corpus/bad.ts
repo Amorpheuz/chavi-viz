@@ -3,6 +3,8 @@
 // code. The schema agreement tests run over the same documents.
 
 import type { DocumentKind, IssueCode } from "../../src/index.ts";
+import type { Step } from "../../src/migrate.ts";
+import { withVersion0 } from "../steps.ts";
 
 export interface BadDocument {
   name: string;
@@ -10,6 +12,8 @@ export interface BadDocument {
   issues: [code: IssueCode, path: string][];
   /** True when every issue is a warning, so the document still validates. */
   valid?: true;
+  /** The format's history to read the document through, when not the package's own. */
+  history?: readonly Step[];
 }
 
 /**
@@ -71,6 +75,23 @@ export const badDocuments: BadDocument[] = [
     issues: [["invalid-value", "/version"]],
   },
   { name: "version 0", doc: { ...layout, version: 0 }, issues: [["invalid-value", "/version"]] },
+  {
+    name: "an older version, upgraded as it is read",
+    doc: { ...layout, version: 0 },
+    history: withVersion0,
+    issues: [["outdated-version", "/version"]],
+    valid: true,
+  },
+  {
+    name: "an older version whose rename would overwrite a field, so both are kept as written",
+    doc: { ...layout, version: 0, keys: [{ x: 0, y: 0, width: 2, w: 3 }] },
+    history: withVersion0,
+    issues: [
+      ["outdated-version", "/version"],
+      ["unknown-field", "/keys/0/width"],
+    ],
+    valid: true,
+  },
   {
     name: "a newer major version, which stops the rest of the checks",
     doc: { kind: "layout", version: 2, shape: "anything" },

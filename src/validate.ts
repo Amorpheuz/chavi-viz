@@ -1,4 +1,6 @@
+import { isFields, type Fields } from "./fields.ts";
 import { Issues, pointerToken, type Result } from "./issues.ts";
+import { currentVersion, steps, upgrade, type Step } from "./migrate.ts";
 import { matchedRole } from "./roles.ts";
 import type {
   BindingInput,
@@ -15,14 +17,6 @@ import type {
   TapHoldBinding,
 } from "./types.ts";
 
-type Fields = Record<string, unknown>;
-
-const isFields = (value: unknown): value is Fields =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** The newest major format version this package reads. */
-const currentVersion = 1;
-
 /**
  * Checks one document's own shape, switching on its `kind`. It never throws:
  * every problem comes back as an issue. A Layout comes back with its
@@ -30,11 +24,17 @@ const currentVersion = 1;
  * in a mode this package doesn't know, which becomes its Layer's name as a
  * plain Label. {@link check} joins it to its Layout. Either leaves out any
  * field it doesn't know, with an `unknown-field` warning, since a newer
- * package may have written it.
+ * package may have written it. A document in an older format version is
+ * upgraded by {@link migrate} first, with an `outdated-version` warning.
  */
 export function validate(doc: unknown): Result<Layout | KeymapInput> {
+  return validateWith(doc, steps);
+}
+
+/** {@link validate} through a history of the caller's: the tests', since version 1 has none. */
+export function validateWith(doc: unknown, history: readonly Step[]): Result<Layout | KeymapInput> {
   const issues = new Issues();
-  const value = readDocument(doc, issues);
+  const value = readDocument(doc, history, issues);
   return value === undefined || issues.failed
     ? { ok: false, issues: issues.list }
     : { ok: true, value, issues: issues.list };
@@ -132,54 +132,27 @@ function readFields<T extends Table>(
   return { ok, values } as ReadObject<T>;
 }
 
-function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | undefined {
-  if (!isFields(doc)) {
-    issues.error("invalid-type", "", "A document must be an object.");
-    return undefined;
-  }
-  const kind = doc.kind;
-  if (kind === undefined) {
-    issues.error("missing-field", "/kind", 'A document needs a "kind": "layout" or "keymap".');
-    return undefined;
-  }
-  if (typeof kind !== "string") {
-    issues.error("invalid-type", "/kind", '"kind" must be the string "layout" or "keymap".');
-    return undefined;
-  }
-  if (kind !== "layout" && kind !== "keymap") {
-    issues.error(
-      "unknown-kind",
-      "/kind",
-      `"${kind}" is not a kind of document; use "layout" or "keymap".`,
-    );
-    return undefined;
-  }
-  if (!readVersion(doc, issues)) return undefined;
-  return kind === "layout" ? readLayout(doc, issues) : readKeymap(doc, issues);
-}
-
-/** False when the rest of the document can't be read. */
-function readVersion(doc: Fields, issues: Issues): boolean {
-  const version = doc.version;
-  if (version === undefined) {
-    issues.error(
-      "missing-field",
+/**
+ * An older document is read once it is upgraded, so the pointers of any
+ * issues found after that point into the upgraded document.
+ */
+function readDocument(
+  doc: unknown,
+  history: readonly Step[],
+  issues: Issues,
+): Layout | KeymapInput | undefined {
+  const upgraded = upgrade(doc, history, issues);
+  if (upgraded === undefined) return undefined;
+  if (upgraded.from !== undefined) {
+    issues.warning(
+      "outdated-version",
       "/version",
-      `A document needs a "version"; this package writes ${currentVersion}.`,
+      `This document is format version ${upgraded.from}, so it was upgraded to ${currentVersion} as it was read. Rewrite it in version ${currentVersion} with chavi migrate.`,
     );
-  } else if (typeof version !== "number") {
-    issues.error("invalid-type", "/version", '"version" must be a number.');
-  } else if (!Number.isInteger(version) || version < 1) {
-    issues.error("invalid-value", "/version", '"version" must be a whole number from 1.');
-  } else if (version > currentVersion) {
-    issues.error(
-      "unsupported-version",
-      "/version",
-      `This document is format version ${version}, but this package reads up to ${currentVersion}. Update chavi-viz to read it.`,
-    );
-    return false;
   }
-  return true;
+  return upgraded.kind === "layout"
+    ? readLayout(upgraded.doc, issues)
+    : readKeymap(upgraded.doc, issues);
 }
 
 /**

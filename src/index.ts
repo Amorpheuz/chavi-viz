@@ -6,6 +6,7 @@ export {
   type IssueCode,
   type Result,
 } from "./issues.ts";
+export { migrate } from "./migrate.ts";
 export { render, type RenderOptions } from "./render/index.ts";
 export type {
   Binding,

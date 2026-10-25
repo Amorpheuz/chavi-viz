@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { validate } from "../../src/index.ts";
+import { validateWith } from "../../src/validate.ts";
 import { badDocuments, badPairs } from "../corpus/bad.ts";
 import * as fixtures from "../fixtures/index.ts";
 import {
@@ -28,8 +29,9 @@ const goodDocuments = [
 ];
 
 describe("the schema and validate agree", () => {
-  test.each(badDocuments)("$name", ({ doc }) => {
-    expect(schemaVerdict(doc)).toBe(validatorVerdict(validate(doc).issues));
+  test.each(badDocuments)("$name", ({ doc, history }) => {
+    const result = history === undefined ? validate(doc) : validateWith(doc, history);
+    expect(schemaVerdict(doc)).toBe(validatorVerdict(result.issues));
   });
 
   test.each(goodDocuments)("$name", ({ doc }) => {

@@ -9,6 +9,7 @@ export const issueCodes = [
   "unknown-kind",
   "wrong-kind",
   "unsupported-version",
+  "outdated-version",
   "empty-list",
   "duplicate-id",
   "transparent-on-base",
