@@ -2,13 +2,18 @@
 // package supports. It uses node:test and nothing else so that Node, Bun and
 // Deno can all run it without installing a dev dependency.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ChaviError, check, render, validate } from "chavi-viz";
 import manifest from "chavi-viz/package.json" with { type: "json" };
+
+import keymap from "./pair.keymap.json" with { type: "json" };
+import layout from "./pair.layout.json" with { type: "json" };
 
 const root = dirname(fileURLToPath(import.meta.resolve("chavi-viz/package.json")));
 
@@ -18,23 +23,6 @@ function filesUnder(dir) {
     return entry.isDirectory() ? filesUnder(path) : [relative(root, path)];
   });
 }
-
-const layout = {
-  kind: "layout",
-  version: 1,
-  id: "pair",
-  keys: [
-    { x: 0, y: 0 },
-    { x: 1, y: 0 },
-  ],
-};
-const keymap = {
-  kind: "keymap",
-  version: 1,
-  id: "pair-main",
-  layout: "pair",
-  layers: [{ id: "base", bindings: ["A", "<B>"] }],
-};
 
 test("the root export validates, checks and renders", () => {
   const result = validate(layout);
@@ -65,6 +53,77 @@ test("both schema files resolve", () => {
     assert.equal(schema.$id, `https://chavi.amorpheuz.dev/schema/v1/${kind}.json`);
     assert.equal(schema.properties.kind.const, kind);
   }
+});
+
+// The bin runs on the runtime under test, which Deno needs told it may read
+// the documents.
+const bin = join(root, manifest.bin.chavi);
+const runtime = globalThis.Deno === undefined ? [] : ["run", "--allow-read"];
+const here = (file) => fileURLToPath(new URL(file, import.meta.url));
+
+function chavi(...args) {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [...runtime, bin, ...args], {
+    encoding: "utf8",
+  });
+  return { status, stdout, stderr };
+}
+
+test("chavi validate passes a Keymap that fits its Layout", () => {
+  assert.deepEqual(chavi("validate", here("pair.layout.json"), here("pair.keymap.json")), {
+    status: 0,
+    stdout: "",
+    stderr: "",
+  });
+});
+
+test("chavi validate --json reports a join error and exits 1", () => {
+  const { status, stderr } = chavi(
+    "validate",
+    "--json",
+    here("pair.layout.json"),
+    here("overfull.keymap.json"),
+  );
+  assert.equal(status, 1);
+  assert.deepEqual(
+    JSON.parse(stderr).map(({ file, code, path }) => ({ file, code, path })),
+    [
+      {
+        file: here("overfull.keymap.json"),
+        code: "binding-count-mismatch",
+        path: "/layers/0/bindings",
+      },
+    ],
+  );
+});
+
+test("chavi render writes the board's HTML to stdout", () => {
+  assert.deepEqual(chavi("render", here("pair.layout.json"), here("pair.keymap.json")), {
+    status: 0,
+    stdout: `${render(layout, keymap)}\n`,
+    stderr: "",
+  });
+});
+
+test("chavi render prints each error as a line and writes no HTML", () => {
+  const { status, stdout, stderr } = chavi(
+    "render",
+    here("pair.layout.json"),
+    here("overfull.keymap.json"),
+  );
+  assert.deepEqual({ status, stdout }, { status: 1, stdout: "" });
+  assert.match(
+    stderr,
+    /^\S+overfull\.keymap\.json#\/layers\/0\/bindings {2}error {2}binding-count-mismatch {2}/,
+  );
+});
+
+// What a script or CI job runs: the link npm made, through its shebang.
+test("npm links the bin as chavi", () => {
+  const { status, stdout } = spawnSync(join(root, "..", ".bin", "chavi"), ["--help"], {
+    encoding: "utf8",
+  });
+  assert.equal(status, 0);
+  assert.match(stdout, /^Usage: chavi <command>/);
 });
 
 test("the manifest is exported", () => {

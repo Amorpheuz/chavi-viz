@@ -1,0 +1,289 @@
+#!/usr/bin/env node
+// The chavi bin: validates documents and renders a board in scripts and CI.
+// It is the one part of the package that may use Node's modules.
+import { readFileSync } from "node:fs";
+import process from "node:process";
+import { parseArgs, type ParseArgsOptionDescriptor } from "node:util";
+
+import {
+  ChaviError,
+  check,
+  render,
+  validate,
+  type Issue,
+  type KeymapInput,
+  type LayoutInput,
+  type RenderOptions,
+} from "../index.ts";
+
+type HeadingLevel = NonNullable<RenderOptions["headingLevel"]>;
+
+/**
+ * Why a command couldn't run at all, as opposed to finding issues. It exits 2.
+ * Given a command line such as `chavi render`, the message ends by pointing
+ * at its help.
+ */
+class UsageError extends Error {
+  constructor(message: string, helpFor?: string) {
+    super(helpFor === undefined ? message : `${message} Run ${helpFor} --help for usage.`);
+  }
+}
+
+/**
+ * An issue as the CLI reports it: the file it was found in stands where
+ * `document` would, so both commands print one shape.
+ */
+type FileIssue = { file: string } & Omit<Issue, "document">;
+
+const inFile =
+  (file: string) =>
+  ({ severity, code, path, message }: Issue): FileIssue => ({
+    file,
+    severity,
+    code,
+    path,
+    message,
+  });
+
+const line = ({ file, path, severity, code, message }: FileIssue): string =>
+  `${file}#${path}  ${severity}  ${code}  ${message}\n`;
+
+/** Prints every issue to stderr and says whether they fail the command. */
+function report(
+  issues: readonly FileIssue[],
+  { json, strict }: ReturnType<typeof reportingFrom>,
+): boolean {
+  process.stderr.write(json ? `${JSON.stringify(issues, null, 2)}\n` : issues.map(line).join(""));
+  return issues.some((issue) => strict || issue.severity === "error");
+}
+
+/** The options every command that reports issues takes. */
+const reporting = { json: { type: "boolean" }, strict: { type: "boolean" } } as const;
+
+/** How {@link report} prints, from the values of {@link reporting}'s options. */
+const reportingFrom = (values: { json?: boolean; strict?: boolean }) => ({
+  json: values.json === true,
+  strict: values.strict === true,
+});
+
+function read(file: string): unknown {
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    throw new UsageError(`can't read ${file}: ${(error as Error).message}.`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new UsageError(`${file} isn't JSON: ${(error as Error).message}.`);
+  }
+}
+
+/** Reads a command's options and files, taking a bad option as a {@link UsageError}. */
+function parse<const O extends Record<string, ParseArgsOptionDescriptor>>(
+  command: string,
+  args: string[],
+  options: O,
+) {
+  try {
+    return parseArgs<{ args: string[]; options: O; allowPositionals: true }>({
+      args,
+      options,
+      allowPositionals: true,
+    });
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    throw new UsageError(error.message, `chavi ${command}`);
+  }
+}
+
+function validateCommand(args: string[]): number {
+  const { values, positionals: files } = parse("validate", args, reporting);
+  if (files.length === 0) {
+    throw new UsageError("validate needs at least one file.", "chavi validate");
+  }
+  const results = files.map((file) => ({ file, result: validate(read(file)) }));
+  const layouts = results.flatMap(({ result }) =>
+    result.ok && result.value.kind === "layout" ? [result.value] : [],
+  );
+  const issues = results.flatMap(({ file, result }) => {
+    const found = [...result.issues];
+    if (result.ok && result.value.kind === "keymap") {
+      const keymap = result.value;
+      for (const layout of layouts.filter(({ id }) => id === keymap.layout)) {
+        found.push(...check(layout, keymap).issues);
+      }
+    }
+    return found.map(inFile(file));
+  });
+  const failed = report(issues, reportingFrom(values));
+  return failed ? 1 : 0;
+}
+
+function renderCommand(args: string[]): number {
+  const { values, positionals } = parse("render", args, {
+    ...reporting,
+    "heading-level": { type: "string" },
+    id: { type: "string" },
+    "no-legend": { type: "boolean" },
+  });
+  const [layoutFile, keymapFile] = positionals;
+  if (positionals.length !== 2 || layoutFile === undefined || keymapFile === undefined) {
+    throw new UsageError(
+      "render needs a Layout file and a Keymap file, in that order.",
+      "chavi render",
+    );
+  }
+  const options: RenderOptions = { legend: values["no-legend"] !== true };
+  const level = values["heading-level"];
+  if (level !== undefined) {
+    if (!/^[1-5]$/.test(level)) {
+      throw new UsageError(
+        `--heading-level must be a whole number from 1 to 5, not ${level}.`,
+        "chavi render",
+      );
+    }
+    options.headingLevel = Number(level) as HeadingLevel;
+  }
+  if (values.id !== undefined) {
+    if (values.id === "" || /\s/.test(values.id)) {
+      throw new UsageError(
+        `--id must be non-empty and contain no whitespace, not ${JSON.stringify(values.id)}.`,
+        "chavi render",
+      );
+    }
+    options.id = values.id;
+  }
+  const layout = read(layoutFile) as LayoutInput;
+  const keymap = read(keymapFile) as KeymapInput;
+  // render names the document every issue points into.
+  const files = { layout: layoutFile, keymap: keymapFile };
+  let html: string | undefined;
+  let issues: readonly Issue[];
+  try {
+    html = render(layout, keymap, options);
+    issues = warnings(layout, keymap);
+  } catch (error) {
+    if (!(error instanceof ChaviError)) throw error;
+    issues = error.issues;
+  }
+  const failed = report(
+    issues.map((issue) => inFile(files[issue.document ?? "keymap"])(issue)),
+    reportingFrom(values),
+  );
+  if (failed || html === undefined) return 1;
+  process.stdout.write(`${html}\n`);
+  return 0;
+}
+
+/**
+ * The warnings a render passed over, since it returns only the HTML. Each
+ * names its document, as the issues on a {@link ChaviError} do.
+ */
+function warnings(layout: LayoutInput, keymap: KeymapInput): Issue[] {
+  const layoutResult = validate(layout);
+  const keymapResult = validate(keymap);
+  const issues = [
+    ...layoutResult.issues.map((issue) => ({ ...issue, document: "layout" as const })),
+    ...keymapResult.issues.map((issue) => ({ ...issue, document: "keymap" as const })),
+  ];
+  if (
+    layoutResult.ok &&
+    layoutResult.value.kind === "layout" &&
+    keymapResult.ok &&
+    keymapResult.value.kind === "keymap"
+  ) {
+    issues.push(...check(layoutResult.value, keymapResult.value).issues);
+  }
+  return issues;
+}
+
+const exitStatus = `Exit status:
+  0  no issues, or warnings alone
+  1  any error, or any warning with --strict
+  2  chavi couldn't run: a bad option, or a file it can't read or that isn't JSON
+`;
+
+const reportingHelp = `  --json                 Print the issues to stderr as one JSON array instead,
+                         each issue with the file it was found in
+  --strict               Fail on warnings too
+  -h, --help             Show this help`;
+
+const help = `Usage: chavi <command> [options]
+
+Validates and renders chavi-viz Layouts and Keymaps.
+
+Commands:
+  validate <file>...           Validate Layout and Keymap files
+  render <layout> <keymap>     Write a Keymap on its Layout as HTML to stdout
+
+Run chavi <command> --help for a command's options.
+
+Issues go to stderr, one per line:
+  file#/json/pointer  severity  code  message
+
+${exitStatus}`;
+
+const commands: Record<string, { help: string; run: (args: string[]) => number }> = {
+  validate: {
+    help: `Usage: chavi validate [--json] [--strict] <file>...
+
+Validates each Layout and Keymap file on its own. A Keymap given with the
+Layout it names is also checked against it: one Binding per Key, and only Key
+ids the Layout has.
+
+Options:
+${reportingHelp}
+
+${exitStatus}`,
+    run: validateCommand,
+  },
+  render: {
+    help: `Usage: chavi render [options] <layout> <keymap>
+
+Validates a Layout and a Keymap, checks the Keymap against the Layout, and
+writes the board's HTML to stdout. Nothing is written when an error, or with
+--strict a warning, stops it.
+
+Options:
+  --heading-level <1-5>  The heading level of the board's title (default 2)
+  --id <id>              The anchor root every id on the board grows from
+                         (default the Keymap's id)
+  --no-legend            Leave out the Legend of the Keymap's Roles
+${reportingHelp}
+
+${exitStatus}`,
+    run: renderCommand,
+  },
+};
+
+const isHelp = (arg: string): boolean => arg === "--help" || arg === "-h";
+
+function main([command, ...args]: string[]): number {
+  if (command === undefined) {
+    process.stderr.write(help);
+    return 2;
+  }
+  if (command === "help" || isHelp(command)) {
+    process.stdout.write(help);
+    return 0;
+  }
+  try {
+    const entry = Object.hasOwn(commands, command) ? commands[command] : undefined;
+    if (entry === undefined) {
+      throw new UsageError(`unknown command ${JSON.stringify(command)}.`, "chavi");
+    }
+    if (args.some(isHelp)) {
+      process.stdout.write(entry.help);
+      return 0;
+    }
+    return entry.run(args);
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    process.stderr.write(`chavi: ${error.message}\n`);
+    return 2;
+  }
+}
+
+process.exitCode = main(process.argv.slice(2));

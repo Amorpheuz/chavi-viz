@@ -8,6 +8,9 @@
     "type": "git",
     "url": "git+https://github.com/Amorpheuz/chavi-viz.git"
   },
+  "bin": {
+    "chavi": "./dist/cli.js"
+  },
   "files": [
     "dist",
     "schema"

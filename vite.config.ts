@@ -39,8 +39,9 @@ function assertToolchainMatchesVitePlus(): void {
 assertToolchainMatchesVitePlus();
 
 // The package runs in Workers and browsers as well as Node, so outside the
-// CLI and the packed suite it may not reach for Node's modules or globals.
-// vite.config.ts is exempt too: it is build tooling and only runs in Node.
+// CLI, its test and the packed suite it may not reach for Node's modules or
+// globals. vite.config.ts is exempt too: it is build tooling and only runs in
+// Node.
 const nodeOnlyMessage = "Node-only; the package must stay runtime-neutral.";
 const nodeModules = builtinModules.filter((name) => !name.startsWith("_"));
 const nodeGlobals = [
@@ -61,9 +62,13 @@ export default defineConfig({
     "*": "vp check --fix",
   },
   pack: {
-    entry: ["src/index.ts"],
+    // The CLI imports the package's own code, so the two share one chunk.
+    entry: { index: "src/index.ts", cli: "src/cli/index.ts" },
     format: "esm",
     platform: "neutral",
+    // A neutral build doesn't know Node's modules, which only the CLI
+    // imports. They stay imports, as written.
+    deps: { neverBundle: [/^node:/] },
     dts: true,
     // Stylesheets ship unprocessed.
     copy: ["src/base.css"],
@@ -94,7 +99,7 @@ export default defineConfig({
     },
     overrides: [
       {
-        files: ["src/cli/**", "test/packed/**", "vite.config.ts"],
+        files: ["src/cli/**", "test/unit/cli.test.ts", "test/packed/**", "vite.config.ts"],
         rules: {
           "no-restricted-imports": "off",
           "no-restricted-globals": "off",
