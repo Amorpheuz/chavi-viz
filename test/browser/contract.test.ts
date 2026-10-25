@@ -634,19 +634,22 @@ describe("reading order on a column-staggered Layout", () => {
 
 describe("reading order with Keys turned together", () => {
   type Labelled = [label: string, key: KeyInput];
-  /** The Labels of a one-piece Layout's Keys, in reading order. */
-  function labelsInOrder(labelled: Labelled[]): string {
+  /** The board for a Layout of these Keys, each bound to its Label. */
+  function mountLabelled(labelled: Labelled[]): HTMLElement {
     const layout: LayoutInput = { ...one, keys: labelled.map(([, key]) => key) };
     const keymap = {
       ...oneKeymap("A"),
       layers: [{ id: "base", bindings: labelled.map(([label]) => label) }],
     };
-    return taps(mount(render(layout, keymap)).querySelector(".chavi-half")!).join(" ");
+    return mount(render(layout, keymap));
   }
-  /** Rows of Keys one key unit wide, their Labels split on spaces, from (dx, 0), each turned by `turn`. */
-  const grid = (rows: string[], turn: Partial<KeyInput> = {}, dx = 0): Labelled[] =>
+  /** The Labels of a one-piece Layout's Keys, in reading order. */
+  const labelsInOrder = (labelled: Labelled[]): string =>
+    taps(mountLabelled(labelled).querySelector(".chavi-half")!).join(" ");
+  /** Rows of Keys one key unit wide, their Labels split on spaces, from (dx, dy), each with `fields`. */
+  const grid = (rows: string[], fields: Partial<KeyInput> = {}, dx = 0, dy = 0): Labelled[] =>
     rows.flatMap((row, r) =>
-      row.split(" ").map((label, c): Labelled => [label, { x: dx + c, y: r, ...turn }]),
+      row.split(" ").map((label, c): Labelled => [label, { x: dx + c, y: dy + r, ...fields }]),
     );
 
   // Ergodox-like: a staggered bottom row, then right of it a thumb cluster turned 30° clockwise.
@@ -736,20 +739,15 @@ describe("reading order with Keys turned together", () => {
 
   test("reads a thumb cluster below a group turned another way after its rows", () => {
     const turned = grid(["Q W E R T", "A S D F G", "Z X C V B"], { r: 15, rx: 0, ry: 0 });
-    const thumbs = grid(["t1 t2 t3"], { r: 35, rx: 3, ry: 3.2 }, 3).map(
-      ([label, key]): Labelled => [label, { ...key, y: 3.2 }],
-    );
+    const thumbs = grid(["t1 t2 t3"], { r: 35, rx: 3, ry: 3.2 }, 3, 3.2);
     expect(labelsInOrder([...turned, ...thumbs])).toBe("Q W E R T A S D F G Z X C V B t1 t2 t3");
   });
 
   // Two rows turned together beside three unturned rows, steeply enough that each row's
   // Keys stand closer than half a key apart across the page.
   const unturned = grid(["Q W E R T", "A S D F G", "Z X C V B"]);
-  const steepRows = (r: number, x: number): Labelled[] =>
-    grid(["a1 a2 a3", "b1 b2 b3"], { r, rx: x, ry: 3 }, x).map(([label, key]): Labelled => [
-      label,
-      { ...key, y: key.y + 3 },
-    ]);
+  const steepRows = (r: number, x: number, y = 3, rows = ["a1 a2 a3", "b1 b2 b3"]) =>
+    grid(rows, { r, rx: x, ry: y }, x, y);
   test.each([61, 75, 90])("keeps each row of Keys turned %s° together whole", (r) => {
     expect(labelsInOrder([...unturned, ...steepRows(r, 5.5)])).toBe(
       "Q W E R T A S D F G Z X C V B a1 a2 a3 b1 b2 b3",
@@ -763,25 +761,15 @@ describe("reading order with Keys turned together", () => {
   });
 
   test("keeps rows turned -75° together whole beside the rows they reach into", () => {
-    const rows = grid(["a1 a2", "b1 b2"], { r: -75, rx: 5.5, ry: 2 }, 5.5).map(
-      ([label, key]): Labelled => [label, { ...key, y: key.y + 2 }],
-    );
+    const rows = steepRows(-75, 5.5, 2, ["a1 a2", "b1 b2"]);
     expect(labelsInOrder([...unturned, ...rows])).toBe("Q W E R T A S D F G a1 a2 b1 b2 Z X C V B");
   });
 
   test("reads a Half turned as a whole as written, beside an unturned Half", () => {
-    const layout: LayoutInput = {
-      ...one,
-      keys: [
-        ...grid(["Q W E", "A S D"], { r: 60, rx: 0, ry: 0, half: "left" }),
-        ...grid(["U I O", "J K L"], { half: "right" }, 6),
-      ].map(([, key]) => key),
-    };
-    const keymap = {
-      ...oneKeymap("A"),
-      layers: [{ id: "base", bindings: "Q W E A S D U I O J K L".split(" ") }],
-    };
-    const halves = mount(render(layout, keymap)).querySelectorAll(".chavi-half");
+    const halves = mountLabelled([
+      ...grid(["Q W E", "A S D"], { r: 60, rx: 0, ry: 0, half: "left" }),
+      ...grid(["U I O", "J K L"], { half: "right" }, 6),
+    ]).querySelectorAll(".chavi-half");
     expect([...halves].map((half) => taps(half).join(" "))).toEqual(["Q W E A S D", "U I O J K L"]);
   });
 

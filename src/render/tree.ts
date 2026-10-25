@@ -258,8 +258,7 @@ const keysIn = (rows: KeyCentre[][]): number[] => rows.flat().map((point) => poi
  */
 interface Run {
   keys: number[];
-  group?: number;
-  line?: number;
+  written?: { group: number; line: number };
 }
 
 /**
@@ -283,7 +282,7 @@ function readingOrder(keys: readonly Key[], members: number[]): number[] {
   const runs: Run[] = members.filter((k) => !grouped.has(k)).map((k) => ({ keys: [k] }));
   groups.forEach((group, g) => {
     inRows(asWritten(group)).forEach((row, line) => {
-      runs.push({ keys: row.map((point) => point.k), group: g, line });
+      runs.push({ keys: row.map((point) => point.k), written: { group: g, line } });
     });
   });
   const points = runs.map((run, i): KeyCentre => {
@@ -299,13 +298,17 @@ function readingOrder(keys: readonly Key[], members: number[]): number[] {
 /** A row's runs, left to right, except that rows from one group keep the order they were written in. */
 function inWrittenOrder(runs: Run[]): Run[] {
   const byGroup = new Map<number, Run[]>();
-  for (const run of runs.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0))) {
-    if (run.group === undefined) continue;
-    const lines = byGroup.get(run.group);
-    if (lines === undefined) byGroup.set(run.group, [run]);
+  const written = runs.filter((run) => run.written !== undefined);
+  for (const run of written.toSorted((a, b) => a.written!.line - b.written!.line)) {
+    const lines = byGroup.get(run.written!.group);
+    if (lines === undefined) byGroup.set(run.written!.group, [run]);
     else lines.push(run);
   }
-  return runs.map((run) => (run.group === undefined ? run : byGroup.get(run.group)!.shift()!));
+  // Each group's places in the row are refilled from its own rows, top
+  // first: there are as many of those as places, since both come from `runs`.
+  return runs.map((run) =>
+    run.written === undefined ? run : byGroup.get(run.written.group)!.shift()!,
+  );
 }
 
 /**
@@ -332,7 +335,8 @@ function turnedTogether(keys: readonly Key[], members: number[]): number[][] {
  * a time: each column's Keys are matched, in order from the top, to the rows
  * so far by how little each row has to climb or fall, so a column staggered
  * up or down stays in its rows. Rows are then read from the top by their
- * average height.
+ * average height. A point may stand for a Key or for a whole run of Keys;
+ * `k` says which, and this only orders the points.
  */
 function inRows(points: KeyCentre[]): KeyCentre[][] {
   const columns: KeyCentre[][] = [];
