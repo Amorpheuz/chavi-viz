@@ -6,9 +6,9 @@ import { describe, expect, test } from "vite-plus/test";
 
 import { deserialize, type KleRow } from "../../src/importers/kle.ts";
 import { randomRows } from "../kle-rows.ts";
-import arisu from "../fixtures/via/arisu.json" with { type: "json" };
 import city42 from "../fixtures/via/city42.json" with { type: "json" };
-import kyria from "../fixtures/via/kyria.json" with { type: "json" };
+import dilemmaMax from "../fixtures/via/dilemma_4x6_4.json" with { type: "json" };
+import ensoE from "../fixtures/via/hybrid_enso_e_1_1_0.json" with { type: "json" };
 import scylla from "../fixtures/via/scylla.json" with { type: "json" };
 
 /**
@@ -48,8 +48,8 @@ function placements(rows: KleRow[]): { ours: object[]; theirs: object[] } {
 
 describe("place Keys where KLE does", () => {
   test.each([
-    ["Arisu: rx without ry, ry without rx, ±12°", arisu],
-    ["Kyria: rotated split thumbs", kyria],
+    ["Hybrid Enso-E: rx without ry, ry without rx keeping r, ±10°", ensoE],
+    ["Dilemma Max: rotated split thumbs", dilemmaMax],
     ["City42: eight rotation origins", city42],
     ["Scylla, VIA's own: the cursor reset without rotation", scylla],
   ])("%s", (_, definition) => {
