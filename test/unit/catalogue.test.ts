@@ -9,6 +9,7 @@ import {
   type LayoutInput,
 } from "../../src/index.ts";
 import { issueCodes } from "../../src/issues.ts";
+import { validateWith } from "../../src/validate.ts";
 import { badDocuments, badPairs } from "../corpus/bad.ts";
 
 const pairs = (issues: { code: string; path: string }[]) =>
@@ -31,8 +32,8 @@ function renderPair(layout: unknown, keymap: unknown): ChaviError {
 }
 
 describe("each known-bad document produces exactly its issues", () => {
-  test.each(badDocuments)("$name", ({ doc, issues, valid }) => {
-    const result = validate(doc);
+  test.each(badDocuments)("$name", ({ doc, issues, valid, history }) => {
+    const result = history === undefined ? validate(doc) : validateWith(doc, history);
     expect(result.ok).toBe(valid ?? false);
     expect(pairs(result.issues)).toEqual(issues);
   });

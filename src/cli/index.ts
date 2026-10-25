@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The chavi bin: validates documents and renders a board in scripts and CI.
+// The chavi bin: validates, renders and migrates documents in scripts and CI.
 // It is the one part of the package that may use Node's modules.
 import { readFileSync } from "node:fs";
 import process from "node:process";
@@ -8,6 +8,7 @@ import { parseArgs, type ParseArgsOptionDescriptor } from "node:util";
 import {
   ChaviError,
   check,
+  migrate,
   render,
   validate,
   type Issue,
@@ -199,6 +200,19 @@ function warnings(layout: LayoutInput, keymap: KeymapInput): Issue[] {
   return issues;
 }
 
+function migrateCommand(args: string[]): number {
+  const { values, positionals } = parse("migrate", args, { json: reporting.json });
+  const [file] = positionals;
+  if (positionals.length !== 1 || file === undefined) {
+    throw new UsageError("migrate needs one file.", "chavi migrate");
+  }
+  const result = migrate(read(file));
+  const failed = report(result.issues.map(inFile(file)), reportingFrom(values));
+  if (failed || !result.ok) return 1;
+  process.stdout.write(`${JSON.stringify(result.value, null, 2)}\n`);
+  return 0;
+}
+
 const exitStatus = `Exit status:
   0  no issues, or warnings alone
   1  any error, or any warning with --strict
@@ -212,11 +226,13 @@ const reportingHelp = `  --json                 Print the issues to stderr as on
 
 const help = `Usage: chavi <command> [options]
 
-Validates and renders chavi-viz Layouts and Keymaps.
+Validates, renders and migrates chavi-viz Layouts and Keymaps.
 
 Commands:
   validate <file>...           Validate Layout and Keymap files
   render <layout> <keymap>     Write a Keymap on its Layout as HTML to stdout
+  migrate <file>               Write a Layout or Keymap in the newest format
+                               version to stdout
 
 Run chavi <command> --help for a command's options.
 
@@ -255,6 +271,24 @@ ${reportingHelp}
 
 ${exitStatus}`,
     run: renderCommand,
+  },
+  migrate: {
+    help: `Usage: chavi migrate [--json] <file>
+
+Upgrades a Layout or Keymap file to the newest format version and writes it
+to stdout, leaving the file alone. Only what each version changed is
+rewritten, with "version" and any chavi-viz "$schema": shorthand, field order
+and unknown fields are kept. A file already in the newest version comes out
+with the same fields, indented by two spaces. Nothing is written when its
+"kind" or "version" has an error; run chavi validate to check the rest.
+
+Options:
+  --json                 Print the issues to stderr as one JSON array instead,
+                         each issue with the file it was found in
+  -h, --help             Show this help
+
+${exitStatus}`,
+    run: migrateCommand,
   },
 };
 

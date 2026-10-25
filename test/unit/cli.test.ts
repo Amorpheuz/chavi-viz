@@ -224,6 +224,49 @@ describe("chavi render", () => {
   });
 });
 
+describe("chavi migrate", () => {
+  // Version 1 is the only format version, so a document is already the
+  // newest; test/unit/migrate.test.ts proves an upgrade through a step that
+  // exists only in tests.
+  test("prints the document to stdout as written: shorthand, field order and unknown fields", () => {
+    const doc = { ...keymap, colour: "red", layers: [{ bindings: { a: "A" }, id: "base" }] };
+    expect(chavi("migrate", writeDocument("shorthand.keymap.json", doc))).toEqual({
+      status: 0,
+      stdout: `${JSON.stringify(doc, null, 2)}\n`,
+      stderr: "",
+    });
+  });
+
+  test("a version it can't read writes nothing, and its issue goes to stderr", () => {
+    const newer = { ...layout, version: 2 };
+    const path = writeDocument("newer.layout.json", newer);
+    expect(chavi("migrate", path)).toEqual({
+      status: 1,
+      stdout: "",
+      stderr: `${path}#/version  error  unsupported-version  ${validateMessage(newer)}\n`,
+    });
+  });
+
+  test("--json prints the issues array instead, each issue naming its file", () => {
+    const newer = { ...layout, version: 2 };
+    const path = writeDocument("newer.layout.json", newer);
+    const { status, stdout, stderr } = chavi("migrate", "--json", path);
+    expect({ status, stdout, issues: JSON.parse(stderr) as unknown }).toEqual({
+      status: 1,
+      stdout: "",
+      issues: [
+        {
+          file: path,
+          severity: "error",
+          code: "unsupported-version",
+          path: "/version",
+          message: validateMessage(newer),
+        },
+      ],
+    });
+  });
+});
+
 describe("when chavi can't run", () => {
   test("an unknown command exits 2 and points at the help", () => {
     expect(chavi("lint", "a.json")).toEqual({
@@ -253,6 +296,14 @@ describe("when chavi can't run", () => {
       stdout: "",
       stderr:
         "chavi: render needs a Layout file and a Keymap file, in that order. Run chavi render --help for usage.\n",
+    });
+  });
+
+  test("migrate with anything but one file exits 2", () => {
+    expect(chavi("migrate", "a.layout.json", "b.layout.json")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: "chavi: migrate needs one file. Run chavi migrate --help for usage.\n",
     });
   });
 
@@ -297,6 +348,7 @@ describe("chavi --help", () => {
     expect(stdout).toMatch(/^Usage: chavi <command> \[options\]\n/);
     expect(stdout).toContain("  validate <file>...");
     expect(stdout).toContain("  render <layout> <keymap>");
+    expect(stdout).toContain("  migrate <file>");
   });
 
   test("chavi alone prints the help to stderr and exits 2", () => {
@@ -308,6 +360,7 @@ describe("chavi --help", () => {
   test.each([
     ["validate", "Usage: chavi validate [--json] [--strict] <file>...\n"],
     ["render", "Usage: chavi render [options] <layout> <keymap>\n"],
+    ["migrate", "Usage: chavi migrate [--json] <file>\n"],
   ])("chavi %s --help shows the command's argument shape", (command, usage) => {
     const { status, stdout, stderr } = chavi(command, "--help");
     expect({ status, stderr }).toEqual({ status: 0, stderr: "" });

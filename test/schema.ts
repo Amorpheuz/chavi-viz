@@ -41,9 +41,17 @@ export const crossReferences: ReadonlySet<IssueCode> = new Set([
 
 /**
  * Warnings the schema treats as errors: it rejects unknown fields and lists
- * only known values, so an editor underlines a typo.
+ * only known values, so an editor underlines a typo. Each version's schema
+ * fits only that version, so an older document fits its own, never the
+ * newest. Only version 1 ships a schema, so every document is judged by it,
+ * and an outdated one is rejected; once another version ships one,
+ * schemaVerdict must pick the schema of the version a document is written in.
  */
-const rejectedBySchema: ReadonlySet<IssueCode> = new Set(["unknown-field", "unknown-value"]);
+const rejectedBySchema: ReadonlySet<IssueCode> = new Set([
+  "unknown-field",
+  "unknown-value",
+  "outdated-version",
+]);
 
 /** Whether the schema should accept a document, judging by the issues validate found in it. */
 export function validatorVerdict(issues: readonly Issue[]): boolean {
