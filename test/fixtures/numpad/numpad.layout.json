@@ -1,4 +1,5 @@
 {
+  "$schema": "https://chavi.amorpheuz.dev/schema/v1/layout.json",
   "kind": "layout",
   "version": 1,
   "id": "numpad",

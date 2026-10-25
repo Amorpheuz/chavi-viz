@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chavi.amorpheuz.dev/schema/v1/keymap.json",
+  "title": "chavi-viz Keymap, format version 1",
+  "description": "An ordered set of named Layers placed on one Layout. This schema checks the document's own shape. Unique ids, Layers and Roles that a Binding names, and whether the Keymap fits its Layout, are checked by chavi-viz's validate and check, which also warn of things that are legal but probably wrong.",
+  "type": "object",
+  "required": ["kind", "version", "id", "layout", "layers"],
+  "properties": {
+    "$schema": {
+      "description": "The schema this document is written against, for editors.",
+      "type": "string"
+    },
+    "kind": { "description": "The kind of document.", "const": "keymap" },
+    "version": { "description": "The format version this document is written in.", "const": 1 },
+    "id": {
+      "description": "The Keymap's id, the root of the board's anchors.",
+      "$ref": "#/$defs/id"
+    },
+    "name": { "description": "The Keymap's name, shown in the board's heading.", "type": "string" },
+    "layout": {
+      "description": "The id of the Layout this Keymap is placed on.",
+      "$ref": "#/$defs/id"
+    },
+    "roles": {
+      "description": "The Roles a Binding may have, in the order the Legend shows them.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/role" }
+    },
+    "layers": {
+      "description": "Every Layer, the base first.",
+      "type": "array",
+      "minItems": 1,
+      "prefixItems": [{ "$ref": "#/$defs/baseLayer" }],
+      "items": { "$ref": "#/$defs/layer" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "description": "Non-empty, with no whitespace, since ids become anchors.",
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "role": {
+      "description": "An owner-defined category, such as modifier or navigation, that styling and the Legend select on.",
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": {
+        "id": {
+          "description": "The Role's id, unique among the Roles, which a Binding's \"role\" names.",
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "description": "The text the Legend shows for the Role.",
+          "type": "string",
+          "minLength": 1
+        },
+        "match": {
+          "description": "Labels that give a Binding this Role when it shows one of them first and has no \"role\" of its own. The first Role to list a Label takes it.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "layer": {
+      "description": "One named, complete assignment of a Binding to every Key of the Layout.",
+      "type": "object",
+      "required": ["id", "bindings"],
+      "properties": {
+        "id": { "description": "The Layer's id, unique among the Layers.", "$ref": "#/$defs/id" },
+        "name": {
+          "description": "The Layer's name, shown on its tab. Defaults to its id.",
+          "type": "string"
+        },
+        "bindings": {
+          "description": "A Binding for each Key: a list in the Layout's Key order, or an object keyed by Key id. Keys a keyed Layer leaves out are transparent.",
+          "type": ["array", "object"],
+          "items": { "$ref": "#/$defs/binding" },
+          "additionalProperties": { "$ref": "#/$defs/binding" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "baseLayer": {
+      "description": "The base Layer, which has nothing below it, so none of its Bindings is transparent.",
+      "$ref": "#/$defs/layer",
+      "type": "object",
+      "properties": {
+        "bindings": {
+          "type": ["array", "object"],
+          "items": { "not": { "type": "null" } },
+          "additionalProperties": { "not": { "type": "null" } }
+        }
+      }
+    },
+    "binding": {
+      "description": "What the Key does on this Layer: a Label, null for transparent, { \"none\": true } for nothing, or an object with a tap, a hold or both.",
+      "anyOf": [
+        { "description": "A Label for a tap.", "type": "string" },
+        { "description": "Transparent: the Layer below shows through.", "type": "null" },
+        {
+          "type": "object",
+          "if": { "required": ["none"] },
+          "then": { "$ref": "#/$defs/none" },
+          "else": { "$ref": "#/$defs/tapHold" }
+        }
+      ]
+    },
+    "none": {
+      "description": "A Key that does nothing.",
+      "type": "object",
+      "required": ["none"],
+      "properties": { "none": { "const": true } },
+      "additionalProperties": false
+    },
+    "tapHold": {
+      "description": "A tap, a hold or both.",
+      "type": "object",
+      "anyOf": [{ "required": ["tap"] }, { "required": ["hold"] }],
+      "properties": {
+        "tap": {
+          "description": "What a tap does: a Label, or a Layer action.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/layerTap" }]
+        },
+        "hold": {
+          "description": "What a hold does: a modifier's Label, or a Layer kept on while the Key is held.",
+          "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/layerHold" }]
+        },
+        "role": {
+          "description": "The id of the Binding's Role, one the Keymap declares in \"roles\".",
+          "type": "string"
+        },
+        "name": {
+          "description": "A spoken name for the tap's Label, for when the symbol reads badly aloud.",
+          "type": "string"
+        },
+        "code": {
+          "description": "The firmware code an Importer wrote the Binding from. Nothing renders it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "layerTap": {
+      "description": "A tap that changes Layer.",
+      "type": "object",
+      "required": ["layer", "mode"],
+      "properties": {
+        "layer": { "description": "The id of the Layer it changes to.", "$ref": "#/$defs/id" },
+        "mode": {
+          "description": "\"toggle\" turns the Layer on or off, \"to\" switches to it, and \"oneshot\" turns it on for one key.",
+          "enum": ["toggle", "to", "oneshot"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "layerHold": {
+      "description": "A Layer kept on while the Key is held.",
+      "type": "object",
+      "required": ["layer"],
+      "properties": {
+        "layer": { "description": "The id of the Layer held on.", "$ref": "#/$defs/id" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

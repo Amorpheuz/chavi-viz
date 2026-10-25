@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chavi.amorpheuz.dev/schema/v1/layout.json",
+  "title": "chavi-viz Layout, format version 1",
+  "description": "The physical geometry of one build of a keyboard: its Keys in a fixed order, placed in key units. This schema checks the document's own shape. Unique Key ids, and whether a Keymap fits this Layout, are checked by chavi-viz's validate and check, which also warn of things that are legal but probably wrong.",
+  "type": "object",
+  "required": ["kind", "version", "id", "keys"],
+  "properties": {
+    "$schema": {
+      "description": "The schema this document is written against, for editors.",
+      "type": "string"
+    },
+    "kind": { "description": "The kind of document.", "const": "layout" },
+    "version": { "description": "The format version this document is written in.", "const": 1 },
+    "id": {
+      "description": "The Layout's id, which a Keymap names in its \"layout\".",
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "description": "The keyboard's name, shown in the board's heading.",
+      "type": "string"
+    },
+    "keys": {
+      "description": "Every Key, in a fixed order. A list of Bindings follows this order.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/key" },
+      "if": { "contains": { "type": "object", "required": ["half"] } },
+      "then": { "items": { "type": "object", "required": ["half"] } }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "description": "Non-empty, with no whitespace, since ids become anchors.",
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "offset": { "description": "A number of key units.", "type": "number" },
+    "size": {
+      "description": "A number of key units, above 0.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "key": {
+      "description": "One physical key: a rectangle, or two overlapping rectangles for an ISO Enter, placed and rotated in key units.",
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": {
+          "description": "Distance from the Layout's left edge, in key units.",
+          "$ref": "#/$defs/offset"
+        },
+        "y": {
+          "description": "Distance from the Layout's top edge, in key units.",
+          "$ref": "#/$defs/offset"
+        },
+        "w": { "description": "The width, in key units.", "$ref": "#/$defs/size", "default": 1 },
+        "h": { "description": "The height, in key units.", "$ref": "#/$defs/size", "default": 1 },
+        "r": {
+          "description": "The rotation in degrees, clockwise about (rx, ry).",
+          "type": "number",
+          "default": 0
+        },
+        "rx": {
+          "description": "The x of the point the Key turns about, in key units. Required when r isn't 0.",
+          "$ref": "#/$defs/offset"
+        },
+        "ry": {
+          "description": "The y of the point the Key turns about, in key units. Required when r isn't 0.",
+          "$ref": "#/$defs/offset"
+        },
+        "x2": {
+          "description": "A second rectangle's left edge, from the Key's, in key units, as KLE writes an ISO Enter. Defaults to 0 once any of x2, y2, w2 and h2 is given.",
+          "$ref": "#/$defs/offset"
+        },
+        "y2": {
+          "description": "A second rectangle's top edge, from the Key's, in key units. Defaults to 0 once any of x2, y2, w2 and h2 is given.",
+          "$ref": "#/$defs/offset"
+        },
+        "w2": {
+          "description": "A second rectangle's width, in key units. Defaults to the Key's w once any of x2, y2, w2 and h2 is given.",
+          "$ref": "#/$defs/size"
+        },
+        "h2": {
+          "description": "A second rectangle's height, in key units. Defaults to the Key's h once any of x2, y2, w2 and h2 is given.",
+          "$ref": "#/$defs/size"
+        },
+        "half": {
+          "description": "The side of a split keyboard the Key sits on. Once one Key names a Half, every Key does.",
+          "enum": ["left", "right"]
+        },
+        "id": {
+          "description": "An id unique within the Layout, which keyed Bindings name the Key by. Non-empty; it may hold spaces.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "if": { "required": ["r"], "properties": { "r": { "not": { "const": 0 } } } },
+      "then": { "required": ["rx", "ry"] }
+    }
+  }
+}

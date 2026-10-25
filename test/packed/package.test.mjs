@@ -57,6 +57,16 @@ test("base.css resolves", () => {
   assert.match(css, /\.chavi-key\s*\{/);
 });
 
+// Each schema resolves at its versioned path and is the schema for its kind.
+test("both schema files resolve", () => {
+  for (const kind of ["layout", "keymap"]) {
+    const path = fileURLToPath(import.meta.resolve(`chavi-viz/schema/v1/${kind}.json`));
+    const schema = JSON.parse(readFileSync(path, "utf8"));
+    assert.equal(schema.$id, `https://chavi.amorpheuz.dev/schema/v1/${kind}.json`);
+    assert.equal(schema.properties.kind.const, kind);
+  }
+});
+
 test("the manifest is exported", () => {
   assert.equal(manifest.name, "chavi-viz");
 });
@@ -66,7 +76,8 @@ test("the manifest is exported", () => {
 // and Vial definitions are JSON with no licence text, so the GPL check below
 // can't see them. Widen it by exact file name as the package grows (base.css,
 // schema/v1/layout.json, …), never with a pattern like `.+\.json`.
-const shipped = /^(package\.json|LICENSE|README\.md|dist[\\/].+\.(js|d\.ts)|dist[\\/]base\.css)$/;
+const shipped =
+  /^(package\.json|LICENSE|README\.md|dist[\\/].+\.(js|d\.ts)|dist[\\/]base\.css|schema[\\/]v1[\\/](layout|keymap)\.json)$/;
 
 test("the tarball holds only what the package ships", () => {
   assert.deepEqual(

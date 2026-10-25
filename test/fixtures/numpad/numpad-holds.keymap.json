@@ -1,4 +1,5 @@
 {
+  "$schema": "https://chavi.amorpheuz.dev/schema/v1/keymap.json",
   "kind": "keymap",
   "version": 1,
   "id": "numpad-holds",

@@ -109,14 +109,16 @@ export default defineConfig({
           name: "unit",
           include: ["test/unit/**/*.test.ts"],
           environment: "node",
+          setupFiles: ["test/schema.setup.ts"],
         },
       },
       {
         // Pre-bundled up front, so Vite never reloads a test run to add them.
-        optimizeDeps: { include: ["axe-core", "vite-plus/test/browser"] },
+        optimizeDeps: { include: ["ajv/dist/2020.js", "axe-core", "vite-plus/test/browser"] },
         test: {
           name: "browser",
           include: ["test/browser/**/*.test.ts"],
+          setupFiles: ["test/schema.setup.ts"],
           browser: {
             enabled: true,
             headless: true,
