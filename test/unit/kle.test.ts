@@ -71,6 +71,9 @@ describe("refuse what KLE refuses", () => {
   test.each([
     ["rotation after a row's first Key", [["a", { r: 10 }, "b"]]],
     ["metadata after the first row", [["a"], { name: "late" }]],
+    ["a row that is neither a list nor metadata", [["a"], "b"]],
+    ["a first row that is text", ["Pair", ["a"]]],
+    ["a first row that is null", [null, ["a"]]],
   ])("%s", (_, rows) => {
     expect(() => oracle(rows)).toThrow();
     expect(() => deserialize(rows)).toThrow();
@@ -79,4 +82,15 @@ describe("refuse what KLE refuses", () => {
   test("metadata as the first row is skipped", () => {
     expect(deserialize([{ name: "Pair" }, ["a", "b"]]).map(({ text }) => text)).toEqual(["a", "b"]);
   });
+});
+
+// KLE reads any item in a row that isn't a Key as an object of changes, so
+// one with none of the fields changes nothing.
+test("ignore items in a row that are neither Keys nor changes, as KLE does", () => {
+  const { ours, theirs } = placements([
+    ["a", 7, "b", true],
+    [["c"], "d"],
+  ] as KleRow[]);
+  expect(ours).toHaveLength(3);
+  expect(ours).toEqual(theirs);
 });

@@ -20,7 +20,7 @@ function seededRandom(seed: number): () => number {
  * A layout of up to eight rows. A row may open by turning, moving the
  * rotation origin, or both, with `r`, `rx` and `ry` each written alone or
  * together, so rotation groups start, carry on and end, with origins on
- * either side of the board's edge. Any Key may be led by an `x`/`y` offset,
+ * either side of zero. Any Key may be led by an `x`/`y` offset,
  * a size, or an ISO Enter's second rectangle. Values fall on tenths as well
  * as quarters, so the sums don't come out round.
  */

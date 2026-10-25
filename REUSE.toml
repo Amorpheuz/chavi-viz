@@ -15,10 +15,11 @@ SPDX-License-Identifier = "MIT"
 #   hybrid_enso_e_1_1_0.json  v3/cipulot/hybrid_enso_e/hybrid_enso_e_1_1_0.json
 #   scylla.json               v3/bastardkb/scylla/scylla.json
 #
-# Each was first committed there after that repo added its LICENSE on
-# 2022-07-11, so none rests on content contributed before the licence. They
-# are test input only and never ship: the npm `files` allowlist leaves test/
-# out, and the packed suite checks it.
+# Each entered that repo after it added its LICENSE on 2022-07-11, with no
+# earlier file for the same board, so none rests on content contributed
+# while the repo said it was unlicensed. They are test input only and never
+# ship: the npm `files` allowlist leaves test/ out, and the packed suite
+# checks it.
 [[annotations]]
 path = "test/fixtures/via/*.json"
 precedence = "override"

@@ -48,10 +48,12 @@ export interface KleKey {
  * a rotation group: the cursor moves to the rotation origin, keeping
  * whichever of `rx` and `ry` the group didn't set, and each later row starts
  * at its `rx`. As KLE requires, rotation may change only before a row's
- * first Key, and only the first row may be something other than a list:
- * KLE's metadata, which is skipped. Anything else throws.
+ * first Key, and every row is a list except that the first may be an object
+ * of KLE's metadata, which is skipped. Breaking either rule throws. Any item
+ * in a row that isn't a Key is read as an object of changes, as KLE reads
+ * it, so one with none of the fields changes nothing.
  */
-export function deserialize(rows: readonly (KleRow | object)[]): KleKey[] {
+export function deserialize(rows: readonly unknown[]): KleKey[] {
   const keys: KleKey[] = [];
   let x = 0;
   let y = 0;
@@ -67,7 +69,9 @@ export function deserialize(rows: readonly (KleRow | object)[]): KleKey[] {
 
   for (const [rowIndex, row] of rows.entries()) {
     if (!Array.isArray(row)) {
-      if (rowIndex > 0) throw new Error("KLE allows metadata only as the first row.");
+      if (rowIndex > 0 || typeof row !== "object" || row === null) {
+        throw new Error("KLE rows are lists, except that the first may be metadata.");
+      }
       continue;
     }
     for (const [index, item] of (row as KleRow).entries()) {
