@@ -339,14 +339,14 @@ export const badDocuments: BadDocument[] = [
     ],
   },
   {
-    name: "a Layer tap with a bad Layer and modes",
+    name: "a Layer tap with a bad Layer and mode",
     doc: {
       ...keymap,
       layers: [
         {
           id: "base",
           bindings: [
-            { tap: { layer: 1, mode: "momentary" } },
+            { tap: { layer: 1, mode: "toggle" } },
             { tap: { layer: "my layer", mode: 2 }, hold: { layer: "" } },
           ],
         },
@@ -354,7 +354,6 @@ export const badDocuments: BadDocument[] = [
     },
     issues: [
       ["invalid-type", "/layers/0/bindings/0/tap/layer"],
-      ["invalid-value", "/layers/0/bindings/0/tap/mode"],
       ["invalid-value", "/layers/0/bindings/1/tap/layer"],
       ["invalid-type", "/layers/0/bindings/1/tap/mode"],
       ["invalid-value", "/layers/0/bindings/1/hold/layer"],
@@ -497,6 +496,93 @@ export const badDocuments: BadDocument[] = [
     valid: true,
   },
   {
+    name: "unknown fields on a Layout and its Keys, one needing escape",
+    doc: {
+      ...layout,
+      $schema: "https://chavi.amorpheuz.dev/schema/v1/layout.json",
+      colour: "red",
+      keys: [
+        { x: 0, y: 0, legend: "A", "a/b": 1 },
+        { x: 1, y: 0 },
+      ],
+    },
+    issues: [
+      ["unknown-field", "/colour"],
+      ["unknown-field", "/keys/0/legend"],
+      ["unknown-field", "/keys/0/a~1b"],
+    ],
+    valid: true,
+  },
+  {
+    name: "unknown fields on a Keymap, its Roles, Layers, Bindings and Layer actions",
+    doc: {
+      ...keymap,
+      theme: "ink",
+      roles: [{ id: "mod", label: "Modifier", colour: "red" }],
+      layers: [
+        {
+          id: "base",
+          hidden: false,
+          bindings: [
+            { tap: "A", tapTerm: 200 },
+            { tap: { layer: "fn", mode: "toggle", count: 2 }, hold: { layer: "fn", delay: 1 } },
+          ],
+        },
+        { id: "fn", bindings: { a: { none: true, reason: "unused" } } },
+      ],
+    },
+    issues: [
+      ["unknown-field", "/theme"],
+      ["unknown-field", "/roles/0/colour"],
+      ["unknown-field", "/layers/0/hidden"],
+      ["unknown-field", "/layers/0/bindings/0/tapTerm"],
+      ["unknown-field", "/layers/0/bindings/1/tap/count"],
+      ["unknown-field", "/layers/0/bindings/1/hold/delay"],
+      ["unknown-field", "/layers/1/bindings/a/reason"],
+    ],
+    valid: true,
+  },
+  {
+    name: "a $schema that isn't a string",
+    doc: { ...layout, $schema: 1 },
+    issues: [["invalid-type", "/$schema"]],
+  },
+  {
+    name: "a Layer action in a mode this package doesn't know",
+    doc: {
+      ...keymap,
+      layers: [
+        { id: "base", bindings: ["A", { tap: { layer: "fn", mode: "momentary" } }] },
+        { id: "fn", bindings: ["F1", "F2"] },
+      ],
+    },
+    issues: [["unknown-value", "/layers/0/bindings/1/tap/mode"]],
+    valid: true,
+  },
+  {
+    name: "Layers no Key reaches, one reaching only itself and one reached only from it",
+    doc: {
+      ...keymap,
+      layers: [
+        { id: "base", bindings: ["A", { tap: "B", hold: { layer: "nav" } }] },
+        { id: "nav", bindings: [null, null] },
+        {
+          id: "fn",
+          bindings: [
+            { tap: { layer: "fn", mode: "toggle" } },
+            { tap: { layer: "media", mode: "to" } },
+          ],
+        },
+        { id: "media", bindings: [{ tap: { layer: "base", mode: "to" } }, null] },
+      ],
+    },
+    issues: [
+      ["unreachable-layer", "/layers/2"],
+      ["unreachable-layer", "/layers/3"],
+    ],
+    valid: true,
+  },
+  {
     name: "two Layers with one id",
     doc: {
       ...keymap,
@@ -534,7 +620,7 @@ export const badPairs: BadPair[] = [
     keymap: {
       ...keymap,
       layers: [
-        { id: "base", bindings: ["A", "B"] },
+        { id: "base", bindings: ["A", { tap: "B", hold: { layer: "fn" } }] },
         { id: "fn", bindings: { a: "F1", z: "F2" } },
       ],
     },

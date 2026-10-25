@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { ChaviError, render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
+import {
+  ChaviError,
+  render,
+  validate,
+  type BindingInput,
+  type KeymapInput,
+  type LayoutInput,
+} from "../../src/index.ts";
 import { iso, numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
 import { goldenPage } from "../golden/page.ts";
 
@@ -68,6 +75,41 @@ describe("render", () => {
       roles: [{ id: "mod", label: "Modifier", match: ["Ctrl"] }],
     };
     expect(render(numpad.layout, keymap)).toMatch(/^<section class="chavi"/);
+  });
+
+  test.each([
+    ["an unknown field", { ...numpad.keymap, colour: "red" }],
+    [
+      "an unknown value",
+      {
+        ...numpad.keymap,
+        layers: [
+          {
+            id: "base",
+            bindings: [
+              { tap: { layer: "base", mode: "momentary" } },
+              ...(numpad.keymap.layers[0]!.bindings as BindingInput[]).slice(1),
+            ],
+          },
+        ],
+      },
+    ],
+    [
+      "a Layer no Key reaches",
+      { ...numpad.keymap, layers: [...numpad.keymap.layers, { id: "fn", bindings: {} }] },
+    ],
+  ])("renders past %s, and the warning never stops it", (_, keymap) => {
+    expect(validate(keymap).issues.map(({ severity }) => severity)).toEqual(["warning"]);
+    expect(render(numpad.layout, keymap as KeymapInput)).toMatch(/^<section class="chavi"/);
+  });
+
+  test("fails on a newer major version", () => {
+    const keymap = { ...numpad.keymap, version: 2 } as unknown as KeymapInput;
+    const error = captureError(() => render(numpad.layout, keymap)) as ChaviError;
+    expect(error).toBeInstanceOf(ChaviError);
+    expect(error.issues.map(({ document, code, path }) => [document, code, path])).toEqual([
+      ["keymap", "unsupported-version", "/version"],
+    ]);
   });
 });
 

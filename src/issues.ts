@@ -19,6 +19,9 @@ export const issueCodes = [
   "conflicting-field",
   "unknown-role",
   "unused-match",
+  "unknown-field",
+  "unknown-value",
+  "unreachable-layer",
 ] as const;
 
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */

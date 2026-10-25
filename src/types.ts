@@ -85,6 +85,8 @@ export interface Key {
  * matches its Bindings to Keys.
  */
 export interface LayoutInput {
+  /** The JSON Schema the document is written against, for editors. Never read. */
+  $schema?: string;
   kind: "layout";
   /** The format's major version. */
   version: 1;
@@ -229,6 +231,8 @@ export interface Layer {
  * The first Layer is the base.
  */
 export interface KeymapInput {
+  /** The JSON Schema the document is written against, for editors. Never read. */
+  $schema?: string;
   kind: "keymap";
   /** The format's major version. */
   version: 1;

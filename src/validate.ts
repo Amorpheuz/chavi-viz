@@ -26,8 +26,11 @@ const currentVersion = 1;
 /**
  * Checks one document's own shape, switching on its `kind`. It never throws:
  * every problem comes back as an issue. A Layout comes back with its
- * defaults applied; a Keymap comes back as written, and {@link check} joins
- * it to its Layout.
+ * defaults applied; a Keymap comes back as written, but for a Layer action
+ * in a mode this package doesn't know, which becomes its Layer's name as a
+ * plain Label. {@link check} joins it to its Layout. Either leaves out any
+ * field it doesn't know, with an `unknown-field` warning, since a newer
+ * package may have written it.
  */
 export function validate(doc: unknown): Result<Layout | KeymapInput> {
   const issues = new Issues();
@@ -35,6 +38,98 @@ export function validate(doc: unknown): Result<Layout | KeymapInput> {
   return value === undefined || issues.failed
     ? { ok: false, issues: issues.list }
     : { ok: true, value, issues: issues.list };
+}
+
+/**
+ * Reads one field's written value. It returns the value, checked, or
+ * reports what is wrong with it and returns undefined. `field` is the
+ * field's name, for messages, and `at` the pointer to its value.
+ */
+type Reader<T> = (value: unknown, at: string, field: string, issues: Issues) => T | undefined;
+
+/**
+ * One row of an object's field table: how the field's value is read, and
+ * what leaving the field out means. A required field left out is a
+ * missing-field error; a field with a default reads as its default.
+ */
+type Field<T> =
+  | { rule: "required"; read: Reader<T>; missing: (field: string) => string }
+  | { rule: "optional"; read: Reader<T> }
+  | { rule: "default"; read: Reader<T>; fallback: T };
+
+/** Every field an object may have, in the order they are read. */
+type Table = Record<string, Field<unknown>>;
+
+/** A table's fields once read. Only an optional field may be left without a value. */
+type Values<T extends Table> = {
+  [K in keyof T]: T[K] extends { read: Reader<infer V> }
+    ? T[K] extends { rule: "optional" }
+      ? V | undefined
+      : V
+    : never;
+};
+
+/** An object read by its table; when a field has an error, only the others have values. */
+type ReadObject<T extends Table> =
+  | { ok: true; values: Values<T> }
+  | { ok: false; values: Partial<Values<T>> };
+
+const required = <T>(
+  read: Reader<T>,
+  missing = (field: string) => `"${field}" is required.`,
+): Field<T> & { rule: "required" } => ({ rule: "required", read, missing });
+
+const optional = <T>(read: Reader<T>): Field<T> & { rule: "optional" } => ({
+  rule: "optional",
+  read,
+});
+
+const withDefault = <T>(read: Reader<T>, fallback: T): Field<T> & { rule: "default" } => ({
+  rule: "default",
+  read,
+  fallback,
+});
+
+/**
+ * Reads an object by its field table, one field at a time in the table's
+ * order. A field the table doesn't list is an `unknown-field` warning and
+ * is left out of the values: a later format version may have added it.
+ * `what` names the object in that warning, such as "A Key".
+ */
+function readFields<T extends Table>(
+  object: Fields,
+  table: T,
+  path: string,
+  what: string,
+  issues: Issues,
+): ReadObject<T> {
+  for (const [field, value] of Object.entries(object)) {
+    if (value === undefined || Object.hasOwn(table, field)) continue;
+    issues.warning(
+      "unknown-field",
+      `${path}/${pointerToken(field)}`,
+      `${what} has no field "${field}", so it is left out. Check its spelling, or update chavi-viz if a newer version added it.`,
+    );
+  }
+  const values: Fields = {};
+  let ok = true;
+  for (const [field, rule] of Object.entries(table)) {
+    const value = object[field];
+    const at = `${path}/${pointerToken(field)}`;
+    if (value === undefined) {
+      if (rule.rule === "required") {
+        issues.error("missing-field", at, rule.missing(field));
+        ok = false;
+      } else if (rule.rule === "default") {
+        values[field] = rule.fallback;
+      }
+      continue;
+    }
+    const read = rule.read(value, at, field, issues);
+    if (read === undefined) ok = false;
+    else values[field] = read;
+  }
+  return { ok, values } as ReadObject<T>;
 }
 
 function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | undefined {
@@ -60,55 +155,7 @@ function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | unde
     return undefined;
   }
   if (!readVersion(doc, issues)) return undefined;
-
-  const id = readId(doc, "id", "", issues);
-  const name = readOptionalString(doc, "name", "", issues);
-  const named = name === undefined ? {} : { name };
-
-  if (kind === "layout") {
-    const keyIds = new Set<string>();
-    const written = readList(doc, "keys", "", issues);
-    const keys = written?.map((key, i) => readKey(key, `/keys/${i}`, keyIds, issues));
-    if (written !== undefined) checkSplit(written, issues);
-    if (id === undefined || keys === undefined || keys.includes(undefined)) return undefined;
-    return { kind, version: 1, id, ...named, keys: keys as Key[] };
-  }
-
-  const layout = readId(doc, "layout", "", issues);
-  // Roles are read first, so each Binding's role is checked as it is read.
-  const roleIds = new Set<string>();
-  const roles = doc.roles === undefined ? [] : readRoles(doc.roles, roleIds, issues);
-  const seen = new Set<string>();
-  const references: LayerReference[] = [];
-  const layers = readList(doc, "layers", "", issues)?.map((layer, i) =>
-    readLayer(layer, `/layers/${i}`, seen, { isBase: i === 0, issues, references, roleIds }),
-  );
-  // A Binding may name a Layer that comes after its own, so references are
-  // checked once every Layer has been read.
-  for (const { layer, path } of references) {
-    if (!seen.has(layer))
-      issues.error("unknown-layer", path, `No Layer in the Keymap has the id "${layer}".`);
-  }
-  if (
-    id === undefined ||
-    layout === undefined ||
-    roles === undefined ||
-    layers === undefined ||
-    layers.includes(undefined)
-  ) {
-    return undefined;
-  }
-  // A match is judged against Bindings that are all valid, or not at all.
-  if (!issues.failed) checkMatches(roles, layers as LayerInput[], issues);
-  return {
-    kind,
-    version: 1,
-    id,
-    ...named,
-    layout,
-    ...(doc.roles === undefined ? {} : { roles }),
-    layers: layers as LayerInput[],
-  };
+  return kind === "layout" ? readLayout(doc, issues) : readKeymap(doc, issues);
 }
 
 /** False when the rest of the document can't be read. */
@@ -135,49 +182,145 @@ function readVersion(doc: Fields, issues: Issues): boolean {
   return true;
 }
 
+/**
+ * Any value, for `kind` and `version`, which are already read: the rest of
+ * a document depends on them. Listing them keeps them from being unknown.
+ */
+const alreadyRead = optional((value: unknown) => value);
+
+/** The fields every document has. */
+const documentFields = {
+  $schema: optional(asString),
+  kind: alreadyRead,
+  version: alreadyRead,
+  id: required(asId),
+  name: optional(asString),
+};
+
+function readLayout(doc: Fields, issues: Issues): Layout | undefined {
+  const keyIds = new Set<string>();
+  const read = readFields(
+    doc,
+    {
+      ...documentFields,
+      keys: required(asList((key, at) => readKey(key, at, keyIds, issues), { nonEmpty: true })),
+    },
+    "",
+    "A Layout",
+    issues,
+  );
+  if (Array.isArray(doc.keys)) checkSplit(doc.keys, issues);
+  if (!read.ok) return undefined;
+  const { id, name, keys } = read.values;
+  return { kind: "layout", version: 1, id, ...(name === undefined ? {} : { name }), keys };
+}
+
+function readKeymap(doc: Fields, issues: Issues): KeymapInput | undefined {
+  const roleIds = new Set<string>();
+  const layerIds = new Set<string>();
+  const references: LayerReference[] = [];
+  const read = readFields(
+    doc,
+    {
+      ...documentFields,
+      layout: required(asId),
+      // Roles are read before Layers, so each Binding's role is checked as it is read.
+      roles: optional(asList((role, at) => readRole(role, at, roleIds, issues))),
+      layers: required(
+        asList(
+          (layer, at, _issues, i) =>
+            readLayer(layer, at, layerIds, { layerIndex: i, issues, references, roleIds }),
+          { nonEmpty: true },
+        ),
+      ),
+    },
+    "",
+    "A Keymap",
+    issues,
+  );
+  // A Binding may name a Layer that comes after its own, so references are
+  // checked once every Layer has been read.
+  for (const { layer, path } of references) {
+    if (!layerIds.has(layer))
+      issues.error("unknown-layer", path, `No Layer in the Keymap has the id "${layer}".`);
+  }
+  // A match and a Layer's reach are judged on Bindings that are all valid, or not at all.
+  if (!read.ok || issues.failed) return undefined;
+
+  const { id, name, layout, roles } = read.values;
+  const names = new Map(read.values.layers.map((layer) => [layer.id, layer.name ?? layer.id]));
+  const layers = read.values.layers.map((layer): LayerInput => ({
+    ...layer,
+    bindings: shownBindings(layer.bindings, names),
+  }));
+  checkMatches(roles ?? [], layers, issues);
+  checkReach(layers, references, issues);
+  return {
+    kind: "keymap",
+    version: 1,
+    id,
+    ...(name === undefined ? {} : { name }),
+    layout,
+    ...(roles === undefined ? {} : { roles }),
+    layers,
+  };
+}
+
+/** A required number of key units, as a Key's `x` and `y` are. */
+const keyCoordinate = required(asNumber(), (field) => `A Key needs "${field}", in key units.`);
+
+/** The fields of a second rectangle, as KLE writes an ISO Enter. */
+const secondRectangleFields = ["x2", "y2", "w2", "h2"] as const;
+
 function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues): Key | undefined {
   if (!isFields(key)) {
     issues.error("invalid-type", path, "A Key must be an object.");
     return undefined;
   }
-  const x = readNumber(key, "x", path, issues);
-  const y = readNumber(key, "y", path, issues);
-  const w = readSize(key, "w", path, issues);
-  const h = readSize(key, "h", path, issues);
-  const r = key.r === undefined ? 0 : readNumber(key, "r", path, issues, "degrees");
+  const read = readFields(
+    key,
+    {
+      x: keyCoordinate,
+      y: keyCoordinate,
+      w: withDefault(asSize, 1),
+      h: withDefault(asSize, 1),
+      r: withDefault(asNumber("degrees"), 0),
+      rx: optional(asNumber()),
+      ry: optional(asNumber()),
+      // A second rectangle's defaults depend on the Key's size, so they are
+      // applied once the Key is read.
+      x2: optional(asNumber()),
+      y2: optional(asNumber()),
+      w2: optional(asSize),
+      h2: optional(asSize),
+      half: optional(asHalf),
+      id: optional(unique(asKeyId, seen, "Key")),
+    },
+    path,
+    "A Key",
+    issues,
+  );
   // The point a Key turns about matters only once it turns, so it is
   // required then, and otherwise kept as KLE writes it.
-  const origin = (field: "rx" | "ry") => {
-    if (key[field] !== undefined) return readNumber(key, field, path, issues);
-    if (r !== undefined && r !== 0) {
+  let turnable = true;
+  if (read.values.r !== undefined && read.values.r !== 0) {
+    for (const field of ["rx", "ry"] as const) {
+      if (key[field] !== undefined) continue;
       issues.error(
         "missing-field",
         `${path}/${field}`,
         `A rotated Key needs "${field}", the ${field.slice(1)} of the point it turns about, in key units.`,
       );
+      turnable = false;
     }
-    return undefined;
-  };
-  const rx = origin("rx");
-  const ry = origin("ry");
-  // Only the defaults use the Key's size, and a Key whose size has an error fails anyway.
-  const second = readSecondRectangle(key, path, w ?? 1, h ?? 1, issues);
-  const half = key.half === undefined ? undefined : readHalf(key, path, issues);
-  const id = key.id === undefined ? undefined : readKeyId(key, path, issues);
-  if (id !== undefined) {
-    if (seen.has(id))
-      issues.error("duplicate-id", `${path}/id`, `Another Key already has the id "${id}".`);
-    seen.add(id);
   }
-  if (x === undefined || y === undefined || w === undefined || h === undefined) return undefined;
-  if (r === undefined) return undefined;
-  // Each reader returns undefined on an error, so a field written but not read failed.
-  const failed = Object.entries({ rx, ry, half, id }).some(
-    ([field, value]) => key[field] !== undefined && value === undefined,
-  );
-  if (failed || second === undefined || (r !== 0 && (rx === undefined || ry === undefined))) {
-    return undefined;
-  }
+  if (!read.ok || !turnable) return undefined;
+  const { x, y, w, h, r, rx, ry, x2, y2, w2, h2, half, id } = read.values;
+  // A second rectangle has all four fields once any is written: offset
+  // from the Key and sized like it by default.
+  const second = secondRectangleFields.some((field) => key[field] !== undefined)
+    ? { x2: x2 ?? 0, y2: y2 ?? 0, w2: w2 ?? w, h2: h2 ?? h }
+    : {};
   return {
     x,
     y,
@@ -192,35 +335,6 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
   };
 }
 
-/** The fields of a Key's second rectangle. */
-const secondRectangleFields = ["x2", "y2", "w2", "h2"] as const;
-
-/**
- * A Key's second rectangle, as KLE writes an ISO Enter: all four fields once
- * any is written, offset from the Key and sized like it by default, or none.
- * Returns undefined if a field has an error. `w` and `h` are the Key's own
- * size, the defaults of `w2` and `h2`.
- */
-function readSecondRectangle(
-  key: Fields,
-  path: string,
-  w: number,
-  h: number,
-  issues: Issues,
-): Pick<Key, (typeof secondRectangleFields)[number]> | undefined {
-  if (secondRectangleFields.every((field) => key[field] === undefined)) return {};
-  const offset = (field: "x2" | "y2") =>
-    key[field] === undefined ? 0 : readNumber(key, field, path, issues);
-  const x2 = offset("x2");
-  const y2 = offset("y2");
-  const w2 = readSize(key, "w2", path, issues, w);
-  const h2 = readSize(key, "h2", path, issues, h);
-  if (x2 === undefined || y2 === undefined || w2 === undefined || h2 === undefined) {
-    return undefined;
-  }
-  return { x2, y2, w2, h2 };
-}
-
 // A Record, so a Half added to the type can't be missed here.
 const halves: readonly string[] = Object.keys({
   left: true,
@@ -233,10 +347,8 @@ const halfChoices = '"left" or "right"';
 const isHalf = (value: unknown): value is Half =>
   typeof value === "string" && halves.includes(value);
 
-/** A Key's optional Half: the side of a split keyboard it sits on. */
-function readHalf(key: Fields, path: string, issues: Issues): Half | undefined {
-  const value = key.half;
-  const at = `${path}/half`;
+/** A Key's Half: the side of a split keyboard it sits on. */
+function asHalf(value: unknown, at: string, _field: string, issues: Issues): Half | undefined {
   if (typeof value !== "string") {
     issues.error("invalid-type", at, `"half" must be ${halfChoices}.`);
   } else if (!isHalf(value)) {
@@ -268,19 +380,6 @@ function checkSplit(keys: unknown[], issues: Issues): void {
   });
 }
 
-/** A Keymap's Roles, in order: the Legend. Returns undefined if any Role has an error. */
-function readRoles(roles: unknown, seen: Set<string>, issues: Issues): Role[] | undefined {
-  if (!Array.isArray(roles)) {
-    issues.error("invalid-type", "/roles", '"roles" must be a list.');
-    return undefined;
-  }
-  // A hole becomes undefined, so readRole reports it.
-  const list = Array.from(roles as unknown[], (role, i) =>
-    readRole(role, `/roles/${i}`, seen, issues),
-  );
-  return list.includes(undefined) ? undefined : (list as Role[]);
-}
-
 function readRole(
   role: unknown,
   path: string,
@@ -291,53 +390,44 @@ function readRole(
     issues.error("invalid-type", path, 'A Role must be an object with an "id" and a "label".');
     return undefined;
   }
-  const id = readId(role, "id", path, issues);
-  if (id !== undefined) {
-    if (seen.has(id))
-      issues.error("duplicate-id", `${path}/id`, `Another Role already has the id "${id}".`);
-    seen.add(id);
-  }
-  const label = readRoleLabel(role, path, issues);
-  const match = role.match === undefined ? undefined : readMatch(role.match, path, issues);
-  if (id === undefined || label === undefined || (role.match !== undefined && !match)) {
-    return undefined;
-  }
+  const read = readFields(
+    role,
+    {
+      id: required(unique(asId, seen, "Role")),
+      label: required(
+        asRoleLabel,
+        () => 'A Role needs a "label", the text the Legend shows for it.',
+      ),
+      match: optional(asList(asMatchLabel, { of: "Labels" })),
+    },
+    path,
+    "A Role",
+    issues,
+  );
+  if (!read.ok) return undefined;
+  const { id, label, match } = read.values;
   return { id, label, ...(match === undefined ? {} : { match }) };
 }
 
 /** A Role's `label`: the Legend's text for it, so it can't be empty. */
-function readRoleLabel(role: Fields, path: string, issues: Issues): string | undefined {
-  const value = role.label;
-  const at = `${path}/label`;
-  if (value === undefined) {
-    issues.error("missing-field", at, 'A Role needs a "label", the text the Legend shows for it.');
-  } else if (typeof value !== "string") {
-    issues.error("invalid-type", at, '"label" must be a string.');
-  } else if (value === "") {
-    issues.error("invalid-value", at, '"label" must be non-empty.');
-  } else {
-    return value;
-  }
+function asRoleLabel(
+  value: unknown,
+  at: string,
+  field: string,
+  issues: Issues,
+): string | undefined {
+  const label = asString(value, at, field, issues);
+  // An error from asString comes back undefined, which passes through.
+  if (label !== "") return label;
+  issues.error("invalid-value", at, '"label" must be non-empty.');
   return undefined;
 }
 
-/** A Role's `match`: the Labels that give a Binding the Role. */
-function readMatch(match: unknown, path: string, issues: Issues): string[] | undefined {
-  const at = `${path}/match`;
-  if (!Array.isArray(match)) {
-    issues.error("invalid-type", at, '"match" must be a list of Labels.');
-    return undefined;
-  }
-  // A hole becomes undefined, which is not a Label.
-  const labels = Array.from(match as unknown[]);
-  let valid = true;
-  labels.forEach((label, i) => {
-    if (typeof label !== "string") {
-      issues.error("invalid-type", `${at}/${i}`, 'Each Label in "match" must be a string.');
-      valid = false;
-    }
-  });
-  return valid ? (labels as string[]) : undefined;
+/** One of the Labels in a Role's `match`, which give a Binding the Role. */
+function asMatchLabel(value: unknown, at: string, issues: Issues): string | undefined {
+  if (typeof value === "string") return value;
+  issues.error("invalid-type", at, 'Each Label in "match" must be a string.');
+  return undefined;
 }
 
 /**
@@ -366,9 +456,38 @@ function checkMatches(roles: Role[], layers: LayerInput[], issues: Issues): void
   });
 }
 
+/**
+ * Warns of each Layer no Key reaches. The base Layer is always on, and every
+ * Layer action on a Layer reached reaches its own Layer in turn.
+ */
+function checkReach(
+  layers: readonly LayerInput[],
+  references: readonly LayerReference[],
+  issues: Issues,
+): void {
+  const reached = new Set([layers[0]!.id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const { from, layer } of references) {
+      if (reached.has(layer) || !reached.has(layers[from]!.id)) continue;
+      reached.add(layer);
+      grew = true;
+    }
+  }
+  layers.forEach(({ id }, i) => {
+    if (reached.has(id)) return;
+    issues.warning(
+      "unreachable-layer",
+      `/layers/${i}`,
+      `No Key reaches the Layer "${id}": no Layer action names it on the base Layer, or on a Layer reached from there. Only its tab shows it.`,
+    );
+  });
+}
+
 /** What reading a Layer's Bindings needs to know beyond the Bindings themselves. */
 interface BindingContext {
-  isBase: boolean;
+  /** The index of the Layer being read; 0 is the base. */
+  layerIndex: number;
   issues: Issues;
   /** Every Layer a Binding names, collected to check once all Layers are read. */
   references: LayerReference[];
@@ -380,6 +499,25 @@ interface LayerReference {
   layer: string;
   /** Where the reference is written: the pointer to its `layer` field. */
   path: string;
+  /** The index of the Layer the reference is written on. */
+  from: number;
+}
+
+/**
+ * A Binding object as read, whose tap may be a Layer action in a mode this
+ * package doesn't know. That tap is shown as a Label once every Layer's
+ * name is known; see {@link shown}.
+ */
+type ReadTapHold = Omit<TapHoldBinding, "tap"> & { tap?: ReadTap };
+
+/** A Binding as read, before {@link shown} gives an unknown tap its Label. */
+type ReadBinding = BindingInput | ReadTapHold;
+
+/** A Layer as read, before {@link shown} gives each unknown tap its Label. */
+interface ReadLayer {
+  id: string;
+  name?: string;
+  bindings: ReadBinding[] | Record<string, ReadBinding>;
 }
 
 function readLayer(
@@ -387,61 +525,56 @@ function readLayer(
   path: string,
   seen: Set<string>,
   context: BindingContext,
-): LayerInput | undefined {
+): ReadLayer | undefined {
   const { issues } = context;
   if (!isFields(layer)) {
     issues.error("invalid-type", path, "A Layer must be an object.");
     return undefined;
   }
-  const id = readId(layer, "id", path, issues);
-  if (id !== undefined) {
-    if (seen.has(id))
-      issues.error("duplicate-id", `${path}/id`, `Another Layer already has the id "${id}".`);
-    seen.add(id);
-  }
-  const name = readOptionalString(layer, "name", path, issues);
-  const bindings = readBindings(layer, path, context);
-  if (id === undefined || bindings === undefined) return undefined;
+  const read = readFields(
+    layer,
+    {
+      id: required(unique(asId, seen, "Layer")),
+      name: optional(asString),
+      bindings: required(asBindings(context), () => "A Layer needs its Bindings, one per Key."),
+    },
+    path,
+    "A Layer",
+    issues,
+  );
+  if (!read.ok) return undefined;
+  const { id, name, bindings } = read.values;
   return { id, ...(name === undefined ? {} : { name }), bindings };
 }
 
 /** A list in key order, or an object keyed by Key id; check joins either to the Layout. */
-function readBindings(
-  layer: Fields,
-  path: string,
-  context: BindingContext,
-): LayerInput["bindings"] | undefined {
-  const { issues } = context;
-  const bindings = layer.bindings;
-  const at = `${path}/bindings`;
-  if (bindings === undefined) {
-    issues.error("missing-field", at, "A Layer needs its Bindings, one per Key.");
+const asBindings =
+  (context: BindingContext): Reader<ReadLayer["bindings"]> =>
+  (bindings, at, _field, issues) => {
+    if (Array.isArray(bindings)) {
+      // Array.from turns a hole in a sparse array into undefined, which map
+      // would otherwise skip.
+      const list = Array.from(bindings as unknown[], (binding, i) =>
+        readBinding(binding, `${at}/${i}`, context),
+      );
+      return list.includes(undefined) ? undefined : (list as ReadBinding[]);
+    }
+    if (isFields(bindings)) {
+      const entries = Object.entries(bindings).map(
+        ([key, binding]) =>
+          [key, readBinding(binding, `${at}/${pointerToken(key)}`, context)] as const,
+      );
+      return entries.some(([, binding]) => binding === undefined)
+        ? undefined
+        : (Object.fromEntries(entries) as Record<string, ReadBinding>);
+    }
+    issues.error(
+      "invalid-type",
+      at,
+      '"bindings" must be a list in key order, or an object keyed by Key id.',
+    );
     return undefined;
-  }
-  if (Array.isArray(bindings)) {
-    // Array.from turns a hole in a sparse array into undefined, which map
-    // would otherwise skip.
-    const list = Array.from(bindings as unknown[], (binding, i) =>
-      readBinding(binding, `${at}/${i}`, context),
-    );
-    return list.includes(undefined) ? undefined : (list as BindingInput[]);
-  }
-  if (isFields(bindings)) {
-    const entries = Object.entries(bindings).map(
-      ([key, binding]) =>
-        [key, readBinding(binding, `${at}/${pointerToken(key)}`, context)] as const,
-    );
-    return entries.some(([, binding]) => binding === undefined)
-      ? undefined
-      : (Object.fromEntries(entries) as Record<string, BindingInput>);
-  }
-  issues.error(
-    "invalid-type",
-    at,
-    '"bindings" must be a list in key order, or an object keyed by Key id.',
-  );
-  return undefined;
-}
+  };
 
 /**
  * A Label, a Binding object, `null` for transparent, or `{ none: true }`.
@@ -452,11 +585,11 @@ function readBinding(
   binding: unknown,
   path: string,
   context: BindingContext,
-): BindingInput | undefined {
+): ReadBinding | undefined {
   const { issues } = context;
   if (typeof binding === "string") return binding;
   if (binding === null) {
-    if (!context.isBase) return null;
+    if (context.layerIndex !== 0) return null;
     issues.error(
       "transparent-on-base",
       path,
@@ -475,29 +608,40 @@ function readBinding(
   return "none" in binding ? readNone(binding, path, issues) : readTapHold(binding, path, context);
 }
 
-/** The fields of a Binding that does something, which a none Binding can't carry. */
-const doingFields = ["tap", "hold", "role", "name", "code"];
+/** A field a none Binding can't carry, since it belongs to a Binding that does something. */
+const conflicting = optional((_value, at, field, issues): undefined => {
+  issues.error(
+    "conflicting-field",
+    at,
+    `A none Binding does nothing, so it can't also have "${field}".`,
+  );
+  return undefined;
+});
 
 function readNone(binding: Fields, path: string, issues: Issues): NoneBinding | undefined {
-  let valid = binding.none === true;
-  if (!valid) {
-    issues.error(
-      "invalid-value",
-      `${path}/none`,
-      '"none" can only be true. A Key that does something needs a Label.',
-    );
-  }
-  for (const field of doingFields) {
-    if (binding[field] !== undefined) {
-      issues.error(
-        "conflicting-field",
-        `${path}/${field}`,
-        `A none Binding does nothing, so it can't also have "${field}".`,
-      );
-      valid = false;
-    }
-  }
-  return valid ? { none: true } : undefined;
+  const read = readFields(
+    binding,
+    {
+      none: required((value, at): true | undefined => {
+        if (value === true) return true;
+        issues.error(
+          "invalid-value",
+          at,
+          '"none" can only be true. A Key that does something needs a Label.',
+        );
+        return undefined;
+      }),
+      tap: conflicting,
+      hold: conflicting,
+      role: conflicting,
+      name: conflicting,
+      code: conflicting,
+    },
+    path,
+    "A none Binding",
+    issues,
+  );
+  return read.ok ? { none: true } : undefined;
 }
 
 /** A Binding object: a tap, a hold or both. Returns undefined if any field has an error. */
@@ -505,30 +649,27 @@ function readTapHold(
   binding: Fields,
   path: string,
   context: BindingContext,
-): TapHoldBinding | undefined {
+): ReadTapHold | undefined {
   const { issues } = context;
+  const read = readFields(
+    binding,
+    {
+      tap: optional(asTap(context)),
+      hold: optional(asHold(context)),
+      role: optional(asRole(context.roleIds)),
+      name: optional(asString),
+      code: optional(asString),
+    },
+    path,
+    "A Binding",
+    issues,
+  );
   if (binding.tap === undefined && binding.hold === undefined) {
     issues.error("missing-field", `${path}/tap`, 'A Binding needs a "tap", a "hold", or both.');
     return undefined;
   }
-  const tap = binding.tap === undefined ? undefined : readTap(binding.tap, `${path}/tap`, context);
-  const hold =
-    binding.hold === undefined ? undefined : readHold(binding.hold, `${path}/hold`, context);
-  const role = readOptionalString(binding, "role", path, issues);
-  if (role !== undefined && !context.roleIds.has(role)) {
-    issues.error(
-      "unknown-role",
-      `${path}/role`,
-      `No Role in the Keymap has the id "${role}". Declare it in "roles" first.`,
-    );
-  }
-  const name = readOptionalString(binding, "name", path, issues);
-  const code = readOptionalString(binding, "code", path, issues);
-  // Each reader returns undefined on an error, so a field written but not read failed.
-  const failed = Object.entries({ tap, hold, role, name, code }).some(
-    ([field, value]) => binding[field] !== undefined && value === undefined,
-  );
-  if (failed) return undefined;
+  if (!read.ok) return undefined;
+  const { tap, hold, role, name, code } = read.values;
   return {
     ...(tap === undefined ? {} : { tap }),
     ...(hold === undefined ? {} : { hold }),
@@ -538,55 +679,87 @@ function readTapHold(
   };
 }
 
+/** A Binding's `role`: the id of a Role the Keymap declares. */
+const asRole =
+  (roleIds: ReadonlySet<string>): Reader<string> =>
+  (value, at, field, issues) => {
+    const role = asString(value, at, field, issues);
+    if (role !== undefined && !roleIds.has(role)) {
+      issues.error(
+        "unknown-role",
+        at,
+        `No Role in the Keymap has the id "${role}". Declare it in "roles" first.`,
+      );
+    }
+    return role;
+  };
+
+/**
+ * Read in place of a value this package doesn't know, which a later format
+ * version may write. It comes with an `unknown-value` warning, not an error.
+ */
+const unknownValue = Symbol("unknown value");
+
+/** A tap as read: a Label, or a Layer action whose mode may be unknown. */
+type ReadTap = string | LayerTap | { layer: string; mode: typeof unknownValue };
+
 /** A tap Label, or a Layer action such as `{ layer: "nav", mode: "toggle" }`. */
-function readTap(
-  tap: unknown,
-  path: string,
-  context: BindingContext,
-): string | LayerTap | undefined {
-  if (typeof tap === "string") return tap;
-  if (!isFields(tap)) {
-    context.issues.error(
-      "invalid-type",
-      path,
-      '"tap" must be a Label, or a Layer action such as { "layer": "nav", "mode": "toggle" }.',
+const asTap =
+  (context: BindingContext): Reader<ReadTap> =>
+  (tap, at, _field, issues) => {
+    if (typeof tap === "string") return tap;
+    if (!isFields(tap)) {
+      issues.error(
+        "invalid-type",
+        at,
+        '"tap" must be a Label, or a Layer action such as { "layer": "nav", "mode": "toggle" }.',
+      );
+      return undefined;
+    }
+    const read = readFields(
+      tap,
+      {
+        layer: required(asLayerReference(context)),
+        mode: required(asMode, () => `A Layer action needs a "mode": ${modeChoices}.`),
+      },
+      at,
+      "A Layer action",
+      issues,
     );
-    return undefined;
-  }
-  const layer = readLayerReference(tap, path, context);
-  const mode = readMode(tap, path, context.issues);
-  return layer === undefined || mode === undefined ? undefined : { layer, mode };
-}
+    return read.ok ? { layer: read.values.layer, mode: read.values.mode } : undefined;
+  };
 
 /** A modifier's Label, or a Layer held active, such as `{ layer: "nav" }`. */
-function readHold(
-  hold: unknown,
-  path: string,
-  context: BindingContext,
-): string | LayerHold | undefined {
-  if (typeof hold === "string") return hold;
-  if (!isFields(hold)) {
-    context.issues.error(
-      "invalid-type",
-      path,
-      '"hold" must be a modifier\'s Label, or a Layer such as { "layer": "nav" }.',
+const asHold =
+  (context: BindingContext): Reader<string | LayerHold> =>
+  (hold, at, _field, issues) => {
+    if (typeof hold === "string") return hold;
+    if (!isFields(hold)) {
+      issues.error(
+        "invalid-type",
+        at,
+        '"hold" must be a modifier\'s Label, or a Layer such as { "layer": "nav" }.',
+      );
+      return undefined;
+    }
+    const read = readFields(
+      hold,
+      { layer: required(asLayerReference(context)) },
+      at,
+      "A Layer action",
+      issues,
     );
-    return undefined;
-  }
-  const layer = readLayerReference(hold, path, context);
-  return layer === undefined ? undefined : { layer };
-}
+    return read.ok ? { layer: read.values.layer } : undefined;
+  };
 
 /** A Layer action's `layer`: a Layer id, remembered to check once every Layer is read. */
-function readLayerReference(
-  action: Fields,
-  path: string,
-  context: BindingContext,
-): string | undefined {
-  const layer = readId(action, "layer", path, context.issues);
-  if (layer !== undefined) context.references.push({ layer, path: `${path}/layer` });
-  return layer;
-}
+const asLayerReference =
+  (context: BindingContext): Reader<string> =>
+  (value, at, field, issues) => {
+    const layer = asId(value, at, field, issues);
+    if (layer !== undefined) context.references.push({ layer, path: at, from: context.layerIndex });
+    return layer;
+  };
 
 // A Record, so a mode added to LayerMode can't be missed here.
 const modes: readonly string[] = Object.keys({
@@ -600,122 +773,134 @@ const modeChoices = '"toggle", "to" or "oneshot"';
 
 const isMode = (value: string): value is LayerMode => modes.includes(value);
 
-function readMode(tap: Fields, path: string, issues: Issues): LayerMode | undefined {
-  const value = tap.mode;
-  const at = `${path}/mode`;
-  if (value === undefined) {
-    issues.error("missing-field", at, `A Layer action needs a "mode": ${modeChoices}.`);
-  } else if (typeof value !== "string") {
+/** A Layer action's `mode`. One this package doesn't know is a warning, since a later version may add it. */
+function asMode(
+  value: unknown,
+  at: string,
+  _field: string,
+  issues: Issues,
+): LayerMode | typeof unknownValue | undefined {
+  if (typeof value !== "string") {
     issues.error("invalid-type", at, `"mode" must be ${modeChoices}.`);
-  } else if (!isMode(value)) {
-    issues.error(
-      "invalid-value",
-      at,
-      `"${value}" is not a mode; use ${modeChoices}. A Layer active only while held is a "hold".`,
-    );
-  } else {
-    return value;
+    return undefined;
   }
-  return undefined;
+  if (isMode(value)) return value;
+  issues.warning(
+    "unknown-value",
+    at,
+    `"${value}" is not a mode this package knows, so the Key shows its Layer's name and does nothing more. Use ${modeChoices}; a Layer active only while held is a "hold". If a newer version of chavi-viz added the mode, update it.`,
+  );
+  return unknownValue;
 }
 
-/** A required array with at least one item. */
-function readList(doc: Fields, field: string, path: string, issues: Issues): unknown[] | undefined {
-  const list = doc[field];
-  const at = `${path}/${field}`;
-  if (list === undefined) {
-    issues.error("missing-field", at, `"${field}" is required.`);
-  } else if (!Array.isArray(list)) {
-    issues.error("invalid-type", at, `"${field}" must be a list.`);
-  } else if (list.length === 0) {
-    issues.error("empty-list", at, `"${field}" needs at least one item.`);
-  } else {
-    // A hole becomes undefined, so the item's reader reports it.
-    return Array.from(list);
-  }
-  return undefined;
+/** A Layer's name by its id: its `name`, else its id. */
+type LayerNames = ReadonlyMap<string, string>;
+
+/** A Layer's Bindings as the board shows them; see {@link shown}. */
+function shownBindings(bindings: ReadLayer["bindings"], names: LayerNames): LayerInput["bindings"] {
+  if (Array.isArray(bindings)) return bindings.map((binding) => shown(binding, names));
+  return Object.fromEntries(
+    Object.entries(bindings).map(([key, binding]) => [key, shown(binding, names)]),
+  );
 }
 
 /**
- * A Key's optional id: any non-empty string. It never becomes an anchor, so
- * unlike other ids it may hold spaces; keyed Bindings name the Key by it.
+ * A Binding as the board shows it. A Layer action in a mode this package
+ * doesn't know is shown as its target Layer's name, as a plain Label, since
+ * what it does is unknown. The spec's fallback runs from the tap's Label to
+ * the Layer's name to the spoken name, then to none; in format version 1
+ * only a mode can be unknown, and its Layer always exists, so the Layer's
+ * name is always the Label. The Binding keeps its hold, Role and code, and
+ * drops its spoken name, which a Layer action never takes.
  */
-function readKeyId(key: Fields, path: string, issues: Issues): string | undefined {
-  const value = key.id;
-  const at = `${path}/id`;
-  if (typeof value !== "string") {
-    issues.error("invalid-type", at, '"id" must be a string.');
-  } else if (value === "") {
-    issues.error("invalid-value", at, '"id" must be non-empty.');
-  } else {
-    return value;
-  }
-  return undefined;
+function shown(binding: ReadBinding, names: LayerNames): BindingInput {
+  if (binding === null || typeof binding !== "object" || "none" in binding) return binding;
+  const { tap, name: _name, ...rest } = binding;
+  if (typeof tap !== "object" || tap.mode !== unknownValue) return binding as TapHoldBinding;
+  // readKeymap shows Bindings only once every Layer they name exists.
+  return { tap: names.get(tap.layer)!, ...rest };
 }
 
-/** A required id: a non-empty string with no whitespace, since ids become anchors. */
-function readId(doc: Fields, field: string, path: string, issues: Issues): string | undefined {
-  const value = doc[field];
-  const at = `${path}/${field}`;
-  if (value === undefined) {
-    issues.error("missing-field", at, `"${field}" is required.`);
-  } else if (typeof value !== "string") {
-    issues.error("invalid-type", at, `"${field}" must be a string.`);
-  } else if (value === "" || /\s/.test(value)) {
-    issues.error("invalid-value", at, `"${field}" must be non-empty and contain no whitespace.`);
-  } else {
-    return value;
-  }
-  return undefined;
-}
-
-function readOptionalString(
-  doc: Fields,
-  field: string,
-  path: string,
-  issues: Issues,
-): string | undefined {
-  const value = doc[field];
-  if (value !== undefined && typeof value !== "string") {
-    issues.error("invalid-type", `${path}/${field}`, `"${field}" must be a string.`);
+/**
+ * A list, each item read by `item`. Returns undefined if any item has an
+ * error. `of` names what the list holds, for messages, and a `nonEmpty`
+ * list needs at least one item.
+ */
+const asList =
+  <T>(
+    item: (value: unknown, at: string, issues: Issues, i: number) => T | undefined,
+    { nonEmpty = false, of }: { nonEmpty?: boolean; of?: string } = {},
+  ): Reader<T[]> =>
+  (list, at, field, issues) => {
+    if (!Array.isArray(list)) {
+      issues.error("invalid-type", at, `"${field}" must be a list${of ? ` of ${of}` : ""}.`);
+    } else if (nonEmpty && list.length === 0) {
+      issues.error("empty-list", at, `"${field}" needs at least one item.`);
+    } else {
+      // A hole becomes undefined, so the item's reader reports it.
+      const items = Array.from(list as unknown[], (value, i) =>
+        item(value, `${at}/${i}`, issues, i),
+      );
+      return items.includes(undefined) ? undefined : (items as T[]);
+    }
     return undefined;
-  }
-  return value;
-}
+  };
 
-/** A required finite number: a Key's `x` in key units, say, or its `r` in degrees. */
-function readNumber(
-  key: Fields,
-  field: string,
-  path: string,
-  issues: Issues,
-  units = "key units",
-): number | undefined {
-  const value = key[field];
-  const at = `${path}/${field}`;
-  if (value === undefined) {
-    issues.error("missing-field", at, `A Key needs "${field}", in ${units}.`);
-  } else if (typeof value !== "number") {
-    issues.error("invalid-type", at, `"${field}" must be a number of ${units}.`);
-  } else if (!Number.isFinite(value)) {
-    issues.error("invalid-value", at, `"${field}" must be a finite number.`);
-  } else {
-    return value;
-  }
+/** An id that must be unique among its kind: `seen` holds the ids read so far. */
+const unique =
+  (read: Reader<string>, seen: Set<string>, noun: string): Reader<string> =>
+  (value, at, field, issues) => {
+    const id = read(value, at, field, issues);
+    if (id !== undefined) {
+      if (seen.has(id))
+        issues.error("duplicate-id", at, `Another ${noun} already has the id "${id}".`);
+      seen.add(id);
+    }
+    return id;
+  };
+
+/**
+ * A Key's id: any non-empty string. It never becomes an anchor, so unlike
+ * other ids it may hold spaces; keyed Bindings name the Key by it.
+ */
+function asKeyId(value: unknown, at: string, field: string, issues: Issues): string | undefined {
+  const id = asString(value, at, field, issues);
+  // An error from asString comes back undefined, which passes through.
+  if (id !== "") return id;
+  issues.error("invalid-value", at, `"${field}" must be non-empty.`);
   return undefined;
 }
 
-/** An optional width or height: defaults to `fallback`, 1 unless given, and must be above 0. */
-function readSize(
-  key: Fields,
-  field: string,
-  path: string,
-  issues: Issues,
-  fallback = 1,
-): number | undefined {
-  const value = key[field];
-  const at = `${path}/${field}`;
-  if (value === undefined) return fallback;
+/** An id: a non-empty string with no whitespace, since ids become anchors. */
+function asId(value: unknown, at: string, field: string, issues: Issues): string | undefined {
+  const id = asString(value, at, field, issues);
+  if (id === undefined || (id !== "" && !/\s/.test(id))) return id;
+  issues.error("invalid-value", at, `"${field}" must be non-empty and contain no whitespace.`);
+  return undefined;
+}
+
+function asString(value: unknown, at: string, field: string, issues: Issues): string | undefined {
+  if (typeof value === "string") return value;
+  issues.error("invalid-type", at, `"${field}" must be a string.`);
+  return undefined;
+}
+
+/** A finite number: a Key's `x` in key units, say, or its `r` in degrees. */
+function asNumber(units = "key units"): Reader<number> {
+  return (value, at, field, issues) => {
+    if (typeof value !== "number") {
+      issues.error("invalid-type", at, `"${field}" must be a number of ${units}.`);
+    } else if (!Number.isFinite(value)) {
+      issues.error("invalid-value", at, `"${field}" must be a finite number.`);
+    } else {
+      return value;
+    }
+    return undefined;
+  };
+}
+
+/** A width or height, which must be above 0. */
+function asSize(value: unknown, at: string, field: string, issues: Issues): number | undefined {
   if (typeof value !== "number") {
     issues.error("invalid-type", at, `"${field}" must be a number of key units.`);
   } else if (!Number.isFinite(value) || value <= 0) {
