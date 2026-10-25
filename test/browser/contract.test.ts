@@ -1,7 +1,13 @@
 // Contract A, asserted on the DOM that render's string parses into.
 import { describe, expect, test } from "vite-plus/test";
 
-import { render, type BindingInput, type KeymapInput, type LayoutInput } from "../../src/index.ts";
+import {
+  render,
+  type BindingInput,
+  type KeyInput,
+  type KeymapInput,
+  type LayoutInput,
+} from "../../src/index.ts";
 import { numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
 
 function mount(html: string): HTMLElement {
@@ -610,6 +616,59 @@ describe("reading order on a column-staggered board", () => {
       expect(order([{ ...numpad.layout, keys }, numpad.keymap])).toBe("Num/*-789+456123Enter0.");
     },
   );
+});
+
+describe("reading order with Keys turned together", () => {
+  /** A Layout of Keys, each with the Label it reads as, in reading order. */
+  function order(labelled: [label: string, key: KeyInput][]) {
+    const layout: LayoutInput = { ...one, keys: labelled.map(([, key]) => key) };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: labelled.map(([label]) => label) }],
+    };
+    return taps(mount(render(layout, keymap)).querySelector(".chavi-half")!).join(" ");
+  }
+
+  test("reads a thumb cluster as one block, in its own rows, after the rows above it", () => {
+    // An Ergodox-like left half: a staggered bottom row, then a cluster turned 30°.
+    const stagger = [0.375, 0.125, 0, 0.125, 0.25];
+    const bottom = stagger.map((dy, c): [string, KeyInput] => [`b${c}`, { x: 0.5 + c, y: 4 + dy }]);
+    const thumb = (label: string, x: number, y: number, h = 1): [string, KeyInput] => [
+      label,
+      { x, y, h, r: 30, rx: 6.5, ry: 4.25 },
+    ];
+    expect(
+      order([
+        ...bottom,
+        thumb("t1", 7.5, 3.25),
+        thumb("t2", 8.5, 3.25),
+        thumb("BS", 6.5, 4.25, 2),
+        thumb("Del", 7.5, 4.25, 2),
+        thumb("t3", 8.5, 4.25),
+        thumb("t4", 8.5, 5.25),
+      ]),
+    ).toBe("b0 b1 b2 b3 b4 t1 t2 BS Del t3 t4");
+  });
+
+  test("reads a board turned steeply in the rows it was written in", () => {
+    const keys = ["QWERT", "ASDFG"].flatMap((row, r) =>
+      row
+        .split("")
+        .map((label, c): [string, KeyInput] => [label, { x: c, y: r, r: 60, rx: 0, ry: 0 }]),
+    );
+    expect(order(keys)).toBe("Q W E R T A S D F G");
+  });
+
+  test("leaves a Key turned alone in the rows around it", () => {
+    expect(
+      order([
+        ["A", { x: 0, y: 0 }],
+        ["B", { x: 1, y: 0, r: 10, rx: 1, ry: 0 }],
+        ["C", { x: 2, y: 0 }],
+        ["D", { x: 0, y: 1 }],
+      ]),
+    ).toBe("A B C D");
+  });
 });
 
 describe("a rotated Key on a one-piece board", () => {

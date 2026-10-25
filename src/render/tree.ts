@@ -238,22 +238,47 @@ const columnWidth = 500;
 const newRowCost = 750;
 
 /**
- * Keys in the order a reader meets them: in rows by their centres as turned,
- * then left to right. Rows are built a column at a time: each column's Keys
- * are matched, in order from the top, to the rows so far by how little each
- * row has to climb or fall, so a column staggered up or down stays in its
- * rows. Rows are then read from the top by their average position.
+ * Keys in the order a reader meets them. Two or more Keys turned about the
+ * same point by the same angle, such as a thumb cluster, are read together
+ * as a block, in rows as they were written before turning. Every other Key
+ * reads in rows by its centre as turned. The blocks and rows are then read
+ * from the top by their average position as turned, then left to right.
  */
 function readingOrder(keys: readonly Key[], members: number[]): number[] {
-  const centres = members
-    .map((k): KeyCentre => {
-      const [x, y] = centre(keys[k]!);
-      return { k, x: milli(x), y: milli(y) };
-    })
-    .toSorted((a, b) => a.x - b.x || a.y - b.y);
+  const at = (k: number, [x, y]: [number, number]): KeyCentre => ({ k, x: milli(x), y: milli(y) });
+  const turnedTogether = new Map<string, number[]>();
+  for (const k of members) {
+    const { r, rx, ry } = keys[k]!;
+    const rotation = r === 0 ? String(k) : `${r} ${rx} ${ry}`;
+    turnedTogether.set(rotation, [...(turnedTogether.get(rotation) ?? []), k]);
+  }
+  const clusters = [...turnedTogether.values()].filter((cluster) => cluster.length > 1);
+  const loose = members.filter((k) => !clusters.some((cluster) => cluster.includes(k)));
 
+  // A run of Keys read together: where its Keys sit as turned, and their order.
+  const runs = [
+    ...clusters.map((cluster) => ({
+      centres: cluster.map((k) => at(k, centre(keys[k]!))),
+      order: inRows(cluster.map((k) => at(k, centre({ ...keys[k]!, r: 0 })))).flat(),
+    })),
+    ...inRows(loose.map((k) => at(k, centre(keys[k]!)))).map((row) => ({
+      centres: row,
+      order: row,
+    })),
+  ];
+  return fromTop(runs, (run) => run.centres).flatMap((run) => run.order.map((point) => point.k));
+}
+
+/**
+ * Keys in rows, top first, each left to right. Rows are built a column at
+ * a time: each column's Keys are matched, in order from the top, to the rows
+ * so far by how little each row has to climb or fall, so a column staggered
+ * up or down stays in its rows. Rows are then read from the top by their
+ * average position.
+ */
+function inRows(points: KeyCentre[]): KeyCentre[][] {
   const columns: KeyCentre[][] = [];
-  for (const point of centres) {
+  for (const point of points.toSorted((a, b) => a.x - b.x || a.y - b.y)) {
     const column = columns.at(-1);
     if (column !== undefined && point.x - column[0]!.x < columnWidth) column.push(point);
     else columns.push([point]);
@@ -274,18 +299,27 @@ function readingOrder(keys: readonly Key[], members: number[]): number[] {
     });
   }
 
-  const meanY = (row: Row) =>
-    row.centres.reduce((sum, point) => sum + point.y, 0) / row.centres.length;
-  return rows
-    .toSorted((a, b) => meanY(a) - meanY(b) || a.centres[0]!.x - b.centres[0]!.x)
-    .flatMap((row) => row.centres.toSorted((a, b) => a.x - b.x).map((point) => point.k));
+  return fromTop(rows, (row) => row.centres).map((row) =>
+    row.centres.toSorted((a, b) => a.x - b.x),
+  );
+}
+
+/** Rows or blocks of Keys, top first by the average height of their Keys, then leftmost first. */
+function fromTop<T>(lines: T[], centresOf: (line: T) => KeyCentre[]): T[] {
+  const meanY = (line: T) => {
+    const centres = centresOf(line);
+    return centres.reduce((sum, point) => sum + point.y, 0) / centres.length;
+  };
+  const leftX = (line: T) => Math.min(...centresOf(line).map((point) => point.x));
+  return lines.toSorted((a, b) => meanY(a) - meanY(b) || leftX(a) - leftX(b));
 }
 
 /**
  * Matches a column's Keys, top first, to rows, top first, keeping both in
  * order: a Key joins the row it moves least from, or starts a new one when
  * every row is `newRowCost` or more away. Where two rows are equally near,
- * as for a Key two units tall, the Key joins the upper one. Returns each
+ * as for a Key two units tall, the Key joins the upper one; where two Keys
+ * are equally near one row, the upper Key joins it. Returns each
  * Key's row, or undefined for a new one.
  */
 function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
@@ -302,18 +336,19 @@ function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
     }
   }
   // Walk back from the last Key and row. Leaving a row unused first, when it
-  // costs nothing more, hands the Key to an upper row.
+  // costs nothing more, hands the Key to an upper row; starting a new row
+  // next hands the row to an upper Key.
   const matched: (Row | undefined)[] = column.map(() => undefined);
   let [i, j] = [column.length, rows.length];
   while (i > 0) {
     if (j > 0 && costOf(i, j - 1) === costOf(i, j)) {
       j -= 1;
-    } else if (j > 0 && joined(i, j) === costOf(i, j)) {
+    } else if (costOf(i - 1, j) + newRowCost === costOf(i, j)) {
+      i -= 1;
+    } else {
       matched[i - 1] = rows[j - 1];
       i -= 1;
       j -= 1;
-    } else {
-      i -= 1;
     }
   }
   return matched;
