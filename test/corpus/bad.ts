@@ -1,6 +1,6 @@
 // The known-bad corpus. Each document produces exactly the issues listed, as
 // [code, path] pairs in order, and between them they produce every stable
-// code. The schema agreement tests will run over the same documents.
+// code. The schema agreement tests run over the same documents.
 
 import type { DocumentKind, IssueCode } from "../../src/index.ts";
 

@@ -136,14 +136,16 @@ describe("validate a Layout", () => {
 });
 
 describe("validate a Keymap", () => {
-  test("a valid Keymap comes back as written", () => {
-    expect(validate(numpad.keymap)).toEqual({ ok: true, value: numpad.keymap, issues: [] });
+  test("a valid Keymap comes back as written, without its $schema", () => {
+    const { $schema: _, ...written } = numpad.keymap;
+    expect(validate(numpad.keymap)).toEqual({ ok: true, value: written, issues: [] });
   });
 
   test("Bindings keyed by Key id, transparent and none come back as written", () => {
+    const { $schema: _, ...written } = numpadNav.keymap;
     expect(validate(numpadNav.keymap)).toEqual({
       ok: true,
-      value: numpadNav.keymap,
+      value: written,
       // Its upper Layers are switched to by their tabs alone.
       issues: [
         expect.objectContaining({ code: "unreachable-layer", path: "/layers/1" }),
