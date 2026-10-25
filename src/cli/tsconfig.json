@@ -1,0 +1,10 @@
+{
+  // The CLI runs only in Node and the runtimes that copy its API, so it sees
+  // Node's types. The rest of src/ stays runtime-neutral.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2023"],
+    "types": ["node"]
+  },
+  "include": ["."]
+}

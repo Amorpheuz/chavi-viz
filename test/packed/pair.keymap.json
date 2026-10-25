@@ -1,0 +1,7 @@
+{
+  "kind": "keymap",
+  "version": 1,
+  "id": "pair-main",
+  "layout": "pair",
+  "layers": [{ "id": "base", "bindings": ["A", "<B>"] }]
+}

@@ -2,11 +2,12 @@
   // The package runs in Workers and browsers as well as Node, so its source
   // sees neither Node's types nor the DOM's: `globalThis.process` and
   // `document` are type errors here, which the lint rules can't catch.
-  // The CLI will need its own tsconfig with Node's types.
+  // The CLI, in cli/, has its own tsconfig with Node's types.
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "lib": ["es2023"],
     "types": []
   },
-  "include": ["."]
+  "include": ["."],
+  "exclude": ["cli"]
 }
