@@ -51,7 +51,7 @@ export interface KeyNode {
   r?: number;
   rx?: number;
   ry?: number;
-  /** Set on a Key drawn as two rectangles, such as an ISO Enter, for themes to select. */
+  /** Set on a Key drawn as two rectangles, such as an ISO Enter, which base.css and themes select by. */
   shape?: "two-rectangles";
   /** Set on a Key with a second rectangle, such as an ISO Enter: offset from `x`, `y`, turning with it. */
   x2?: number;

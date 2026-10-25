@@ -838,13 +838,15 @@ describe("an ISO Enter", () => {
   /** An ISO Enter whose upper part reaches past its lower part on the left, and a Key below it. */
   const enter = { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, w2: 1.5, h2: 1 };
   const layout: LayoutInput = { ...one, keys: [enter, { x: 0.25, y: 2, w: 1.25 }] };
+  /** The ISO Enter's geometry as its markup carries it, with its second rectangle defaulted. */
+  const enterGeometry = { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, y2: 0, w2: 1.5, h2: 1 };
   const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["Enter", "B"] }] };
 
   test("carries its second rectangle, and the board's box holds both", () => {
     const list = mount(render(layout, keymap)).querySelector(".chavi-half")!;
     expect([style(list, "--chavi-half-w"), style(list, "--chavi-half-h")]).toEqual(["1.5", "3"]);
     expect([...list.querySelectorAll(".chavi-key")].map(geometry)).toEqual([
-      { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, y2: 0, w2: 1.5, h2: 1 },
+      enterGeometry,
       { x: 0.25, y: 2, w: 1.25, h: 1 },
     ]);
   });
@@ -865,27 +867,18 @@ describe("an ISO Enter", () => {
     const key = mount(render(layout, layered)).querySelector('[data-layer="fn"] .chavi-key')!;
     expect(key.getAttribute("data-binding")).toBe(binding);
     expect(key.getAttribute("data-shape")).toBe("two-rectangles");
-    expect(geometry(key)).toEqual({
-      x: 0.25,
-      y: 0,
-      w: 1.25,
-      h: 2,
-      x2: -0.25,
-      y2: 0,
-      w2: 1.5,
-      h2: 1,
-    });
+    expect(geometry(key)).toEqual(enterGeometry);
   });
 
   test("turns its second rectangle with it", () => {
-    const layout: LayoutInput = {
+    const quarterTurned: LayoutInput = {
       ...one,
       keys: [
         { ...enter, x: 0, r: 90, rx: 0, ry: 0 },
         { x: -2, y: 1.25, w: 2 },
       ],
     };
-    const list = mount(render(layout, keymap)).querySelector(".chavi-half")!;
+    const list = mount(render(quarterTurned, keymap)).querySelector(".chavi-half")!;
     // Turned a quarter, the second rectangle reaches a quarter above the first.
     expect([style(list, "--chavi-half-w"), style(list, "--chavi-half-h")]).toEqual(["2", "2.5"]);
     expect(geometry(list.querySelector(".chavi-key")!)).toEqual({
