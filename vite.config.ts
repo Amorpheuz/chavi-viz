@@ -75,8 +75,9 @@ export default defineConfig({
   },
   fmt: {
     // Golden pages are snapshots: render writes them, and a reformat would
-    // fail the comparison.
-    ignorePatterns: ["test/golden/*.html"],
+    // fail the comparison. VIA's definitions are GPL copies kept as published,
+    // so a reformat would be a change needing its own notice.
+    ignorePatterns: ["test/golden/*.html", "test/fixtures/via/*.json"],
   },
   lint: {
     ignorePatterns: ["dist/**"],

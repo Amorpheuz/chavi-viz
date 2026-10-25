@@ -1,10 +1,18 @@
 version = 1
 
-# Everything is MIT unless a later annotation says otherwise. GPL fixture
-# definitions get their own annotation, with `precedence = "override"` and
-# their licence text in LICENSES/, when the first one lands.
+# Everything is MIT unless a later annotation says otherwise.
 [[annotations]]
 path = "**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Yash Dave"
 SPDX-License-Identifier = "MIT"
+
+# VIA keyboard definitions, copied unchanged from the-via/keyboards at
+# 9e3e9f4aa9f50f9439fdebc747560f51aaf109a0, which declares GPL-3.0. They are
+# test input only and never ship: the npm `files` allowlist leaves test/ out,
+# and the packed suite checks it.
+[[annotations]]
+path = "test/fixtures/via/*.json"
+precedence = "override"
+SPDX-FileCopyrightText = "The VIA keyboards contributors <https://github.com/the-via/keyboards>"
+SPDX-License-Identifier = "GPL-3.0-only"
