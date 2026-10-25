@@ -6,6 +6,7 @@ import { userEvent, utils } from "vite-plus/test/browser";
 
 import { render } from "../../src/index.ts";
 import { numpad } from "../fixtures/index.ts";
+import goldenIso from "../golden/iso.html?raw";
 import goldenNumpadHolds from "../golden/numpad-holds.html?raw";
 import goldenNumpadNav from "../golden/numpad-nav.html?raw";
 import goldenTwin from "../golden/twin.html?raw";
@@ -88,3 +89,6 @@ describe.each(["base", "nav"].map((layer) => ({ golden: goldenTwin, layer })))(
   "the rotated split board's golden page, on its $layer Layer",
   goldenChecks,
 );
+
+describe("the ISO block's golden page, on its base Layer", () =>
+  goldenChecks({ golden: goldenIso, layer: "base" }));

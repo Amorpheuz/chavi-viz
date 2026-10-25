@@ -144,6 +144,8 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
   };
   const rx = origin("rx");
   const ry = origin("ry");
+  // Only the defaults use the Key's size, and a Key whose size has an error fails anyway.
+  const second = readSecondRectangle(key, path, w ?? 1, h ?? 1, issues);
   const half = key.half === undefined ? undefined : readHalf(key, path, issues);
   const id = key.id === undefined ? undefined : readKeyId(key, path, issues);
   if (id !== undefined) {
@@ -157,7 +159,9 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
   const failed = Object.entries({ rx, ry, half, id }).some(
     ([field, value]) => key[field] !== undefined && value === undefined,
   );
-  if (failed || (r !== 0 && (rx === undefined || ry === undefined))) return undefined;
+  if (failed || second === undefined || (r !== 0 && (rx === undefined || ry === undefined))) {
+    return undefined;
+  }
   return {
     x,
     y,
@@ -166,9 +170,39 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
     r,
     ...(rx === undefined ? {} : { rx }),
     ...(ry === undefined ? {} : { ry }),
+    ...second,
     ...(half === undefined ? {} : { half }),
     ...(id === undefined ? {} : { id }),
   };
+}
+
+/** The fields of a Key's second rectangle. */
+const secondRectangleFields = ["x2", "y2", "w2", "h2"] as const;
+
+/**
+ * A Key's second rectangle, as KLE writes an ISO Enter: all four fields once
+ * any is written, offset from the Key and sized like it by default, or none.
+ * Returns undefined if a field has an error. `w` and `h` are the Key's own
+ * size, the defaults of `w2` and `h2`.
+ */
+function readSecondRectangle(
+  key: Fields,
+  path: string,
+  w: number,
+  h: number,
+  issues: Issues,
+): Pick<Key, (typeof secondRectangleFields)[number]> | undefined {
+  if (secondRectangleFields.every((field) => key[field] === undefined)) return {};
+  const offset = (field: "x2" | "y2") =>
+    key[field] === undefined ? 0 : readNumber(key, field, path, issues);
+  const x2 = offset("x2");
+  const y2 = offset("y2");
+  const w2 = readSize(key, "w2", path, issues, w);
+  const h2 = readSize(key, "h2", path, issues, h);
+  if (x2 === undefined || y2 === undefined || w2 === undefined || h2 === undefined) {
+    return undefined;
+  }
+  return { x2, y2, w2, h2 };
 }
 
 // A Record, so a Half added to the type can't be missed here.
@@ -546,11 +580,17 @@ function readNumber(
   return undefined;
 }
 
-/** An optional width or height: defaults to 1 and must be above 0. */
-function readSize(key: Fields, field: string, path: string, issues: Issues): number | undefined {
+/** An optional width or height: defaults to `fallback`, 1 unless given, and must be above 0. */
+function readSize(
+  key: Fields,
+  field: string,
+  path: string,
+  issues: Issues,
+  fallback = 1,
+): number | undefined {
   const value = key[field];
   const at = `${path}/${field}`;
-  if (value === undefined) return 1;
+  if (value === undefined) return fallback;
   if (typeof value !== "number") {
     issues.error("invalid-type", at, `"${field}" must be a number of key units.`);
   } else if (!Number.isFinite(value) || value <= 0) {

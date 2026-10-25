@@ -69,6 +69,29 @@ describe("validate a Layout", () => {
     ]);
   });
 
+  test("an ISO Enter keeps its second rectangle, its size defaulting to the Key's", () => {
+    const result = validate({
+      kind: "layout",
+      version: 1,
+      id: "iso",
+      keys: [
+        { x: 13.75, y: 1, w: 1.25, h: 2, x2: -0.25, w2: 1.5, h2: 1 },
+        { x: 0, y: 0, w: 2, y2: 0.5 },
+      ],
+    });
+    expect(result.ok && result.value.kind === "layout" && result.value.keys).toEqual([
+      { x: 13.75, y: 1, w: 1.25, h: 2, r: 0, x2: -0.25, y2: 0, w2: 1.5, h2: 1 },
+      { x: 0, y: 0, w: 2, h: 1, r: 0, x2: 0, y2: 0.5, w2: 2, h2: 1 },
+    ]);
+  });
+
+  test("a Key with no second rectangle carries none", () => {
+    const result = validate({ kind: "layout", version: 1, id: "one", keys: [{ x: 0, y: 0 }] });
+    expect(result.ok && result.value.kind === "layout" && result.value.keys[0]).not.toHaveProperty(
+      "x2",
+    );
+  });
+
   test("each Key of a split Layout keeps its Half", () => {
     const result = validate({
       kind: "layout",

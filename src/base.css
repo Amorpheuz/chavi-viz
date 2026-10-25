@@ -139,4 +139,22 @@
     )
     calc((var(--chavi-ry, 0) - var(--chavi-y)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) / 2);
   rotate: calc(var(--chavi-r, 0) * 1deg);
+  /* Anything a Key draws behind its Labels stays above the Key's own background. */
+  isolation: isolate;
+}
+
+/*
+ * A Key with a second rectangle, such as an ISO Enter, draws it as a
+ * pseudo-element placed from the Key's own corner, so it turns with the Key,
+ * above the Key's background and below its Labels.
+ */
+.chavi-key[data-shape="two-rectangles"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  box-sizing: border-box;
+  left: calc(var(--chavi-x2) * var(--chavi-u));
+  top: calc(var(--chavi-y2) * var(--chavi-u));
+  width: calc(var(--chavi-w2) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
+  height: calc(var(--chavi-h2) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
 }

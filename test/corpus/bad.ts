@@ -228,6 +228,26 @@ export const badDocuments: BadDocument[] = [
     ],
   },
   {
+    name: "a second rectangle of the wrong types",
+    doc: { ...layout, keys: [{ x: 0, y: 0, x2: "-0.25", y2: null, w2: "1.5", h2: true }] },
+    issues: [
+      ["invalid-type", "/keys/0/x2"],
+      ["invalid-type", "/keys/0/y2"],
+      ["invalid-type", "/keys/0/w2"],
+      ["invalid-type", "/keys/0/h2"],
+    ],
+  },
+  {
+    name: "a second rectangle with no size or an offset that isn't finite",
+    doc: { ...layout, keys: [{ x: 0, y: 0, x2: -Infinity, y2: NaN, w2: 0, h2: -1 }] },
+    issues: [
+      ["invalid-value", "/keys/0/x2"],
+      ["invalid-value", "/keys/0/y2"],
+      ["invalid-value", "/keys/0/w2"],
+      ["invalid-value", "/keys/0/h2"],
+    ],
+  },
+  {
     name: "a Key on no known Half",
     doc: {
       ...layout,
