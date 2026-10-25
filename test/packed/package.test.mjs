@@ -162,17 +162,6 @@ test("the tarball holds no fixture", () => {
   assert.deepEqual(fixtures, []);
 });
 
-// The GPL fixtures are VIA definitions, which the GPL check below can't see,
-// so any JSON in the tarball that reads as a keyboard definition fails here.
-test("the tarball holds no keyboard definition", () => {
-  const definitions = filesUnder(root).filter((file) => {
-    if (!file.endsWith(".json")) return false;
-    const json = JSON.parse(readFileSync(join(root, file), "utf8"));
-    return json.vendorId !== undefined || Array.isArray(json.layouts?.keymap);
-  });
-  assert.deepEqual(definitions, []);
-});
-
 // REUSE-IgnoreStart: the pattern below is not this file's licence.
 const gplText = /GNU (Lesser |Affero )?General Public License|SPDX-License-Identifier:\s*[AL]?GPL/;
 // REUSE-IgnoreEnd

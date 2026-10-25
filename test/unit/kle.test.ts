@@ -1,11 +1,11 @@
-// chavi-viz's KLE deserializer against an MIT oracle, @kcf-hub/kle-serial,
+// chavi-viz's reading of KLE against an MIT oracle, @kcf-hub/kle-serial,
 // which places rotated Keys exactly where KLE's own serial.js does. Only the
 // test uses it; the package never does.
 /// <reference types="vite-plus/client" />
-import { deserialize as oracle } from "@kcf-hub/kle-serial";
+import { deserialize as oracle, type KleKey as OracleKey } from "@kcf-hub/kle-serial";
 import { describe, expect, test } from "vite-plus/test";
 
-import { deserialize, type KleRow } from "../../src/importers/kle.ts";
+import { placeKleKeys, type KleGeometry, type KleRow } from "../../src/importers/kle.ts";
 import { randomRows } from "../kle-rows.ts";
 
 /** A VIA definition, as far as this test reads it. */
@@ -28,38 +28,32 @@ const exercises: Record<string, string> = {
   "scylla.json": "the cursor reset without rotation",
 };
 
+/** Each geometry field, and the oracle's name for it. */
+const oracleNames = {
+  x: "x",
+  y: "y",
+  w: "width",
+  h: "height",
+  x2: "x2",
+  y2: "y2",
+  w2: "width2",
+  h2: "height2",
+  r: "rotation_angle",
+  rx: "rotation_x",
+  ry: "rotation_y",
+} as const satisfies Record<keyof KleGeometry, keyof OracleKey>;
+const fields = Object.keys(oracleNames) as (keyof KleGeometry)[];
+
 /**
  * Where each Key sits, its shape and how it turns, as chavi-viz places it
  * and as the oracle does.
  */
 function placements(rows: KleRow[]): { ours: object[]; theirs: object[] } {
   return {
-    ours: deserialize(rows).map(({ x, y, w, h, x2, y2, w2, h2, r, rx, ry }) => ({
-      x,
-      y,
-      w,
-      h,
-      x2,
-      y2,
-      w2,
-      h2,
-      r,
-      rx,
-      ry,
-    })),
-    theirs: oracle(rows).keys.map((key) => ({
-      x: key.x,
-      y: key.y,
-      w: key.width,
-      h: key.height,
-      x2: key.x2,
-      y2: key.y2,
-      w2: key.width2,
-      h2: key.height2,
-      r: key.rotation_angle,
-      rx: key.rotation_x,
-      ry: key.rotation_y,
-    })),
+    ours: placeKleKeys(rows).map((key) => Object.fromEntries(fields.map((f) => [f, key[f]]))),
+    theirs: oracle(rows).keys.map((key) =>
+      Object.fromEntries(fields.map((f) => [f, key[oracleNames[f]]])),
+    ),
   };
 }
 
@@ -96,16 +90,17 @@ describe("refuse what KLE refuses", () => {
     ["a first row that is null", [null, ["a"]]],
   ])("%s", (_, rows) => {
     expect(() => oracle(rows)).toThrow();
-    expect(() => deserialize(rows)).toThrow();
+    expect(() => placeKleKeys(rows)).toThrow();
   });
 
   test("metadata as the first row is skipped", () => {
-    expect(deserialize([{ name: "Pair" }, ["a", "b"]]).map(({ text }) => text)).toEqual(["a", "b"]);
+    expect(placeKleKeys([{ name: "Pair" }, ["a", "b"]]).map(({ text }) => text)).toEqual([
+      "a",
+      "b",
+    ]);
   });
 });
 
-// KLE reads any item in a row that isn't a Key as an object of changes, so
-// one with none of the fields changes nothing.
 test("ignore items in a row that are neither Keys nor changes, as KLE does", () => {
   const { ours, theirs } = placements([
     ["a", 7, "b", true],

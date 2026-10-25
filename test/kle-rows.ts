@@ -1,4 +1,4 @@
-// Random rotated KLE rows for checking the deserializer against its
+// Random rotated KLE rows for checking chavi-viz's reading of KLE against its
 // oracle beyond the fixtures. Each comes from a seed, so a failing one can be
 // rebuilt and read. No property-testing library: the generator is small, and
 // it writes only what a KLE row can hold.

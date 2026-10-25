@@ -1,46 +1,47 @@
-// chavi-viz's own reading of keyboard-layout-editor's format, the base of
-// every Importer's Geometry stage. It follows what KLE's serial.js does,
+// chavi-viz's own reading of keyboard-layout-editor's format, which every
+// Importer places a Layout's Keys with. It follows what KLE's serial.js does,
 // written afresh, without using or copying serial.js or kle-serial.
 
 /** One of KLE's rows as a definition writes it: Keys as strings, each led by any changes. */
 export type KleRow = readonly (string | KleProps)[];
 
+/** Where KLE puts a Key, its shape and how it turns, in key units. */
+export interface KleGeometry {
+  /** Distance from the left edge, before rotation. */
+  x: number;
+  /** Distance from the top edge, before rotation. */
+  y: number;
+  /** Width. */
+  w: number;
+  /** Height. */
+  h: number;
+  /** The x of a second rectangle, such as an ISO Enter's: an offset from `x`. */
+  x2: number;
+  /** The y of the second rectangle: an offset from `y`. */
+  y2: number;
+  /** The width of the second rectangle. */
+  w2: number;
+  /** The height of the second rectangle. */
+  h2: number;
+  /** Rotation in clockwise degrees about `rx`, `ry`; 0 when the Key is not rotated. */
+  r: number;
+  /** The x of the point the Key turns about. */
+  rx: number;
+  /** The y of the point the Key turns about. */
+  ry: number;
+}
+
 /**
  * The fields of a KLE object that move or shape the Keys after it. Others
  * are ignored, and KLE reads a field written as null as one left out.
  */
-export interface KleProps {
-  x?: number | null;
-  y?: number | null;
-  w?: number | null;
-  h?: number | null;
-  x2?: number | null;
-  y2?: number | null;
-  w2?: number | null;
-  h2?: number | null;
-  r?: number | null;
-  rx?: number | null;
-  ry?: number | null;
-}
+export type KleProps = { [Field in keyof KleGeometry]?: number | null };
 
 /**
- * A Key as KLE places it, in key units, with the string it was written as.
- * Its second rectangle is always there, the same as the first when the Key
- * has only one.
+ * A Key as KLE places it, with the string it was written as. Its second
+ * rectangle is always there, the same as the first when the Key has only one.
  */
-export interface KleKey {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  x2: number;
-  y2: number;
-  w2: number;
-  h2: number;
-  /** Rotation in clockwise degrees about `rx`, `ry`; 0 when the Key is not rotated. */
-  r: number;
-  rx: number;
-  ry: number;
+export interface KleKey extends KleGeometry {
   /** The Key's string as written, such as a VIA matrix position. */
   text: string;
 }
@@ -52,23 +53,26 @@ export interface KleKey {
  * whichever of `rx` and `ry` the group didn't set, and each later row starts
  * at its `rx`. As KLE requires, rotation may change only before a row's
  * first Key, and every row is a list except that the first may be an object
- * of KLE's metadata, which is skipped. Breaking either rule throws. Any item
- * in a row that isn't a Key is read as an object of changes, as KLE reads
- * it, so one with none of the fields changes nothing.
+ * of KLE's metadata, which is skipped. Breaking either rule throws. Any other
+ * item in a row is read for the fields it has, as KLE reads it.
  */
-export function deserialize(rows: readonly unknown[]): KleKey[] {
+export function placeKleKeys(rows: readonly unknown[]): KleKey[] {
   const keys: KleKey[] = [];
-  let x = 0;
-  let y = 0;
-  let w = 1;
-  let h = 1;
-  let x2 = 0;
-  let y2 = 0;
-  let w2 = 0;
-  let h2 = 0;
-  let r = 0;
-  let rx = 0;
-  let ry = 0;
+  // The next Key's geometry. A second rectangle's size of 0 means it has
+  // none yet, and takes the first's when the Key is placed.
+  const at: KleGeometry = {
+    x: 0,
+    y: 0,
+    w: 1,
+    h: 1,
+    x2: 0,
+    y2: 0,
+    w2: 0,
+    h2: 0,
+    r: 0,
+    rx: 0,
+    ry: 0,
+  };
 
   for (const [rowIndex, row] of rows.entries()) {
     if (!Array.isArray(row)) {
@@ -77,49 +81,42 @@ export function deserialize(rows: readonly unknown[]): KleKey[] {
       }
       continue;
     }
-    for (const [index, item] of (row as KleRow).entries()) {
+    const items: readonly unknown[] = row;
+    for (const [itemIndex, item] of items.entries()) {
       if (typeof item === "string") {
         keys.push({
-          x,
-          y,
-          w,
-          h,
-          x2,
-          y2,
-          w2: w2 === 0 ? w : w2,
-          h2: h2 === 0 ? h : h2,
-          r,
-          rx,
-          ry,
+          ...at,
+          w2: at.w2 === 0 ? at.w : at.w2,
+          h2: at.h2 === 0 ? at.h : at.h2,
           text: item,
         });
-        x += w;
-        w = h = 1;
-        x2 = y2 = w2 = h2 = 0;
+        Object.assign(at, { x: at.x + at.w, w: 1, h: 1, x2: 0, y2: 0, w2: 0, h2: 0 });
         continue;
       }
-      const movesOrigin = item.rx != null || item.ry != null;
-      if (index > 0 && (item.r != null || movesOrigin)) {
+      // KLE reads fields off whatever it finds, without checking their types.
+      const props = (typeof item === "object" && item !== null ? item : {}) as KleProps;
+      const movesOrigin = props.rx != null || props.ry != null;
+      if (itemIndex > 0 && (props.r != null || movesOrigin)) {
         throw new Error("KLE allows rotation only before the first Key in a row.");
       }
-      r = item.r ?? r;
-      rx = item.rx ?? rx;
-      ry = item.ry ?? ry;
+      at.r = props.r ?? at.r;
+      at.rx = props.rx ?? at.rx;
+      at.ry = props.ry ?? at.ry;
       if (movesOrigin) {
-        x = rx;
-        y = ry;
+        at.x = at.rx;
+        at.y = at.ry;
       }
-      if (item.x) x += item.x;
-      if (item.y) y += item.y;
-      if (item.w) w = w2 = item.w;
-      if (item.h) h = h2 = item.h;
-      if (item.x2) x2 = item.x2;
-      if (item.y2) y2 = item.y2;
-      if (item.w2) w2 = item.w2;
-      if (item.h2) h2 = item.h2;
+      if (props.x) at.x += props.x;
+      if (props.y) at.y += props.y;
+      if (props.w) at.w = at.w2 = props.w;
+      if (props.h) at.h = at.h2 = props.h;
+      if (props.x2) at.x2 = props.x2;
+      if (props.y2) at.y2 = props.y2;
+      if (props.w2) at.w2 = props.w2;
+      if (props.h2) at.h2 = props.h2;
     }
-    y += 1;
-    x = rx;
+    at.y += 1;
+    at.x = at.rx;
   }
   return keys;
 }
