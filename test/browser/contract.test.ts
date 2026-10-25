@@ -583,7 +583,7 @@ describe("a split board", () => {
   });
 });
 
-describe("reading order on a column-staggered board", () => {
+describe("reading order on a column-staggered Layout", () => {
   /** A Layout of rows of Keys one key unit wide, each column raised or lowered by its stagger. */
   function staggered(stagger: number[], rows: string[]): [LayoutInput, KeymapInput] {
     const keys = rows.flatMap((_, r) => stagger.map((dy, c) => ({ x: c, y: r + dy })));
@@ -608,7 +608,7 @@ describe("reading order on a column-staggered board", () => {
     ).toBe("QWERTYASDFGHZXCVBN");
   });
 
-  test("gives a row two Keys are equally near to the upper one", () => {
+  test("of two Keys equally near one row, gives it to the upper", () => {
     const layout: LayoutInput = {
       ...one,
       keys: [
@@ -649,7 +649,7 @@ describe("reading order with Keys turned together", () => {
       row.split(" ").map((label, c): Labelled => [label, { x: dx + c, y: r, ...turn }]),
     );
 
-  // Ergodox-like: a staggered bottom row, then a thumb cluster turned 30° to its right.
+  // Ergodox-like: a staggered bottom row, then right of it a thumb cluster turned 30° clockwise.
   const stagger = [0.375, 0.125, 0, 0.125, 0.25];
   const bottom = stagger.map((dy, c): Labelled => [`b${c}`, { x: 0.5 + c, y: 4 + dy }]);
   const thumb = (label: string, x: number, y: number, h = 1, r = 30): Labelled => [
@@ -669,13 +669,11 @@ describe("reading order with Keys turned together", () => {
     expect(labelsInOrder(ergodox)).toBe("b0 b1 b2 b3 b4 t1 t2 BS Del t3 t4");
   });
 
-  test.each<[string, Labelled]>([
-    ["an unturned Key below it", ["Fn", { x: 0, y: 6.5 }]],
-    ["one of its Keys turned alone", thumb("t4", 8.5, 5.25, 1, 35)],
-  ])("reads a thumb cluster in its rows beside %s", (_, extra) => {
-    expect(labelsInOrder([...bottom, ...cluster, extra])).toMatch(
-      /^b0 b1 b2 b3 b4 t1 t2 BS Del t3 /,
-    );
+  test.each<[string, Labelled, string]>([
+    ["an unturned Key below it", ["Fn", { x: 0, y: 6.5 }], "BS Del t3 Fn"],
+    ["one of its Keys turned alone", thumb("t4", 8.5, 5.25, 1, 35), "BS Del t3 t4"],
+  ])("reads a thumb cluster in its rows beside %s", (_, extra, last) => {
+    expect(labelsInOrder([...bottom, ...cluster, extra])).toBe(`b0 b1 b2 b3 b4 t1 t2 ${last}`);
   });
 
   test("reads the rows of thumb clusters turned opposite ways across both", () => {
@@ -711,7 +709,7 @@ describe("reading order with Keys turned together", () => {
     expect(labelsInOrder([...grid(edge), ...aliceLeft, ...aliceRight])).toBe(read);
   });
 
-  // Atreus-like: two groups turned ±10°, the left with one Key more, lowering its average height.
+  // Atreus-like: two groups turned ±10°, the left with one Key more at the end of its bottom row.
   const atreus: Labelled[] = [
     ...grid(["Q W E R T", "A S D F G", "Z X C V B"], { r: 10, rx: 5, ry: 0 }),
     ["Esc", { x: 5, y: 2, r: 10, rx: 5, ry: 0 }],
@@ -742,6 +740,49 @@ describe("reading order with Keys turned together", () => {
       ([label, key]): Labelled => [label, { ...key, y: 3.2 }],
     );
     expect(labelsInOrder([...turned, ...thumbs])).toBe("Q W E R T A S D F G Z X C V B t1 t2 t3");
+  });
+
+  // Two rows turned together beside three unturned rows, steeply enough that each row's
+  // Keys stand closer than half a key apart across the page.
+  const unturned = grid(["Q W E R T", "A S D F G", "Z X C V B"]);
+  const steepRows = (r: number, x: number): Labelled[] =>
+    grid(["a1 a2 a3", "b1 b2 b3"], { r, rx: x, ry: 3 }, x).map(([label, key]): Labelled => [
+      label,
+      { ...key, y: key.y + 3 },
+    ]);
+  test.each([61, 75, 90])("keeps each row of Keys turned %s° together whole", (r) => {
+    expect(labelsInOrder([...unturned, ...steepRows(r, 5.5)])).toBe(
+      "Q W E R T A S D F G Z X C V B a1 a2 a3 b1 b2 b3",
+    );
+  });
+
+  test("keeps rows turned 180° together in the order they were written", () => {
+    expect(labelsInOrder([...unturned, ...steepRows(180, 8)])).toBe(
+      "Q W E R T A S D F G b1 b2 b3 Z X C V B a1 a2 a3",
+    );
+  });
+
+  test("keeps rows turned -75° together whole beside the rows they reach into", () => {
+    const rows = grid(["a1 a2", "b1 b2"], { r: -75, rx: 5.5, ry: 2 }, 5.5).map(
+      ([label, key]): Labelled => [label, { ...key, y: key.y + 2 }],
+    );
+    expect(labelsInOrder([...unturned, ...rows])).toBe("Q W E R T A S D F G a1 a2 b1 b2 Z X C V B");
+  });
+
+  test("reads a Half turned as a whole as written, beside an unturned Half", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        ...grid(["Q W E", "A S D"], { r: 60, rx: 0, ry: 0, half: "left" }),
+        ...grid(["U I O", "J K L"], { half: "right" }, 6),
+      ].map(([, key]) => key),
+    };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: "Q W E A S D U I O J K L".split(" ") }],
+    };
+    const halves = mount(render(layout, keymap)).querySelectorAll(".chavi-half");
+    expect([...halves].map((half) => taps(half).join(" "))).toEqual(["Q W E A S D", "U I O J K L"]);
   });
 
   test("compares turns modulo 360°, in thousandths", () => {

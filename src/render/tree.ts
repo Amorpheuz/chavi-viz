@@ -210,7 +210,8 @@ function centre(key: Key): [x: number, y: number] {
 /**
  * A Key's centre as turned, as reading order sees it: in whole thousandths
  * of a key unit, like the markup, so every distance and sum below is exact
- * and a tie between two rows is a true tie.
+ * and a tie between two rows is a true tie. `k` is the Key's index, or the
+ * index of the run of Keys the centre stands for.
  */
 interface KeyCentre {
   k: number;
@@ -252,10 +253,21 @@ const meanY = (points: KeyCentre[]): number =>
 const keysIn = (rows: KeyCentre[][]): number[] => rows.flat().map((point) => point.k);
 
 /**
+ * Keys read one after another without a break: a Key on its own, or a row
+ * of Keys turned together as it was written, the `line`-th of its group.
+ */
+interface Run {
+  keys: number[];
+  group?: number;
+  line?: number;
+}
+
+/**
  * Keys in the order a reader meets them: in rows by their centres as turned,
  * then left to right. Keys turned together are first put in the rows they
- * were written in, and each of those rows joins the rest at its average
- * height as turned, its Keys sharing that height. When every Key is
+ * were written in. Each of those rows then joins the rest whole, at its
+ * leftmost Key and its average height as turned, and rows from one group
+ * that share a row keep the order they were written in. When every Key is
  * turned together, as on a Layout turned as a whole, the rows as written
  * are the reading order.
  */
@@ -268,15 +280,32 @@ function readingOrder(keys: readonly Key[], members: number[]): number[] {
   }
 
   const grouped = new Set(groups.flat());
-  const points = turned(members.filter((k) => !grouped.has(k)));
-  for (const group of groups) {
-    for (const row of inRows(asWritten(group))) {
-      const turnedRow = turned(keysIn([row]));
-      const y = Math.round(meanY(turnedRow));
-      points.push(...turnedRow.map((point) => ({ ...point, y })));
-    }
+  const runs: Run[] = members.filter((k) => !grouped.has(k)).map((k) => ({ keys: [k] }));
+  groups.forEach((group, g) => {
+    inRows(asWritten(group)).forEach((row, line) => {
+      runs.push({ keys: row.map((point) => point.k), group: g, line });
+    });
+  });
+  const points = runs.map((run, i): KeyCentre => {
+    const centres = turned(run.keys);
+    // Rounded, so the height stays in whole thousandths like every centre.
+    return { k: i, x: Math.min(...centres.map((point) => point.x)), y: Math.round(meanY(centres)) };
+  });
+  return inRows(points)
+    .flatMap((row) => inWrittenOrder(row.map((point) => runs[point.k]!)))
+    .flatMap((run) => run.keys);
+}
+
+/** A row's runs, left to right, except that rows from one group keep the order they were written in. */
+function inWrittenOrder(runs: Run[]): Run[] {
+  const byGroup = new Map<number, Run[]>();
+  for (const run of runs.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0))) {
+    if (run.group === undefined) continue;
+    const lines = byGroup.get(run.group);
+    if (lines === undefined) byGroup.set(run.group, [run]);
+    else lines.push(run);
   }
-  return keysIn(inRows(points));
+  return runs.map((run) => (run.group === undefined ? run : byGroup.get(run.group)!.shift()!));
 }
 
 /**
