@@ -1,7 +1,9 @@
-// The known-bad corpus. Each document produces exactly the issues listed, as
-// [code, path] pairs in order, and between them they produce every stable
-// code. The schema agreement tests run over the same documents.
+// The known-bad corpus. Each document, pair and import produces exactly the
+// issues listed, as [code, path] pairs in order, and between them they
+// produce every stable code. The schema agreement tests run over the same
+// documents.
 
+import type { ViaInput, ViaOptions } from "../../src/importers/via.ts";
 import type { DocumentKind, IssueCode } from "../../src/index.ts";
 import type { Step } from "../../src/migrate.ts";
 import { withVersion0 } from "../steps.ts";
@@ -668,5 +670,81 @@ export const badPairs: BadPair[] = [
       ["wrong-kind", "layout#/kind"],
       ["wrong-kind", "keymap#/kind"],
     ],
+  },
+];
+
+/**
+ * A VIA definition and saved keymap that import with issues. Each issue is
+ * written [code, path], the path naming the input file it points into.
+ */
+export interface BadImport {
+  name: string;
+  input: ViaInput;
+  options?: ViaOptions;
+  issues: [code: IssueCode, path: string][];
+  /** True when every issue is a warning, so the board still imports. */
+  imports?: true;
+}
+
+const definition = {
+  name: "Pair",
+  vendorId: "0x1234",
+  productId: "0x0001",
+  matrix: { rows: 1, cols: 2 },
+  layouts: {
+    labels: ["Wide"],
+    keymap: [
+      ["0,0", "0,1\n\n\n0,0"],
+      [{ w: 2 }, "0,1\n\n\n0,1"],
+    ],
+  },
+};
+const saved = {
+  name: "Pair",
+  vendorProductId: 0x1234 * 65536 + 1,
+  layers: [["KC_A", "KC_B"]],
+};
+const wide = { options: { Wide: true } };
+
+export const badImports: BadImport[] = [
+  {
+    name: "layout options left unnamed",
+    input: { definition, keymap: saved },
+    issues: [["layout-options-defaulted", "/definition/layouts/labels"]],
+    imports: true,
+  },
+  {
+    name: "a layout option the definition lacks",
+    input: { definition, keymap: saved },
+    options: { options: { Narrow: true } },
+    issues: [["unknown-layout-option", "/definition/layouts/labels"]],
+  },
+  {
+    name: "a keycode chavi-viz can't name",
+    input: { definition, keymap: { ...saved, layers: [["KC_A", "QK_HUH"]] } },
+    options: wide,
+    issues: [["unknown-keycode", "/keymap/layers/0/1"]],
+    imports: true,
+  },
+  {
+    name: "a keymap saved from another board",
+    input: { definition, keymap: { ...saved, vendorProductId: 1 } },
+    options: wide,
+    issues: [["keymap-board-mismatch", "/keymap/vendorProductId"]],
+    imports: true,
+  },
+  {
+    name: "a Layer that doesn't fit the matrix",
+    input: { definition, keymap: { ...saved, layers: [["KC_A"]] } },
+    options: wide,
+    issues: [["keymap-matrix-mismatch", "/keymap/layers/0"]],
+  },
+  {
+    name: "a KLE row with rotation after its first Key",
+    input: {
+      definition: { ...definition, layouts: { keymap: [["0,0", { r: 15 }, "0,1"]] } },
+      keymap: saved,
+    },
+    issues: [["invalid-kle-row", "/definition/layouts/keymap/0/1"]],
   },
 ];

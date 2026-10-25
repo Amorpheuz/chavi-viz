@@ -96,7 +96,7 @@ export function upgrade(
 }
 
 /** Where the schema of one kind of document, in one format version, is published. */
-const schemaUrl = (version: number, kind: DocumentKind): string =>
+export const schemaUrl = (version: number, kind: DocumentKind): string =>
   `https://chavi.amorpheuz.dev/schema/v${version}/${kind}.json`;
 
 /**
