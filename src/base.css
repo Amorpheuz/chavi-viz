@@ -7,6 +7,10 @@
  *   --chavi-unit-min  how far a board may shrink to fit its box (--chavi-unit).
  *                     Lowering it gives up Labels doubling at 200% zoom.
  *   --chavi-gap       the space between neighbouring Keys (0.25rem)
+ *   --chavi-split-gap space added between a split board's Halves (0px)
+ *   --chavi-wrap      wrap stacks a split board's Halves once they no longer
+ *                     fit side by side (nowrap)
+ *   --chavi-stack-gap the space between stacked Halves (1.5rem)
  *
  * A board wider than its box keeps its size, and its Layer scrolls sideways.
  */
@@ -67,7 +71,9 @@
 /*
  * The board fits its key unit to its box, between --chavi-unit-min and
  * --chavi-unit. 1px of slack keeps rounding from overflowing a board that
- * exactly fits.
+ * exactly fits. Its groups sit side by side in their real arrangement,
+ * --chavi-apart key units apart (overlapping, when it is negative), and
+ * wrap only when a site asks.
  */
 .chavi-board {
   --chavi-u-fit: clamp(
@@ -76,7 +82,31 @@
     var(--chavi-unit, 3rem)
   );
   display: flex;
+  flex-wrap: var(--chavi-wrap, nowrap);
   align-items: flex-start;
+  column-gap: calc(max(var(--chavi-apart, 0), 0) * var(--chavi-u-fit));
+  row-gap: var(--chavi-stack-gap, 1.5rem);
+}
+
+/* Only a split board pays for the split gap, and only between its Halves. */
+.chavi-board:has(> [data-half]) {
+  --chavi-u-fit: clamp(
+    var(--chavi-unit-min, var(--chavi-unit, 3rem)),
+    (100cqi - 1px - var(--chavi-split-gap, 0px)) / var(--chavi-span),
+    var(--chavi-unit, 3rem)
+  );
+  column-gap: calc(
+    max(var(--chavi-apart, 0), 0) * var(--chavi-u-fit) + var(--chavi-split-gap, 0px)
+  );
+}
+
+/*
+ * Halves whose boxes overlap have a negative --chavi-apart. The left Half's
+ * margin draws the right one back over it, side by side; stacked, it leaves
+ * the right Half at the board's edge.
+ */
+.chavi-board > .chavi-half:first-child {
+  margin-right: calc(min(var(--chavi-apart, 0), 0) * var(--chavi-u-fit));
 }
 
 /*
@@ -103,4 +133,10 @@
   top: calc(var(--chavi-y) * var(--chavi-u) + var(--chavi-gap, 0.25rem) / 2);
   width: calc(var(--chavi-w) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
   height: calc(var(--chavi-h) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
+  /* A rotated Key turns about --chavi-rx, --chavi-ry, measured from its group's corner. */
+  transform-origin: calc(
+      (var(--chavi-rx, 0) - var(--chavi-x)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) / 2
+    )
+    calc((var(--chavi-ry, 0) - var(--chavi-y)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) / 2);
+  rotate: calc(var(--chavi-r, 0) * 1deg);
 }

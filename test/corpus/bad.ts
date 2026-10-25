@@ -199,6 +199,65 @@ export const badDocuments: BadDocument[] = [
     issues: [["duplicate-id", "/keys/1/id"]],
   },
   {
+    name: "a rotated Key without the point it turns about",
+    doc: { ...layout, keys: [{ x: 0, y: 0, r: 15 }] },
+    issues: [
+      ["missing-field", "/keys/0/rx"],
+      ["missing-field", "/keys/0/ry"],
+    ],
+  },
+  {
+    name: "a rotated Key missing only ry",
+    doc: { ...layout, keys: [{ x: 0, y: 0, r: -10, rx: 0 }] },
+    issues: [["missing-field", "/keys/0/ry"]],
+  },
+  {
+    name: "rotation of the wrong types",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, r: "15", rx: null, ry: 0 },
+        { x: 1, y: 0, r: Infinity, rx: 1, ry: NaN },
+      ],
+    },
+    issues: [
+      ["invalid-type", "/keys/0/r"],
+      ["invalid-type", "/keys/0/rx"],
+      ["invalid-value", "/keys/1/r"],
+      ["invalid-value", "/keys/1/ry"],
+    ],
+  },
+  {
+    name: "a Key on no known Half",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, half: "middle" },
+        { x: 1, y: 0, half: 1 },
+      ],
+    },
+    issues: [
+      ["invalid-value", "/keys/0/half"],
+      ["invalid-type", "/keys/1/half"],
+    ],
+  },
+  {
+    name: "a split Layout with Keys on no Half",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0, half: "left" },
+        { x: 3, y: 0, half: "right" },
+        { x: 4, y: 0 },
+      ],
+    },
+    issues: [
+      ["missing-field", "/keys/0/half"],
+      ["missing-field", "/keys/3/half"],
+    ],
+  },
+  {
     name: "a transparent Binding on the base Layer, in a list",
     doc: { ...keymap, layers: [{ id: "base", bindings: ["A", null] }] },
     issues: [["transparent-on-base", "/layers/0/bindings/1"]],

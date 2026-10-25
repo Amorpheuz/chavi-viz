@@ -1,6 +1,7 @@
 // Contract A: the render tree as one HTML string. Every piece of document
 // text passes through `escape`, as content or as an attribute, so a Label
 // can never become markup.
+import type { Half } from "../types.ts";
 import type { BoardNode, GroupNode, KeyNode, LabelNode, LayerNode } from "./tree.ts";
 
 const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -21,11 +22,16 @@ function attributes(attrs: Attributes): string {
 const element = (tag: string, attrs: Attributes, content = ""): string =>
   `<${tag}${attributes(attrs)}>${content}</${tag}>`;
 
-/** A `style` value setting custom properties, such as `--chavi-x:1;--chavi-y:0`. */
-const properties = (values: Record<string, number>): string =>
+/**
+ * A `style` value setting custom properties, such as `--chavi-x:1;--chavi-y:0`.
+ * A property whose value is undefined is left out.
+ */
+const properties = (values: Record<string, number | undefined>): string =>
   Object.entries(values)
-    .map(([name, value]) => `--chavi-${name}:${value}`)
+    .flatMap(([name, value]) => (value === undefined ? [] : [`--chavi-${name}:${value}`]))
     .join(";");
+
+const halfNames = { left: "Left half", right: "Right half" } satisfies Record<Half, string>;
 
 export function boardHtml(board: BoardNode): string {
   const { id, headingLevel } = board;
@@ -81,7 +87,7 @@ function layerHtml(board: BoardNode, layer: LayerNode): string {
       ) +
         element(
           "div",
-          { class: "chavi-board", style: properties({ span: layer.span }) },
+          { class: "chavi-board", style: properties({ span: layer.span, apart: layer.apart }) },
           layer.groups.map((group) => groupHtml(board, group)).join(""),
         ),
     )
@@ -93,6 +99,8 @@ function groupHtml(board: BoardNode, group: GroupNode): string {
     "ul",
     {
       class: "chavi-half",
+      "data-half": group.half,
+      "aria-label": group.half === undefined ? undefined : halfNames[group.half],
       style: properties({ "half-y": group.y, "half-w": group.w, "half-h": group.h }),
     },
     group.keys.map((key) => keyHtml(board, key)).join(""),
@@ -109,7 +117,15 @@ function keyHtml(board: BoardNode, key: KeyNode): string {
       class: "chavi-key",
       "data-binding": key.binding,
       "aria-hidden": key.binding === undefined ? undefined : "true",
-      style: properties({ x: key.x, y: key.y, w: key.w, h: key.h }),
+      style: properties({
+        x: key.x,
+        y: key.y,
+        w: key.w,
+        h: key.h,
+        r: key.r,
+        rx: key.rx,
+        ry: key.ry,
+      }),
     },
     (key.tap === undefined ? "" : labelHtml(board, "chavi-tap", key.tap)) +
       (key.hold === undefined ? "" : labelHtml(board, "chavi-hold", key.hold)) +

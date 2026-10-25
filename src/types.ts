@@ -11,12 +11,26 @@ export interface KeyInput {
   w?: number;
   /** Height in key units. Defaults to 1. */
   h?: number;
+  /** Rotation in clockwise degrees about `rx`, `ry`. Defaults to 0. */
+  r?: number;
+  /** The x of the point the Key turns about, in key units. Required when `r` is not 0. */
+  rx?: number;
+  /** The y of the point the Key turns about, in key units. Required when `r` is not 0. */
+  ry?: number;
+  /**
+   * The Half of a split keyboard the Key sits on. A Layout whose Keys name no
+   * Half is one piece; once one Key names a Half, every Key must.
+   */
+  half?: Half;
   /**
    * A handle unique within the Layout, such as `j` or `lthumb1`, that keyed
    * Bindings name the Key by. Any non-empty string; it never becomes an anchor.
    */
   id?: string;
 }
+
+/** The side of a split keyboard a Key sits on. */
+export type Half = "left" | "right";
 
 /** One physical key on a Layout, with every default applied. */
 export interface Key {
@@ -28,6 +42,14 @@ export interface Key {
   w: number;
   /** Height in key units. */
   h: number;
+  /** Rotation in clockwise degrees about `rx`, `ry`; 0 when the Key is not rotated. */
+  r: number;
+  /** The x of the point the Key turns about, in key units. Always set when `r` is not 0. */
+  rx?: number;
+  /** The y of the point the Key turns about, in key units. Always set when `r` is not 0. */
+  ry?: number;
+  /** The Half the Key sits on. Either every Key of a Layout has one, or none does. */
+  half?: Half;
   /** A handle unique within the Layout, which keyed Bindings name the Key by. */
   id?: string;
 }

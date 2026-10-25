@@ -1,8 +1,14 @@
 // Contract A, asserted on the DOM that render's string parses into.
 import { describe, expect, test } from "vite-plus/test";
 
-import { render, type BindingInput, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import { numpad, numpadHolds, numpadNav } from "../fixtures/index.ts";
+import {
+  render,
+  type BindingInput,
+  type KeyInput,
+  type KeymapInput,
+  type LayoutInput,
+} from "../../src/index.ts";
+import { numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = html;
@@ -337,12 +343,494 @@ describe("the Keys", () => {
       ...one,
       keys: [
         { x: 0, y: 0 },
-        { x: 0.1 + 0.2, y: 0, w: 1 / 3 },
+        { x: 1.1 + 0.2, y: 0, w: 1 / 3 },
       ],
     };
     const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
     const key = mount(render(layout, keymap)).querySelectorAll(".chavi-key")[1]!;
-    expect([style(key, "--chavi-x"), style(key, "--chavi-w")]).toEqual(["0.3", "0.333"]);
+    expect([style(key, "--chavi-x"), style(key, "--chavi-w")]).toEqual(["1.3", "0.333"]);
+  });
+});
+
+/** Each Key's tap Label, as a sighted visitor reads it. */
+const taps = (list: Element) =>
+  [...list.querySelectorAll(":scope > .chavi-key")].map((key) => {
+    const tap = key.querySelector(":scope > .chavi-tap")!.cloneNode(true) as Element;
+    tap.querySelectorAll(".chavi-sr").forEach((hidden) => hidden.remove());
+    return tap.textContent;
+  });
+
+/** The geometry custom properties a Key carries, by name. */
+const geometry = (key: Element) =>
+  Object.fromEntries(
+    ["x", "y", "w", "h", "r", "rx", "ry"].flatMap((name) => {
+      const value = style(key, `--chavi-${name}`);
+      return value === "" ? [] : [[name, Number(value)]];
+    }),
+  );
+
+describe("a split board", () => {
+  const base = () => mount(render(twin.layout, twin.keymap)).querySelector(".chavi-layer")!;
+
+  test("renders each Half as its own named list, left then right, in its own box", () => {
+    const halves = [...base().querySelectorAll(".chavi-board > ul")];
+    expect(
+      halves.map((half) => [
+        half.className,
+        half.getAttribute("data-half"),
+        half.getAttribute("aria-label"),
+        style(half, "--chavi-half-y"),
+        style(half, "--chavi-half-w"),
+        style(half, "--chavi-half-h"),
+      ]),
+    ).toEqual([
+      ["chavi-half", "left", "Left half", "0", "6.398", "3.992"],
+      ["chavi-half", "right", "Right half", "0", "6.398", "3.992"],
+    ]);
+  });
+
+  test("the board carries its span and the real gap between its Halves", () => {
+    const board = base().querySelector(".chavi-board")!;
+    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["14", "1.204"]);
+  });
+
+  test("each Half reads in rows by rotated centre, then left to right", () => {
+    const [left, right] = [...base().querySelectorAll(".chavi-half")];
+    expect(taps(left!)).toEqual([
+      "Esc",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "Tab",
+      "Q",
+      "W",
+      "E",
+      "R",
+      "T",
+      "Alt",
+      "Space",
+      "⇧",
+    ]);
+    expect(taps(right!)).toEqual([
+      "6",
+      "7",
+      "8",
+      "9",
+      "0",
+      "Bksp",
+      "Y",
+      "U",
+      "I",
+      "O",
+      "P",
+      "Enter",
+      "Nav",
+      "Del",
+      "AltGr",
+    ]);
+  });
+
+  test('written in KLE order, it still never reads "2 3 4 5 6 7 8 9 Esc 1"', () => {
+    // KLE writes a row at a time across the whole board, top to bottom, so
+    // the raised 2 to 9 come before Esc and 1.
+    const bindings = twin.keymap.layers[0]!.bindings as BindingInput[];
+    const order = twin.layout.keys
+      .map((key, k) => ({ key, k }))
+      .toSorted((a, b) => a.key.y - b.key.y || a.key.x - b.key.x)
+      .map(({ k }) => k);
+    const kle = order.map((k) => bindings[k]!);
+    expect(kle.slice(0, 10)).toEqual("2 3 4 5 6 7 8 9 Esc 1".split(" "));
+    const board = mount(
+      render(
+        { ...twin.layout, keys: order.map((k) => twin.layout.keys[k]!) },
+        {
+          ...twin.keymap,
+          layers: [{ ...twin.keymap.layers[0]!, bindings: kle }, twin.keymap.layers[1]!],
+        },
+      ),
+    );
+    const spoken = [...board.querySelectorAll("[data-layer=base] .chavi-key")].map(
+      (key) => key.textContent,
+    );
+    expect(spoken.slice(0, 10).join(" ")).toBe("Esc 1 2 3 4 5 Tab Q W E");
+  });
+
+  test("an upper Layer reads in the same order", () => {
+    const board = mount(render(twin.layout, twin.keymap));
+    const right = board.querySelector("[data-layer=nav] [data-half=right]")!;
+    expect(
+      [...right.querySelectorAll(".chavi-key:not([aria-hidden])")].map((key) => key.textContent),
+    ).toEqual(["Home, on 6", "End, on 9", "←, on Y", "↓, on U", "↑, on I", "→, on O"]);
+  });
+
+  test("Keys are placed from their Half's corner, and rotated Keys carry their rotation", () => {
+    const [left, right] = [...base().querySelectorAll(".chavi-half")];
+    const leftKeys = [...left!.querySelectorAll(".chavi-key")];
+    const rightKeys = [...right!.querySelectorAll(".chavi-key")];
+    expect(geometry(leftKeys[0]!)).toEqual({ x: 0, y: 0.5, w: 1, h: 1 });
+    expect(geometry(leftKeys[12]!)).toEqual({
+      x: 3.5,
+      y: 2.25,
+      w: 1,
+      h: 1,
+      r: 15,
+      rx: 3.5,
+      ry: 2.25,
+    });
+    expect(geometry(rightKeys[0]!)).toEqual({ x: 0.398, y: 0, w: 1, h: 1 });
+    expect(geometry(rightKeys[12]!)).toEqual({
+      x: -0.102,
+      y: 2.25,
+      w: 1,
+      h: 1,
+      r: -15,
+      rx: 2.898,
+      ry: 2.25,
+    });
+  });
+
+  test("unrotated Keys carry no rotation", () => {
+    const keys = [...base().querySelectorAll(".chavi-key")];
+    expect(keys.filter((key) => style(key, "--chavi-r") !== "")).toHaveLength(6);
+    expect(keys.filter((key) => style(key, "--chavi-rx") !== "")).toHaveLength(6);
+  });
+
+  test("the left Half comes first, whichever the Layout lists first", () => {
+    const keys = [...twin.layout.keys.slice(15), ...twin.layout.keys.slice(0, 15)];
+    const bindings = twin.keymap.layers[0]!.bindings as BindingInput[];
+    const board = mount(
+      render(
+        { ...twin.layout, keys },
+        {
+          ...twin.keymap,
+          layers: [
+            {
+              ...twin.keymap.layers[0]!,
+              bindings: [...bindings.slice(15), ...bindings.slice(0, 15)],
+            },
+            twin.keymap.layers[1]!,
+          ],
+        },
+      ),
+    );
+    expect(
+      [...board.querySelectorAll("[data-layer=base] .chavi-half")].map((half) =>
+        half.getAttribute("data-half"),
+      ),
+    ).toEqual(["left", "right"]);
+    expect(board.querySelector("[data-layer=base]")!.innerHTML).toBe(base().innerHTML);
+  });
+
+  test("a Layout on one Half alone is one named list", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0, half: "right" },
+        { x: 1, y: 0, half: "right" },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap));
+    const lists = [...board.querySelectorAll(".chavi-board > ul")];
+    expect(
+      lists.map((list) => [list.getAttribute("data-half"), list.getAttribute("aria-label")]),
+    ).toEqual([["right", "Right half"]]);
+    expect(style(board.querySelector(".chavi-board")!, "--chavi-apart")).toBe("");
+  });
+
+  test("Halves whose boxes overlap carry the overlap as a negative gap", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0, w: 2, half: "left" },
+        { x: 1.5, y: 1, w: 2, half: "right" },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap)).querySelector(".chavi-board")!;
+    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["3.5", "-0.5"]);
+    expect(
+      [...board.querySelectorAll(".chavi-half")].map((half) => style(half, "--chavi-half-y")),
+    ).toEqual(["0", "1"]);
+  });
+
+  test("a Half whose box sits within the other's width spans the whole board", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0, w: 4, half: "left" },
+        { x: 1, y: 2, half: "right" },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap)).querySelector(".chavi-board")!;
+    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["4", "-3"]);
+  });
+
+  test("Halves that touch carry no gap", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0, half: "left" },
+        { x: 1, y: 0, half: "right" },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap)).querySelector(".chavi-board")!;
+    expect([style(board, "--chavi-span"), style(board, "--chavi-apart")]).toEqual(["2", ""]);
+  });
+});
+
+describe("reading order on a column-staggered Layout", () => {
+  /** A Layout of rows of Keys one key unit wide, each column raised or lowered by its stagger. */
+  function staggered(stagger: number[], rows: string[]): [LayoutInput, KeymapInput] {
+    const keys = rows.flatMap((_, r) => stagger.map((dy, c) => ({ x: c, y: r + dy })));
+    return [
+      { ...one, keys },
+      {
+        ...oneKeymap("A"),
+        layers: [{ id: "base", bindings: rows.flatMap((row) => row.split("")) }],
+      },
+    ];
+  }
+  const order = ([layout, keymap]: [LayoutInput, KeymapInput]) =>
+    taps(mount(render(layout, keymap)).querySelector(".chavi-half")!).join("");
+
+  test("keeps a column whose stagger crosses a half-unit line in its row", () => {
+    expect(order(staggered([0.3, 0.2, -0.05, 0.2, 0.3], ["QWERT", "ASDFG"]))).toBe("QWERTASDFG");
+  });
+
+  test("follows a stagger of most of a key from column to column", () => {
+    expect(
+      order(staggered([0.75, 0.75, 0.25, 0, 0.25, 0.375], ["QWERTY", "ASDFGH", "ZXCVBN"])),
+    ).toBe("QWERTYASDFGHZXCVBN");
+  });
+
+  test("of two Keys equally near one row, gives it to the upper", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 1 },
+        { x: 1, y: 0.5 },
+        { x: 1, y: 1.5 },
+        { x: 2, y: 0.5 },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B", "C", "D"] }] };
+    expect(order([layout, keymap])).toBe("ABDC");
+  });
+
+  // Each offset once tipped a 2u Key's tie with floating-point noise.
+  test.each([0, 0.15, 0.2, 0.4, 0.45, 1.6, 2.4])(
+    "puts a tall Key in the upper row it spans, moved down by %s",
+    (dy) => {
+      const keys = numpad.layout.keys.map((key) => ({ ...key, y: key.y + dy }));
+      expect(order([{ ...numpad.layout, keys }, numpad.keymap])).toBe("Num/*-789+456123Enter0.");
+    },
+  );
+});
+
+describe("reading order with Keys turned together", () => {
+  type Labelled = [label: string, key: KeyInput];
+  /** The board for a Layout of these Keys, each bound to its Label. */
+  function mountLabelled(labelled: Labelled[]): HTMLElement {
+    const layout: LayoutInput = { ...one, keys: labelled.map(([, key]) => key) };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: labelled.map(([label]) => label) }],
+    };
+    return mount(render(layout, keymap));
+  }
+  /** The Labels of a one-piece Layout's Keys, in reading order. */
+  const labelsInOrder = (labelled: Labelled[]): string =>
+    taps(mountLabelled(labelled).querySelector(".chavi-half")!).join(" ");
+  /** Rows of Keys one key unit wide, their Labels split on spaces, from (dx, dy), each with `fields`. */
+  const grid = (rows: string[], fields: Partial<KeyInput> = {}, dx = 0, dy = 0): Labelled[] =>
+    rows.flatMap((row, r) =>
+      row.split(" ").map((label, c): Labelled => [label, { x: dx + c, y: dy + r, ...fields }]),
+    );
+
+  // Ergodox-like: a staggered bottom row, then right of it a thumb cluster turned 30° clockwise.
+  const stagger = [0.375, 0.125, 0, 0.125, 0.25];
+  const bottom = stagger.map((dy, c): Labelled => [`b${c}`, { x: 0.5 + c, y: 4 + dy }]);
+  const thumb = (label: string, x: number, y: number, h = 1, r = 30): Labelled => [
+    label,
+    { x, y, h, r, rx: 6.5, ry: 4.25 },
+  ];
+  const cluster = [
+    thumb("t1", 7.5, 3.25),
+    thumb("t2", 8.5, 3.25),
+    thumb("BS", 6.5, 4.25, 2),
+    thumb("Del", 7.5, 4.25, 2),
+    thumb("t3", 8.5, 4.25),
+  ];
+  const ergodox: Labelled[] = [...bottom, ...cluster, thumb("t4", 8.5, 5.25)];
+
+  test("puts the rows a thumb cluster was written in among the rows around it", () => {
+    expect(labelsInOrder(ergodox)).toBe("b0 b1 b2 b3 b4 t1 t2 BS Del t3 t4");
+  });
+
+  test.each<[string, Labelled, string]>([
+    ["an unturned Key below it", ["Fn", { x: 0, y: 6.5 }], "BS Del t3 Fn"],
+    ["one of its Keys turned alone", thumb("t4", 8.5, 5.25, 1, 35), "BS Del t3 t4"],
+  ])("reads a thumb cluster in its rows beside %s", (_, extra, last) => {
+    expect(labelsInOrder([...bottom, ...cluster, extra])).toBe(`b0 b1 b2 b3 b4 t1 t2 ${last}`);
+  });
+
+  test("reads the rows of thumb clusters turned opposite ways across both", () => {
+    // The Layout above mirrored about x = 10.5, with its Labels renamed.
+    const renamed: Record<string, string> = { BS: "Ent", Del: "Spc" };
+    const rename = (label: string) => renamed[label] ?? label.replace(/^b/, "d").replace(/^t/, "u");
+    const mirrored = ergodox.map(([label, { x, w = 1, r, rx, ...key }]): Labelled => [
+      rename(label),
+      { ...key, x: 21 - x - w, ...(r === undefined ? {} : { r: -r, rx: 21 - rx! }) },
+    ]);
+    expect(labelsInOrder([...ergodox, ...mirrored])).toBe(
+      "b0 b1 b2 b3 b4 t1 t2 u2 u1 d4 d3 d2 d1 d0 BS Del t3 u3 Spc Ent t4 u4",
+    );
+  });
+
+  test("reads a Layout turned steeply as a whole in the rows it was written in", () => {
+    const steep = grid(["Q W E R T", "A S D F G"], { r: 60, rx: 0, ry: 0 });
+    expect(labelsInOrder(steep)).toBe("Q W E R T A S D F G");
+  });
+
+  // Alice-like: two groups each turned 12° the other way as a whole.
+  const aliceLeft = grid(["1 2 3 4 5", "Q W E R T", "A S D F G"], { r: 12, rx: 3, ry: 1.5 }, 1);
+  const aliceRight = grid(["6 7 8 9 0", "Y U I O P", "H J K L ;"], { r: -12, rx: 10, ry: 1.5 }, 8);
+  test.each([
+    [[], "1 2 3 4 5 6 7 8 9 0 Q W E R T Y U I O P A S D F G H J K L ;"],
+    [["Esc"], "Esc 1 2 3 4 5 6 7 8 9 0 Q W E R T Y U I O P A S D F G H J K L ;"],
+    [["Esc", "Tab"], "Esc 1 2 3 4 5 6 7 8 9 0 Tab Q W E R T Y U I O P A S D F G H J K L ;"],
+    [
+      ["Esc", "Tab", "Cap"],
+      "Esc 1 2 3 4 5 6 7 8 9 0 Tab Q W E R T Y U I O P Cap A S D F G H J K L ;",
+    ],
+  ])("reads groups turned as wholes in shared rows, beside unturned Keys %j", (edge, read) => {
+    expect(labelsInOrder([...grid(edge), ...aliceLeft, ...aliceRight])).toBe(read);
+  });
+
+  // Atreus-like: two groups turned ±10°, the left with one Key more at the end of its bottom row.
+  const atreus: Labelled[] = [
+    ...grid(["Q W E R T", "A S D F G", "Z X C V B"], { r: 10, rx: 5, ry: 0 }),
+    ["Esc", { x: 5, y: 2, r: 10, rx: 5, ry: 0 }],
+    ...grid(["Y U I O P", "H J K L ;", "N M , . /"], { r: -10, rx: 6, ry: 0 }, 6),
+  ];
+  test("reads groups turned as wholes in shared rows, with no Key unturned", () => {
+    expect(labelsInOrder(atreus)).toBe(
+      "Q W E R T Y U I O P A S D F G H J K L ; Z X C V B Esc N M , . /",
+    );
+  });
+
+  test("reads groups turned as wholes in shared rows, under an unturned Key between them", () => {
+    expect(labelsInOrder([["Fn", { x: 5.5, y: -0.6 }], ...atreus])).toMatch(
+      /^Q W E R T Fn Y U I O P A S D F G H J K L ; /,
+    );
+  });
+
+  test("keeps Keys turned together in rows shared with an unturned Key beside them", () => {
+    const turned = grid(["Q W E R T", "A S D F G", "Z X C V B"], { r: 10, rx: 0, ry: 0 });
+    expect(labelsInOrder([...turned, ["!", { x: 5.2, y: 1.9 }]])).toBe(
+      "Q W E R T A S D F G ! Z X C V B",
+    );
+  });
+
+  test("reads a thumb cluster below a group turned another way after its rows", () => {
+    const turned = grid(["Q W E R T", "A S D F G", "Z X C V B"], { r: 15, rx: 0, ry: 0 });
+    const thumbs = grid(["t1 t2 t3"], { r: 35, rx: 3, ry: 3.2 }, 3, 3.2);
+    expect(labelsInOrder([...turned, ...thumbs])).toBe("Q W E R T A S D F G Z X C V B t1 t2 t3");
+  });
+
+  // Two rows turned together beside three unturned rows, steeply enough that each row's
+  // Keys stand closer than half a key apart across the page.
+  const unturned = grid(["Q W E R T", "A S D F G", "Z X C V B"]);
+  const steepRows = (r: number, x: number, y = 3, rows = ["a1 a2 a3", "b1 b2 b3"]) =>
+    grid(rows, { r, rx: x, ry: y }, x, y);
+  test.each([61, 75, 90])("keeps each row of Keys turned %s° together whole", (r) => {
+    expect(labelsInOrder([...unturned, ...steepRows(r, 5.5)])).toBe(
+      "Q W E R T A S D F G Z X C V B a1 a2 a3 b1 b2 b3",
+    );
+  });
+
+  test("keeps rows turned 180° together in the order they were written", () => {
+    expect(labelsInOrder([...unturned, ...steepRows(180, 8)])).toBe(
+      "Q W E R T A S D F G b1 b2 b3 Z X C V B a1 a2 a3",
+    );
+  });
+
+  test("keeps rows turned -75° together whole beside the rows they reach into", () => {
+    const rows = steepRows(-75, 5.5, 2, ["a1 a2", "b1 b2"]);
+    expect(labelsInOrder([...unturned, ...rows])).toBe("Q W E R T A S D F G a1 a2 b1 b2 Z X C V B");
+  });
+
+  test("reads a Half turned as a whole as written, beside an unturned Half", () => {
+    const halves = mountLabelled([
+      ...grid(["Q W E", "A S D"], { r: 60, rx: 0, ry: 0, half: "left" }),
+      ...grid(["U I O", "J K L"], { half: "right" }, 6),
+    ]).querySelectorAll(".chavi-half");
+    expect([...halves].map((half) => taps(half).join(" "))).toEqual(["Q W E A S D", "U I O J K L"]);
+  });
+
+  test("compares turns modulo 360°, in thousandths", () => {
+    expect(
+      labelsInOrder([
+        ...grid(["Q W E R"]),
+        ["a", { x: 0, y: 1.5, r: -30, rx: 0, ry: 1.5 }],
+        ["b", { x: 1, y: 1.5, r: 330, rx: 0.0000001, ry: 1.5 }],
+        ["c", { x: 0, y: 2.5, r: -30, rx: 0, ry: 1.5 }],
+      ]),
+    ).toBe("Q W E R a b c");
+  });
+
+  test("leaves a Key turned alone in the rows around it", () => {
+    expect(
+      labelsInOrder([
+        ["A", { x: 0, y: 0 }],
+        ["B", { x: 1, y: 0, r: 10, rx: 1, ry: 0 }],
+        ["C", { x: 2, y: 0 }],
+        ["D", { x: 0, y: 1 }],
+      ]),
+    ).toBe("A B C D");
+  });
+});
+
+describe("a rotated Key on a one-piece board", () => {
+  test("widens the board's box to hold the Key as turned", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 0, y: 0, w: 2, r: 90, rx: 0, ry: 0 },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B"] }] };
+    const board = mount(render(layout, keymap));
+    const list = board.querySelector(".chavi-half")!;
+    expect(list.hasAttribute("data-half")).toBe(false);
+    expect([style(list, "--chavi-half-w"), style(list, "--chavi-half-h")]).toEqual(["2", "2"]);
+    expect([...list.querySelectorAll(".chavi-key")].map(geometry)).toEqual([
+      { x: 1, y: 0, w: 2, h: 1, r: 90, rx: 1, ry: 0 },
+      { x: 1, y: 0, w: 1, h: 1 },
+    ]);
+  });
+
+  test("reads by where it sits once turned, not where it starts", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 2, y: 0, r: 180, rx: 2, ry: 0 },
+      ],
+    };
+    const keymap = { ...oneKeymap("A"), layers: [{ id: "base", bindings: ["A", "B", "C"] }] };
+    expect(taps(mount(render(layout, keymap)).querySelector(".chavi-half")!)).toEqual([
+      "C",
+      "A",
+      "B",
+    ]);
   });
 });
 

@@ -1,6 +1,7 @@
 import { Issues, pointerToken, type Result } from "./issues.ts";
 import type {
   BindingInput,
+  Half,
   Key,
   KeymapInput,
   LayerHold,
@@ -64,9 +65,9 @@ function readDocument(doc: unknown, issues: Issues): Layout | KeymapInput | unde
 
   if (kind === "layout") {
     const keyIds = new Set<string>();
-    const keys = readList(doc, "keys", "", issues)?.map((key, i) =>
-      readKey(key, `/keys/${i}`, keyIds, issues),
-    );
+    const written = readList(doc, "keys", "", issues);
+    const keys = written?.map((key, i) => readKey(key, `/keys/${i}`, keyIds, issues));
+    if (written !== undefined) checkSplit(written, issues);
     if (id === undefined || keys === undefined || keys.includes(undefined)) return undefined;
     return { kind, version: 1, id, ...named, keys: keys as Key[] };
   }
@@ -123,10 +124,27 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
     issues.error("invalid-type", path, "A Key must be an object.");
     return undefined;
   }
-  const x = readCoordinate(key, "x", path, issues);
-  const y = readCoordinate(key, "y", path, issues);
+  const x = readNumber(key, "x", path, issues);
+  const y = readNumber(key, "y", path, issues);
   const w = readSize(key, "w", path, issues);
   const h = readSize(key, "h", path, issues);
+  const r = key.r === undefined ? 0 : readNumber(key, "r", path, issues, "degrees");
+  // The point a Key turns about matters only once it turns, so it is
+  // required then, and otherwise kept as KLE writes it.
+  const origin = (field: "rx" | "ry") => {
+    if (key[field] !== undefined) return readNumber(key, field, path, issues);
+    if (r !== undefined && r !== 0) {
+      issues.error(
+        "missing-field",
+        `${path}/${field}`,
+        `A rotated Key needs "${field}", the ${field.slice(1)} of the point it turns about, in key units.`,
+      );
+    }
+    return undefined;
+  };
+  const rx = origin("rx");
+  const ry = origin("ry");
+  const half = key.half === undefined ? undefined : readHalf(key, path, issues);
   const id = key.id === undefined ? undefined : readKeyId(key, path, issues);
   if (id !== undefined) {
     if (seen.has(id))
@@ -134,8 +152,70 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
     seen.add(id);
   }
   if (x === undefined || y === undefined || w === undefined || h === undefined) return undefined;
-  if (key.id !== undefined && id === undefined) return undefined;
-  return { x, y, w, h, ...(id === undefined ? {} : { id }) };
+  if (r === undefined) return undefined;
+  // Each reader returns undefined on an error, so a field written but not read failed.
+  const failed = Object.entries({ rx, ry, half, id }).some(
+    ([field, value]) => key[field] !== undefined && value === undefined,
+  );
+  if (failed || (r !== 0 && (rx === undefined || ry === undefined))) return undefined;
+  return {
+    x,
+    y,
+    w,
+    h,
+    r,
+    ...(rx === undefined ? {} : { rx }),
+    ...(ry === undefined ? {} : { ry }),
+    ...(half === undefined ? {} : { half }),
+    ...(id === undefined ? {} : { id }),
+  };
+}
+
+// A Record, so a Half added to the type can't be missed here.
+const halves: readonly string[] = Object.keys({
+  left: true,
+  right: true,
+} satisfies Record<Half, true>);
+
+/** The Halves above, as issue messages list them. */
+const halfChoices = '"left" or "right"';
+
+const isHalf = (value: unknown): value is Half =>
+  typeof value === "string" && halves.includes(value);
+
+/** A Key's optional Half: the side of a split keyboard it sits on. */
+function readHalf(key: Fields, path: string, issues: Issues): Half | undefined {
+  const value = key.half;
+  const at = `${path}/half`;
+  if (typeof value !== "string") {
+    issues.error("invalid-type", at, `"half" must be ${halfChoices}.`);
+  } else if (!isHalf(value)) {
+    issues.error("invalid-value", at, `"${value}" is not a Half; use ${halfChoices}.`);
+  } else {
+    return value;
+  }
+  return undefined;
+}
+
+/**
+ * A Layout is one piece or split, never partly both: once one Key names a
+ * Half, every Key must, since a Key on neither would have no list to read in.
+ */
+function checkSplit(keys: unknown[], issues: Issues): void {
+  const named = (key: unknown) => isFields(key) && key.half !== undefined;
+  const first = keys.findIndex(named);
+  if (first === -1) return;
+  const half = (keys[first] as Fields).half;
+  const which = isHalf(half) ? `the ${half} half` : "a Half";
+  keys.forEach((key, i) => {
+    if (isFields(key) && !named(key)) {
+      issues.error(
+        "missing-field",
+        `/keys/${i}/half`,
+        `Key ${first} is on ${which}, so the Layout is split and every Key needs a "half": ${halfChoices}.`,
+      );
+    }
+  });
 }
 
 /** What reading a Layer's Bindings needs to know beyond the Bindings themselves. */
@@ -444,18 +524,20 @@ function readOptionalString(
   return value;
 }
 
-function readCoordinate(
+/** A required finite number: a Key's `x` in key units, say, or its `r` in degrees. */
+function readNumber(
   key: Fields,
   field: string,
   path: string,
   issues: Issues,
+  units = "key units",
 ): number | undefined {
   const value = key[field];
   const at = `${path}/${field}`;
   if (value === undefined) {
-    issues.error("missing-field", at, `A Key needs "${field}", in key units.`);
+    issues.error("missing-field", at, `A Key needs "${field}", in ${units}.`);
   } else if (typeof value !== "number") {
-    issues.error("invalid-type", at, `"${field}" must be a number of key units.`);
+    issues.error("invalid-type", at, `"${field}" must be a number of ${units}.`);
   } else if (!Number.isFinite(value)) {
     issues.error("invalid-value", at, `"${field}" must be a finite number.`);
   } else {

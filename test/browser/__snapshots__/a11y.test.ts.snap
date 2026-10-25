@@ -196,3 +196,66 @@ exports[`the numpad's golden page with three Layers, on its nav Layer > its acce
   - radio "Fn"
   - text: Fn"
 `;
+
+exports[`the rotated split board's golden page, on its base Layer > its accessibility tree 1`] = `
+"- region "Twin Daily":
+  - heading "Twin Daily" [level=2]
+  - radio "Base" [checked]
+  - text: Base
+  - region "Base layer":
+    - heading "Base layer" [level=3]
+    - list "Left half":
+      - listitem: Esc
+      - listitem: "1"
+      - listitem: "2"
+      - listitem: "3"
+      - listitem: "4"
+      - listitem: "5"
+      - listitem: Tab
+      - listitem: Q
+      - listitem: W
+      - listitem: E
+      - listitem: R
+      - listitem: T
+      - listitem: Alt
+      - listitem: "Space , hold: Nav"
+      - listitem: Shift
+    - list "Right half":
+      - listitem: "6"
+      - listitem: "7"
+      - listitem: "8"
+      - listitem: "9"
+      - listitem: "0"
+      - listitem: Bksp
+      - listitem: "Y"
+      - listitem: U
+      - listitem: I
+      - listitem: O
+      - listitem: P
+      - listitem: Enter
+      - listitem: Toggle Nav
+      - listitem: Del
+      - listitem: AltGr
+  - radio "Nav"
+  - text: Nav"
+`;
+
+exports[`the rotated split board's golden page, on its nav Layer > its accessibility tree 1`] = `
+"- region "Twin Daily":
+  - heading "Twin Daily" [level=2]
+  - radio "Base"
+  - text: Base
+  - radio "Nav" [checked]
+  - text: Nav
+  - region "Nav layer":
+    - heading "Nav layer" [level=3]
+    - list "Left half":
+      - listitem: Switch to Base , on Esc
+    - list "Right half":
+      - listitem: Home , on 6
+      - listitem: End , on 9
+      - listitem: ← , on Y
+      - listitem: ↓ , on U
+      - listitem: ↑ , on I
+      - listitem: → , on O"
+`;

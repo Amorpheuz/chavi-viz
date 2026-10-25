@@ -5,6 +5,8 @@ import numpadHoldsKeymap from "./numpad/numpad-holds.keymap.json" with { type: "
 import numpadNavKeymap from "./numpad/numpad-nav.keymap.json" with { type: "json" };
 import numpadKeymap from "./numpad/numpad.keymap.json" with { type: "json" };
 import numpadLayout from "./numpad/numpad.layout.json" with { type: "json" };
+import twinKeymap from "./twin/twin.keymap.json" with { type: "json" };
+import twinLayout from "./twin/twin.layout.json" with { type: "json" };
 
 /** A Layout and a Keymap on it. */
 export interface Fixture {
@@ -37,4 +39,18 @@ export const numpadNav: Fixture = {
 export const numpadHolds: Fixture = {
   layout: numpadLayout as LayoutInput,
   keymap: numpadHoldsKeymap as KeymapInput,
+};
+
+/**
+ * A split board of 30 Keys, each Half two staggered rows and a thumb cluster
+ * of three Keys turned 15° outward about the cluster's outer corner. The
+ * Layout lists Keys as a matrix would, with the right Half's columns from
+ * the outside in, so its order is not reading order. Esc and 1 sit half a
+ * Key below 2 to 9, so a board read by height alone starts "2 3 4 5 6 7 8 9
+ * Esc 1". Base is a list with a Layer hold, a toggle and a named symbol;
+ * Nav is keyed, with a none Key.
+ */
+export const twin: Fixture = {
+  layout: twinLayout as LayoutInput,
+  keymap: twinKeymap as KeymapInput,
 };

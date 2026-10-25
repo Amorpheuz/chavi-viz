@@ -1,0 +1,59 @@
+{
+  "kind": "keymap",
+  "version": 1,
+  "id": "twin-main",
+  "name": "Daily",
+  "layout": "twin",
+  "layers": [
+    {
+      "id": "base",
+      "name": "Base",
+      "bindings": [
+        "Esc",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "Tab",
+        "Q",
+        "W",
+        "E",
+        "R",
+        "T",
+        "Alt",
+        { "tap": "Space", "hold": { "layer": "nav" } },
+        { "tap": "⇧", "name": "Shift" },
+        "Bksp",
+        "0",
+        "9",
+        "8",
+        "7",
+        "6",
+        "Enter",
+        "P",
+        "O",
+        "I",
+        "U",
+        "Y",
+        "AltGr",
+        "Del",
+        { "tap": { "layer": "nav", "mode": "toggle" } }
+      ]
+    },
+    {
+      "id": "nav",
+      "name": "Nav",
+      "bindings": {
+        "esc": { "tap": { "layer": "base", "mode": "to" } },
+        "y": "←",
+        "u": "↓",
+        "i": "↑",
+        "o": "→",
+        "n6": "Home",
+        "n9": "End",
+        "t": { "none": true }
+      }
+    }
+  ]
+}
