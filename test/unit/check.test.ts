@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { check, validate, type KeymapInput, type Layout } from "../../src/index.ts";
+import {
+  check,
+  validate,
+  type BindingInput,
+  type KeymapInput,
+  type Layout,
+} from "../../src/index.ts";
 import { numpad, numpadNav } from "../fixtures/index.ts";
 
 function layoutOf(doc: unknown): Layout {
@@ -36,6 +42,7 @@ describe("check", () => {
         version: 1,
         id: "pair-main",
         layout: "pair",
+        roles: [],
         layers: [{ id: "base", bindings: [{ tap: "A" }, { tap: "B" }] }],
       },
       issues: [],
@@ -162,5 +169,111 @@ describe("check keyed Bindings", () => {
   test("a keyed Layer has no Binding count to match", () => {
     const result = check(keyed, { ...keymap, layers: [base, { id: "fn", bindings: { a: "F1" } }] });
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("check Roles", () => {
+  const six = layoutOf({
+    kind: "layout",
+    version: 1,
+    id: "pair",
+    keys: [0, 1, 2, 3, 4, 5].map((x) => ({ x, y: 0 })),
+  });
+  const roles = [
+    { id: "mod", label: "Modifier", match: ["Ctrl", "Shift", "⇧"] },
+    { id: "nav", label: "Navigation", match: ["←", "Shift"] },
+    { id: "layer", label: "Layer key" },
+  ];
+  const rolesOf = (bindings: BindingInput[]) => {
+    const result = check(six, { ...keymap, roles, layers: [{ id: "base", bindings }] });
+    if (!result.ok) throw new Error("expected the Keymap to fit");
+    return result.value.layers[0]!.bindings.map((binding) =>
+      "role" in binding ? binding.role : undefined,
+    );
+  };
+
+  test("a match gives its Role to every Binding whose first Label it lists", () => {
+    expect(
+      rolesOf(["Ctrl", { tap: "Shift", hold: "Ctrl" }, { hold: "Ctrl" }, "←", "A", "ctrl"]),
+    ).toEqual(["mod", "mod", "mod", "nav", undefined, undefined]);
+  });
+
+  test("a match lists Labels, not spoken names, and never reaches a tap after its hold", () => {
+    expect(
+      rolesOf([
+        { tap: "⇧", name: "Shift" },
+        { tap: "↑", name: "Shift" },
+        { tap: "A", hold: "Ctrl" },
+        "B",
+        "C",
+        "D",
+      ]),
+    ).toEqual(["mod", undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  test("an explicit role wins over a matching rule", () => {
+    expect(rolesOf([{ tap: "Ctrl", role: "layer" }, "Ctrl", "A", "B", "C", "D"])).toEqual([
+      "layer",
+      "mod",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test("a Label two Roles list gets the first, so a Binding has at most one Role", () => {
+    expect(rolesOf(["Shift", "A", "B", "C", "D", "E"])[0]).toBe("mod");
+  });
+
+  test("a Layer action has no Label of its own to match", () => {
+    const result = check(six, {
+      ...keymap,
+      roles: [{ id: "layer", label: "Layer key", match: ["fn"] }],
+      layers: [
+        {
+          id: "base",
+          bindings: [{ tap: { layer: "fn", mode: "toggle" } }, "fn", "B", "C", "D", "E"],
+        },
+        { id: "fn", bindings: [null, { none: true }, "F", "G", "H", "I"] },
+      ],
+    });
+    expect(result.ok && result.value.layers.map((layer) => layer.bindings.slice(0, 2))).toEqual([
+      [{ tap: { layer: "fn", mode: "toggle" } }, { tap: "fn", role: "layer" }],
+      [{ transparent: true }, { none: true }],
+    ]);
+  });
+
+  test("keyed Bindings are matched too", () => {
+    const keyed = layoutOf({
+      kind: "layout",
+      version: 1,
+      id: "pair",
+      keys: [
+        { x: 0, y: 0, id: "a" },
+        { x: 1, y: 0, id: "b" },
+      ],
+    });
+    const result = check(keyed, {
+      ...keymap,
+      roles,
+      layers: [
+        { id: "base", bindings: ["A", "B"] },
+        { id: "fn", bindings: { b: "←" } },
+      ],
+    });
+    expect(result.ok && result.value.layers[1]!.bindings).toEqual([
+      { transparent: true },
+      { tap: "←", role: "nav" },
+    ]);
+  });
+
+  test("the normalised Keymap keeps its Roles in order", () => {
+    const result = check(six, {
+      ...keymap,
+      roles,
+      layers: [{ id: "base", bindings: ["Ctrl", "←", "A", "B", "C", "D"] }],
+    });
+    expect(result.ok && result.value.roles).toEqual(roles);
   });
 });

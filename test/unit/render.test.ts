@@ -55,6 +55,20 @@ describe("render", () => {
       expect(() => render(numpad.layout, numpad.keymap, { id: id as string })).toThrow(RangeError);
     },
   );
+
+  test.each([0, "false", null])("refuses legend %j, which is true or false", (legend) => {
+    expect(() =>
+      render(numpad.layout, numpad.keymap, { legend: legend as unknown as boolean }),
+    ).toThrow(RangeError);
+  });
+
+  test("warnings never stop a render", () => {
+    const keymap: KeymapInput = {
+      ...numpad.keymap,
+      roles: [{ id: "mod", label: "Modifier", match: ["Ctrl"] }],
+    };
+    expect(render(numpad.layout, keymap)).toMatch(/^<section class="chavi"/);
+  });
 });
 
 test("the numpad's golden page", async () => {

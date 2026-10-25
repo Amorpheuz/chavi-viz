@@ -18,5 +18,6 @@ export type {
   LayerInput,
   Layout,
   LayoutInput,
+  Role,
 } from "./types.ts";
 export { validate } from "./validate.ts";

@@ -31,9 +31,9 @@ function renderPair(layout: unknown, keymap: unknown): ChaviError {
 }
 
 describe("each known-bad document produces exactly its issues", () => {
-  test.each(badDocuments)("$name", ({ doc, issues }) => {
+  test.each(badDocuments)("$name", ({ doc, issues, valid }) => {
     const result = validate(doc);
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(valid ?? false);
     expect(pairs(result.issues)).toEqual(issues);
   });
 

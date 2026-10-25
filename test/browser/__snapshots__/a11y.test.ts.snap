@@ -291,7 +291,11 @@ exports[`the rotated split board's golden page, on its base Layer > its accessib
       - listitem: Del
       - listitem: AltGr
   - radio "Nav"
-  - text: Nav"
+  - text: Nav
+  - list "Legend":
+    - listitem: Modifier
+    - listitem: Layer key
+    - listitem: Navigation"
 `;
 
 exports[`the rotated split board's golden page, on its nav Layer > its accessibility tree 1`] = `
@@ -311,5 +315,9 @@ exports[`the rotated split board's golden page, on its nav Layer > its accessibi
       - listitem: ← , on Y
       - listitem: ↓ , on U
       - listitem: ↑ , on I
-      - listitem: → , on O"
+      - listitem: → , on O
+  - list "Legend":
+    - listitem: Modifier
+    - listitem: Layer key
+    - listitem: Navigation"
 `;
