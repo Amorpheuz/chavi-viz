@@ -13,7 +13,7 @@ export interface ImportedLayer {
  * action reaches. Such a Layer changes nothing and can't be turned on, so
  * it is dropped silently.
  */
-export function prune<L extends ImportedLayer>(layers: readonly L[]): L[] {
+export function prune(layers: readonly ImportedLayer[]): ImportedLayer[] {
   const reached = new Set(
     layers.flatMap(({ bindings }) =>
       bindings.flatMap((binding) => {

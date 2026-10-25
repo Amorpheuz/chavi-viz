@@ -2,7 +2,7 @@
 // a Layout and a Keymap. VIA's reader turns the two files into a source
 // board, and the shared stages do the rest.
 import { isFields, type Fields } from "../fields.ts";
-import { Issues } from "../issues.ts";
+import { count, Issues } from "../issues.ts";
 import type { SourceLayer } from "./bindings.ts";
 import { chooseOptions, type LayoutOptions } from "./build.ts";
 import type { ImportIds } from "./documents.ts";
@@ -43,12 +43,19 @@ export interface ViaOptions {
  * It never throws; see {@link ImportResult}.
  */
 export function importVia(input: ViaInput, options: ViaOptions = {}): ImportResult {
+  // Callers in plain JavaScript can pass anything, and an import never
+  // throws, so options that aren't objects are none.
+  const { options: layoutOptions, id } = isFields(options) ? options : {};
   const issues = new Issues();
-  const board = readVia(input, options.options, issues);
+  const board = readVia(
+    input,
+    isFields(layoutOptions) ? (layoutOptions as LayoutOptions) : undefined,
+    issues,
+  );
   return importBoard(board, issues.list, {
     placement: viaPlacement,
     keycodes,
-    ids: options.id,
+    ids: isFields(id) ? id : undefined,
   });
 }
 
@@ -213,7 +220,7 @@ function readSavedKeymap(
       issues.error(
         "keymap-matrix-mismatch",
         at,
-        `The Layer holds ${layer.length} keycodes, but the definition's ${rows} × ${cols} matrix needs ${rows * cols}.`,
+        `The Layer holds ${count(layer.length, "keycode")}, but the definition's ${rows} × ${cols} matrix needs ${rows * cols}.`,
       );
       readable = false;
     }

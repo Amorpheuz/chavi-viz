@@ -82,7 +82,7 @@ describe("import Hiro (MNK65)", () => {
     expect(base!.bindings).toContainEqual({
       tap: "Enter",
       hold: "Shift",
-      code: "MT(MOD_RSFT,KC_ENT)",
+      code: "MT(MOD_LSFT | MOD_RSFT,KC_ENT)",
     });
     expect(base!.bindings).toContainEqual({ hold: { layer: "layer-1" }, code: "MO(1)" });
   });
@@ -283,6 +283,12 @@ describe("report what stops an import as an error, never a throw", () => {
     const result = importVia(input as Parameters<typeof importVia>[0]);
     expect(result).toEqual({ ok: false, issues: expect.any(Array) });
     expect(found(result)).toEqual(issues);
+  });
+
+  test("options that aren't objects, from plain JavaScript, as none", () => {
+    const input = { definition, keymap: saved };
+    expect(importVia(input, null as unknown as ViaOptions).ok).toBe(true);
+    expect(importVia(input, { id: null } as unknown as ViaOptions).ok).toBe(true);
   });
 
   test("an unknown layout option", () => {

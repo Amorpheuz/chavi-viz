@@ -71,7 +71,8 @@ describe("translate Layer keys into Layer actions", () => {
 describe("translate mod-taps into a tap and a modifier hold", () => {
   test.each([
     ["MT(MOD_LCTL,KC_A)", "A", "Ctrl"],
-    ["MT(MOD_RSFT,KC_ENT)", "Enter", "Shift"],
+    // VIA names a right-hand modifier by its own name and its left twin's.
+    ["MT(MOD_LSFT | MOD_RSFT,KC_ENT)", "Enter", "Shift"],
     ["MT(MOD_LCTL | MOD_LSFT,KC_ESC)", "Esc", "Ctrl+Shift"],
     ["MT(MOD_LGUI|MOD_LALT,KC_B)", "B", "Alt+GUI"],
   ])("%s", (code, tap, hold) => {

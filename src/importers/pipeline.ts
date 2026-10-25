@@ -27,8 +27,8 @@ export interface SourceBoard {
   layers: readonly SourceLayer[];
 }
 
-/** How one Importer runs the shared stages. */
-export interface Stages {
+/** What one Importer brings to the shared stages, and the caller's ids. */
+export interface ImporterRules {
   /** The app's rule for moving a chosen option's Keys into place. */
   placement: PlacementRule;
   /** The firmware's keycodes, by the spelling its files use. */
@@ -55,23 +55,23 @@ export type ImportResult =
  */
 export function importBoard(
   board: SourceBoard | undefined,
-  read: readonly Issue[],
-  stages: Stages,
+  readIssues: readonly Issue[],
+  rules: ImporterRules,
 ): ImportResult {
-  const issues = [...read];
+  const issues = [...readIssues];
   const failed = () => issues.some(({ severity }) => severity === "error");
   if (board === undefined) return { ok: false, issues };
   const geometry = readGeometry(board.rows, board.rowsPath, board.matrix);
   issues.push(...geometry.issues);
   if (failed()) return { ok: false, issues };
 
-  const keys = buildKeys(geometry.keys, board.choices, stages.placement);
-  const bindings = readBindings(keys, board.layers, stages.keycodes);
+  const keys = buildKeys(geometry.keys, board.choices, rules.placement);
+  const bindings = readBindings(keys, board.layers, rules.keycodes);
   issues.push(...bindings.issues);
   const layers = prune(
     bindings.layers.map((bindings, place) => ({ id: layerId(place), bindings })),
   );
-  const { layout, keymap } = writeDocuments({ name: board.name, keys, layers }, stages.ids);
+  const { layout, keymap } = writeDocuments({ name: board.name, keys, layers }, rules.ids);
   issues.push(...validateDocuments(layout, keymap));
   return failed() ? { ok: false, issues } : { ok: true, layout, keymap, issues };
 }

@@ -49,7 +49,7 @@ export function readGeometry(
   } catch (error) {
     if (!(error instanceof KleRowError)) throw error;
     const at = `${path}/${error.row}${error.item === undefined ? "" : `/${error.item}`}`;
-    issues.error("invalid-kle-row", at, `${error.message} KLE refuses this row.`);
+    issues.error("invalid-kle-row", at, error.message);
     return { keys: [], issues: issues.list };
   }
 
@@ -58,7 +58,7 @@ export function readGeometry(
     const { text, align, decal, row: kleRow, item, ...geometry } = kle;
     const at = `${path}/${kleRow}/${item}`;
     if (decal) continue;
-    const legends = readLegends(text, align);
+    const legends = kleLegends(text, align);
     if (legends.topLeft === undefined && isEncoder(legends.centre)) continue;
     const position = pair(legends.topLeft);
     if (position === undefined) {
@@ -85,7 +85,7 @@ export function readGeometry(
         issues.error(
           "invalid-value",
           at,
-          `A Key's layout option, its bottom-right legend, must be "group,option", not ${JSON.stringify(legends.bottomRight)}.`,
+          `A Key's layout option, its bottom-right legend, must be "group,choice", not ${JSON.stringify(legends.bottomRight)}.`,
         );
         continue;
       }
@@ -103,7 +103,7 @@ export function readGeometry(
  * corner legends off the corners, and the centre legend is then line 6
  * (across), line 8 (down) or line 0 (both). Empty legends are left out.
  */
-function readLegends(
+function kleLegends(
   text: string,
   align: number,
 ): { topLeft?: string; bottomRight?: string; centre?: string } {

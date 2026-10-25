@@ -47,7 +47,7 @@
       "KC_SCLN",
       "KC_QUOT",
       "KC_RBRC",
-      "MT(MOD_RSFT,KC_ENT)",
+      "MT(MOD_LSFT | MOD_RSFT,KC_ENT)",
       "KC_PGDN",
       "KC_LSFT",
       "KC_NUBS",

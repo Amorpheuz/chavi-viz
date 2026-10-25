@@ -3,7 +3,7 @@
 // tables. Each entry is listed under every spelling a VIA or Vial file uses
 // for it, and QMK's current one.
 
-/** What a Key shows for a keycode: a short keycap word or symbol, and its spoken name when it reads badly aloud. */
+/** What a Key shows for a keycode: a short word or symbol, and its spoken name when it reads badly aloud. */
 export interface KeyLabel {
   label: string;
   name?: string;

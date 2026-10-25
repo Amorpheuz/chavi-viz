@@ -1,6 +1,6 @@
 // The Bindings stage: the keycodes a saved keymap holds at each Key's matrix
 // position, to the Bindings that show them, through a keycode table.
-import { Issues, type Issue } from "../issues.ts";
+import { count, Issues, type Issue } from "../issues.ts";
 import type { LayerMode, NoneBinding, TapHoldBinding } from "../types.ts";
 import type { KeycodeTable } from "./keycodes.ts";
 
@@ -70,30 +70,27 @@ function translate(
   if (call === null) return unknown;
   const [, fn, list] = call;
   const args = list!.split(",").map((arg) => arg.trim());
-  const layer = (arg: string | undefined): string | undefined => {
-    if (arg === undefined || !/^\d+$/.test(arg)) return undefined;
-    return Number(arg) < layerCount ? layerId(Number(arg)) : undefined;
+  /** The Layer a Layer key's argument names, or why it can't be read. */
+  const layer = (arg: string): { layer: string } | string => {
+    if (!/^\d+$/.test(arg)) return unknown;
+    return Number(arg) < layerCount
+      ? { layer: layerId(Number(arg)) }
+      : `${JSON.stringify(code)} names a Layer the saved keymap doesn't have, as it has ${count(layerCount, "Layer")}, so the Key shows it as written.`;
   };
-  const missingLayer = `${JSON.stringify(code)} names a Layer the saved keymap doesn't have, as it has ${layerCount}, so the Key shows it as written.`;
 
   if (args.length === 1 && fn! in layerKeys) {
-    if (!/^\d+$/.test(args[0]!)) return unknown;
-    const target = layer(args[0]);
-    if (target === undefined) return missingLayer;
-    const mode = layerKeys[fn!];
-    return mode === "hold"
-      ? { hold: { layer: target }, code }
-      : { tap: { layer: target, mode: mode! }, code };
+    const target = layer(args[0]!);
+    if (typeof target === "string") return target;
+    const mode = layerKeys[fn!]!;
+    return mode === "hold" ? { hold: target, code } : { tap: { ...target, mode }, code };
   }
   if (args.length !== 2) return unknown;
   const tapped = table.get(args[1]!);
   if (tapped === undefined) return unknown;
   const tap = { tap: tapped.label, ...spoken(tapped) };
   if (fn === "LT") {
-    if (!/^\d+$/.test(args[0]!)) return unknown;
-    const target = layer(args[0]);
-    if (target === undefined) return missingLayer;
-    return { ...tap, hold: { layer: target }, code };
+    const target = layer(args[0]!);
+    return typeof target === "string" ? target : { ...tap, hold: target, code };
   }
   if (fn === "MT") {
     const hold = modifiers(args[0]!);
