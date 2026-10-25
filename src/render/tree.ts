@@ -237,36 +237,64 @@ const columnWidth = 500;
  */
 const newRowCost = 750;
 
+/** A Key's centre, in thousandths of a key unit. */
+const keyCentre = (k: number, [x, y]: [number, number]): KeyCentre => ({
+  k,
+  x: milli(x),
+  y: milli(y),
+});
+
+const meanY = (points: KeyCentre[]): number =>
+  points.reduce((sum, point) => sum + point.y, 0) / points.length;
+
+const indexes = (rows: KeyCentre[][]): number[] => rows.flat().map((point) => point.k);
+
 /**
- * Keys in the order a reader meets them. Two or more Keys turned about the
- * same point by the same angle, such as a thumb cluster, are read together
- * as a block, in rows as they were written before turning. Every other Key
- * reads in rows by its centre as turned. The blocks and rows are then read
- * from the top by their average position as turned, then left to right.
+ * Keys in the order a reader meets them: in rows by their centres as turned,
+ * then left to right. Keys turned together read in the rows they were
+ * written in when they are every Key there is, as on a Layout turned as a
+ * whole, or when they sit below every row of the Keys that aren't, as a
+ * thumb cluster does. Thumb clusters read after those rows, left first.
  */
 function readingOrder(keys: readonly Key[], members: number[]): number[] {
-  const at = (k: number, [x, y]: [number, number]): KeyCentre => ({ k, x: milli(x), y: milli(y) });
-  const turnedTogether = new Map<string, number[]>();
-  for (const k of members) {
-    const { r, rx, ry } = keys[k]!;
-    const rotation = r === 0 ? String(k) : `${r} ${rx} ${ry}`;
-    turnedTogether.set(rotation, [...(turnedTogether.get(rotation) ?? []), k]);
+  const turned = (ks: number[]) => ks.map((k) => keyCentre(k, centre(keys[k]!)));
+  const asWritten = (ks: number[]) => ks.map((k) => keyCentre(k, centre({ ...keys[k]!, r: 0 })));
+  const together = turnedTogether(keys, members);
+  if (together.length === 1 && together[0]!.length === members.length) {
+    return indexes(inRows(asWritten(members)));
   }
-  const clusters = [...turnedTogether.values()].filter((cluster) => cluster.length > 1);
-  const loose = members.filter((k) => !clusters.some((cluster) => cluster.includes(k)));
 
-  // A run of Keys read together: where its Keys sit as turned, and their order.
-  const runs = [
-    ...clusters.map((cluster) => ({
-      centres: cluster.map((k) => at(k, centre(keys[k]!))),
-      order: inRows(cluster.map((k) => at(k, centre({ ...keys[k]!, r: 0 })))).flat(),
-    })),
-    ...inRows(loose.map((k) => at(k, centre(keys[k]!)))).map((row) => ({
-      centres: row,
-      order: row,
-    })),
+  const grouped = new Set(together.flat());
+  const others = members.filter((k) => !grouped.has(k));
+  // With no other Keys, nothing sits above a group, so none is a thumb cluster.
+  const lowest = others.length === 0 ? Infinity : Math.max(...inRows(turned(others)).map(meanY));
+  const thumbs = together.filter((group) => meanY(turned(group)) > lowest);
+  const inThumbs = new Set(thumbs.flat());
+  const leftmost = (group: number[]) => Math.min(...turned(group).map((point) => point.x));
+  return [
+    ...indexes(inRows(turned(members.filter((k) => !inThumbs.has(k))))),
+    ...thumbs
+      .toSorted((a, b) => leftmost(a) - leftmost(b))
+      .flatMap((group) => indexes(inRows(asWritten(group)))),
   ];
-  return fromTop(runs, (run) => run.centres).flatMap((run) => run.order.map((point) => point.k));
+}
+
+/**
+ * Groups of two or more Keys turned together: by the same angle, modulo
+ * 360°, about the same point, compared in thousandths like reading order.
+ */
+function turnedTogether(keys: readonly Key[], members: number[]): number[][] {
+  const groups = new Map<string, number[]>();
+  for (const k of members) {
+    const { r, rx = 0, ry = 0 } = keys[k]!;
+    const angle = ((milli(r) % 360_000) + 360_000) % 360_000;
+    if (angle === 0) continue;
+    const turn = `${angle} ${milli(rx)} ${milli(ry)}`;
+    const group = groups.get(turn);
+    if (group === undefined) groups.set(turn, [k]);
+    else group.push(k);
+  }
+  return [...groups.values()].filter((group) => group.length > 1);
 }
 
 /**
@@ -274,7 +302,7 @@ function readingOrder(keys: readonly Key[], members: number[]): number[] {
  * a time: each column's Keys are matched, in order from the top, to the rows
  * so far by how little each row has to climb or fall, so a column staggered
  * up or down stays in its rows. Rows are then read from the top by their
- * average position.
+ * average height.
  */
 function inRows(points: KeyCentre[]): KeyCentre[][] {
   const columns: KeyCentre[][] = [];
@@ -299,19 +327,9 @@ function inRows(points: KeyCentre[]): KeyCentre[][] {
     });
   }
 
-  return fromTop(rows, (row) => row.centres).map((row) =>
-    row.centres.toSorted((a, b) => a.x - b.x),
-  );
-}
-
-/** Rows or blocks of Keys, top first by the average height of their Keys, then leftmost first. */
-function fromTop<T>(lines: T[], centresOf: (line: T) => KeyCentre[]): T[] {
-  const meanY = (line: T) => {
-    const centres = centresOf(line);
-    return centres.reduce((sum, point) => sum + point.y, 0) / centres.length;
-  };
-  const leftX = (line: T) => Math.min(...centresOf(line).map((point) => point.x));
-  return lines.toSorted((a, b) => meanY(a) - meanY(b) || leftX(a) - leftX(b));
+  return rows
+    .toSorted((a, b) => meanY(a.centres) - meanY(b.centres) || a.centres[0]!.x - b.centres[0]!.x)
+    .map((row) => row.centres.toSorted((a, b) => a.x - b.x));
 }
 
 /**
@@ -346,6 +364,8 @@ function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
     } else if (costOf(i - 1, j) + newRowCost === costOf(i, j)) {
       i -= 1;
     } else {
+      // Neither leaving row j nor starting a row costs costOf(i, j), so the
+      // Key joined row j; at j 0 the branch above always holds.
       matched[i - 1] = rows[j - 1];
       i -= 1;
       j -= 1;
