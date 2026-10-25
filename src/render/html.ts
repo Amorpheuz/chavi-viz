@@ -115,6 +115,8 @@ function keyHtml(board: BoardNode, key: KeyNode): string {
     "li",
     {
       class: "chavi-key",
+      // Themes, and base.css, select a Key drawn as two rectangles by its shape.
+      "data-shape": key.x2 === undefined ? undefined : "two-rectangles",
       "data-binding": key.binding,
       "aria-hidden": key.binding === undefined ? undefined : "true",
       style: properties({

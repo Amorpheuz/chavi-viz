@@ -146,10 +146,9 @@
 /*
  * A Key with a second rectangle, such as an ISO Enter, draws it as a
  * pseudo-element placed from the Key's own corner, so it turns with the Key,
- * above the Key's background and below its Labels. Only the renderer writes a
- * Key's style, so the custom property it carries marks the Key.
+ * above the Key's background and below its Labels.
  */
-.chavi-key[style*="--chavi-w2:"]::before {
+.chavi-key[data-shape="two-rectangles"]::before {
   content: "";
   position: absolute;
   z-index: -1;

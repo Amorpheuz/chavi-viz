@@ -849,6 +849,12 @@ describe("an ISO Enter", () => {
     ]);
   });
 
+  test("is marked as two rectangles for styling, and other Keys carry no shape", () => {
+    const layout: LayoutInput = { ...one, keys: [enter, { x: 0.25, y: 2, w: 1.25 }] };
+    const keys = [...mount(render(layout, keymap)).querySelectorAll(".chavi-key")];
+    expect(keys.map((key) => key.getAttribute("data-shape"))).toEqual(["two-rectangles", null]);
+  });
+
   test("turns its second rectangle with it", () => {
     const layout: LayoutInput = {
       ...one,
