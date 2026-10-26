@@ -78,6 +78,7 @@ jobs:
           name: tarball
           path: packed/*.tgz
           if-no-files-found: error
+          retention-days: 1
 
   packed:
     needs: pack
