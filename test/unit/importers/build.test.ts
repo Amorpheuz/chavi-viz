@@ -49,10 +49,32 @@ describe("choose a build by the definition's own labels", () => {
     ]);
   });
 
+  // A toggle written out takes the words git takes for a boolean, so a
+  // command line can turn it off as well as on.
+  test.each([
+    ["true", 1],
+    ["Yes", 1],
+    ["on", 1],
+    ["1", 1],
+    ["false", 0],
+    ["NO", 0],
+    ["off", 0],
+    ["0", 0],
+    ["", 0],
+  ])("a toggle set by %j", (word, choice) => {
+    expect(chooseOptions(labels, { "Split Space": word }, labelsAt)).toEqual({
+      choices: new Map([
+        [0, choice],
+        [1, 0],
+      ]),
+      issues: [],
+    });
+  });
+
   test.each([
     ["a choice the list lacks", { Enter: "JIS" }, `${labelsAt}/1`],
     ["a list set by true", { Enter: true }, `${labelsAt}/1`],
-    ["a toggle set by a choice", { "Split Space": "on" }, `${labelsAt}/0`],
+    ["a toggle set by a choice", { "Split Space": "ISO" }, `${labelsAt}/0`],
   ])("%s is an error", (_, given, path) => {
     expect(errors(given)).toEqual([["error", "unknown-layout-option", path]]);
   });

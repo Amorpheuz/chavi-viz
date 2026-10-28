@@ -300,6 +300,28 @@ describe("chavi import via", () => {
     });
   });
 
+  test("a toggle takes name=true or name=false, as git -c does", () => {
+    const { layout, keymap } = imported;
+    const written = ["Split Backspace=true", "ISO Enter=on", "Split Left Shift=yes"];
+    const args = [
+      ...written.flatMap((option) => ["--option", option]),
+      "--option",
+      "Bottom Row=6.25U",
+    ];
+    expect(chavi("import", "via", ...args, definition, saved).stdout).toBe(
+      `${JSON.stringify({ layout, keymap }, null, 2)}\n`,
+    );
+    const off = importVia(
+      { definition: read(definition), keymap: read(saved) },
+      { options: { ...options, "Split Backspace": false } },
+    );
+    if (!off.ok) throw new Error("expected the Kohaku to import without Split Backspace");
+    const offArgs = ["--option", "Split Backspace=false", ...optionArgs.slice(2)];
+    expect(chavi("import", "via", ...offArgs, definition, saved).stdout).toBe(
+      `${JSON.stringify({ layout: off.layout, keymap: off.keymap }, null, 2)}\n`,
+    );
+  });
+
   test("--out writes <layout-id>.layout.json and <keymap-id>.keymap.json to a folder", () => {
     const out = join(dir, "kohaku");
     expect(chavi("import", "via", ...optionArgs, "--out", out, definition, saved)).toEqual({

@@ -33,12 +33,24 @@ export interface BuiltKey extends KleGeometry {
   path: string;
 }
 
-/** The layout options a caller names: a toggle by `true` or `false`, a list by its choice. */
+/**
+ * The layout options a caller names: a toggle by `true` or `false`, or a
+ * word git reads as one, a list by its choice.
+ */
 export type LayoutOptions = Record<string, boolean | string>;
 
 /**
+ * The words git takes for a boolean, in any case, as `git -c name=value`
+ * does: a command line can only pass a toggle as a string.
+ */
+const toggleWords = new Map([
+  ...["true", "yes", "on", "1"].map((word) => [word, true] as const),
+  ...["false", "no", "off", "0", ""].map((word) => [word, false] as const),
+]);
+
+/**
  * Turns options named by a definition's `labels` into the choice for each
- * group: a toggle, written as its name, is choice 1 when true; a list,
+ * group: a toggle, written as its name, is choice 1 when on; a list,
  * written `[name, …choices]`, is the place of the choice named. A group the
  * caller leaves unnamed takes its first choice. An option or choice the
  * labels don't have is an error, and that group takes its first choice too.
@@ -89,13 +101,14 @@ export function chooseOptions(
     }
     const at = `${path}/${found.group}`;
     if (found.choices === undefined) {
-      if (typeof value === "boolean") {
-        choices.set(found.group, value ? 1 : 0);
+      const on = typeof value === "string" ? toggleWords.get(value.toLowerCase()) : value;
+      if (typeof on === "boolean") {
+        choices.set(found.group, on ? 1 : 0);
       } else {
         issues.error(
           "unknown-layout-option",
           at,
-          `${JSON.stringify(name)} is on or off, so it takes true or false, not ${JSON.stringify(value)}.`,
+          `${JSON.stringify(name)} is on or off, so it takes true or false (or yes or no, on or off, 1 or 0), not ${JSON.stringify(value)}.`,
         );
       }
       continue;
