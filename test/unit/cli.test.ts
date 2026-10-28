@@ -342,6 +342,32 @@ describe("chavi import via", () => {
     expect(read(join(out, "kohaku-solder-rgb-keymap.keymap.json"))).toEqual(imported.keymap);
   });
 
+  test("--labels renames Labels by keycode, from a JSON file", () => {
+    const labels = { KC_LGUI: "⌘", KC_LALT: { label: "⌥", name: "Option" } };
+    const named = importVia(
+      { definition: read(definition), keymap: read(saved) },
+      { options, labels },
+    );
+    if (!named.ok) throw new Error("expected the Kohaku to import with labels");
+    const file = writeDocument("mac.labels.json", labels);
+    const { stdout } = chavi("import", "via", ...optionArgs, "--labels", file, definition, saved);
+    expect(stdout).toBe(stdoutOf(named));
+    expect(stdout).toContain('"tap": "⌘"');
+  });
+
+  test.each([
+    ["a list", ["⌘"]],
+    ["a Label that isn't text", { KC_LGUI: 5 }],
+    ["a spoken name that isn't text", { KC_LGUI: { label: "⌘", name: 5 } }],
+  ])("--labels with %s exits 2", (_, labels) => {
+    const file = writeDocument("bad.labels.json", labels);
+    expect(chavi("import", "via", "--labels", file, definition, saved)).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: `chavi: ${file} must map keycodes to Labels, as { "KC_LGUI": "⌘" } or { "KC_LALT": { "label": "⌥", "name": "Option" } }. Run chavi import --help for usage.\n`,
+    });
+  });
+
   // A warning about an input file names that file, with a pointer into it.
   const defaulted = importVia({ definition: read(definition), keymap: read(saved) }).issues[0]!;
   const defaultedLine = `${definition}#/layouts/labels  warning  layout-options-defaulted  ${defaulted.message}\n`;

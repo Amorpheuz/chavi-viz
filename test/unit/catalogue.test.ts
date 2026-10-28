@@ -56,3 +56,37 @@ test("every stable code is produced by at least one known-bad document", () => {
   );
   expect(issueCodes.filter((code) => !produced.has(code))).toEqual([]);
 });
+
+/**
+ * The rows of the spec's lossy-case table, by the Source each names. Each
+ * needs a test titled `lossy case: <source>`; a row whose Importer hasn't
+ * landed yet is pending until it does.
+ */
+const lossyCases: { source: string; pending?: string }[] = [
+  { source: "Unknown name, or any VIA hex" },
+  { source: "MACRO(n) / Mn" },
+  { source: "CUSTOM(n) / USERnn" },
+  { source: "Vial TD(n)", pending: "the Vial Importer" },
+  { source: "LM(layer, mod)" },
+  { source: "DF(n)" },
+  { source: "OSM(mod)" },
+  { source: "TT(n)" },
+  { source: "Combos, key overrides, encoders present", pending: "the Vial Importer" },
+  { source: "VIA's doubled right-hand mod names" },
+];
+
+describe("every row of the lossy-case table has a test naming it", () => {
+  const sources = Object.values(
+    import.meta.glob<string>("./**/*.test.ts", { query: "?raw", import: "default", eager: true }),
+  );
+  const named = (title: string) =>
+    sources.some((source) =>
+      ["describe", "test"].some((fn) => source.includes(`${fn}(${JSON.stringify(title)}`)),
+    );
+
+  for (const { source, pending } of lossyCases) {
+    const title = `lossy case: ${source}`;
+    if (pending === undefined) test(source, () => expect(named(title)).toBe(true));
+    else test.todo(`${source}, once ${pending} lands`);
+  }
+});

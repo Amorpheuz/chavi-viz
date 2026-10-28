@@ -7,12 +7,13 @@ import type { SourceLayer } from "./bindings.ts";
 import { chooseOptions, type LayoutOptions } from "./build.ts";
 import type { ImportIds } from "./documents.ts";
 import type { Matrix } from "./geometry.ts";
-import { keycodes } from "./keycodes.ts";
+import { keycodes, type KeyLabel, type Labels } from "./keycodes.ts";
 import { importBoard, type ImportResult, type SourceBoard } from "./pipeline.ts";
 import { viaPlacement } from "./via-placement.ts";
 
 export type { ImportIds } from "./documents.ts";
 export type { LayoutOptions } from "./build.ts";
+export type { KeyLabel, Labels } from "./keycodes.ts";
 export type { ImportResult } from "./pipeline.ts";
 
 /** The two files VIA works from, each parsed from JSON. */
@@ -35,6 +36,15 @@ export interface ViaOptions {
   options?: LayoutOptions;
   /** Ids for the Layout and Keymap in place of the ones made from the definition's name. */
   id?: ImportIds;
+  /**
+   * The owner's Labels by keycode, as the saved keymap spells it, read
+   * before chavi-viz's own, as in `{ "KC_LGUI": "⌘", "MACRO(0)": "Sign off" }`.
+   * One for a keycode reaches it inside other codes too, such as
+   * `LGUI(KC_C)` or a mod-tap's hold; one for a whole code replaces what
+   * its tap shows. Neither changes what a Binding does: a Layer action
+   * still reads as its Layer. `relabel` in `chavi-viz/importers/shared` does the same to a Keymap already imported.
+   */
+  labels?: Labels;
 }
 
 /**
@@ -46,7 +56,7 @@ export interface ViaOptions {
 export function importVia(input: ViaInput, options: ViaOptions = {}): ImportResult {
   // Callers in plain JavaScript can pass anything, and an import never
   // throws, so options that aren't objects are none.
-  const { options: layoutOptions, id } = isFields(options) ? options : {};
+  const { options: layoutOptions, id, labels } = isFields(options) ? options : {};
   const issues = new Issues();
   const board = readVia(
     input,
@@ -57,6 +67,7 @@ export function importVia(input: ViaInput, options: ViaOptions = {}): ImportResu
     placement: viaPlacement,
     keycodes,
     ids: isFields(id) ? id : undefined,
+    labels: isFields(labels) ? (labels as Labels) : undefined,
   });
 }
 
@@ -96,7 +107,26 @@ function readVia(
     matrix: definition.matrix,
     choices: chosen.choices,
     layers,
+    custom: customKeycodes(definition.fields.customKeycodes),
   };
+}
+
+/**
+ * The names a definition gives the board's own keycodes, `CUSTOM(n)` by n:
+ * the short name VIA shows on a key, spoken as the full name, or the name
+ * alone. An entry without a name names nothing, and a list that isn't one
+ * names no keycode.
+ */
+function customKeycodes(list: unknown): (KeyLabel | undefined)[] {
+  if (!Array.isArray(list)) return [];
+  return list.map((entry: unknown) => {
+    if (!isFields(entry) || typeof entry.name !== "string" || entry.name === "") return undefined;
+    const { name, shortName } = entry;
+    if (typeof shortName !== "string" || shortName === "" || shortName === name) {
+      return { label: name };
+    }
+    return { label: shortName, name };
+  });
 }
 
 /** What VIA's reader takes from a definition. */

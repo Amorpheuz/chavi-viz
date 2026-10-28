@@ -7,13 +7,13 @@ import { layerId, readBindings, type SourceLayer } from "./bindings.ts";
 import { buildKeys, type PlacementRule } from "./build.ts";
 import { validateDocuments, writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
-import type { KeycodeTable } from "./keycodes.ts";
+import type { KeycodeTable, KeyLabel, Labels } from "./keycodes.ts";
 import { prune } from "./prune.ts";
 
 /**
  * What a reader makes of a firmware's files: the board's name, its KLE rows,
- * its matrix, the choice for each layout option group, and each saved
- * Layer's keycodes.
+ * its matrix, the choice for each layout option group, each saved Layer's
+ * keycodes, and the names it gives its own keycodes.
  */
 export interface SourceBoard {
   name: string;
@@ -25,6 +25,8 @@ export interface SourceBoard {
   /** The choice for each layout option group fitted; a group left out isn't fitted. */
   choices: ReadonlyMap<number, number>;
   layers: readonly SourceLayer[];
+  /** The definition's names for its custom keycodes, by number; one it doesn't name is undefined. */
+  custom?: readonly (KeyLabel | undefined)[];
 }
 
 /** What one Importer brings to the shared stages, and the caller's ids. */
@@ -34,6 +36,8 @@ export interface ImporterRules {
   /** The firmware's keycodes, by the spelling its files use. */
   keycodes: KeycodeTable;
   ids?: ImportIds | undefined;
+  /** The owner's Labels by source spelling, read before the table. */
+  labels?: Labels | undefined;
 }
 
 /**
@@ -66,7 +70,10 @@ export function importBoard(
   if (failed()) return { ok: false, issues };
 
   const keys = buildKeys(geometry.keys, board.choices, rules.placement);
-  const bindings = readBindings(keys, board.layers, rules.keycodes);
+  const bindings = readBindings(keys, board.layers, rules.keycodes, {
+    custom: board.custom,
+    labels: rules.labels,
+  });
   issues.push(...bindings.issues);
   const layers = prune(
     bindings.layers.map((bindings, place) => ({ id: layerId(place), bindings })),

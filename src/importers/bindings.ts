@@ -1,8 +1,9 @@
 // The Bindings stage: the keycodes a saved keymap holds at each Key's matrix
 // position, to the Bindings that show them, through a keycode table.
-import { count, Issues, type Issue } from "../issues.ts";
+import { isFields } from "../fields.ts";
+import { count, Issues, type Issue, type IssueCode } from "../issues.ts";
 import type { LayerMode, NoneBinding, TapHoldBinding } from "../types.ts";
-import type { KeycodeTable } from "./keycodes.ts";
+import type { KeycodeTable, KeyLabel, Labels } from "./keycodes.ts";
 
 /** One keycode as a saved keymap holds it, and a JSON Pointer to it. */
 export interface SourceCode {
@@ -21,96 +22,262 @@ export type ImportedBinding = TapHoldBinding | NoneBinding | null;
 /** The id an Importer gives the Layer at a place in the saved keymap. */
 export const layerId = (place: number): string => `layer-${place}`;
 
+/** The names the Bindings stage reads beside the firmware's table. */
+export interface KeycodeNames {
+  /** Custom keycodes, `CUSTOM(n)` or `USERnn`, by n: the definition's names for them. */
+  custom?: readonly (KeyLabel | undefined)[] | undefined;
+  /** The owner's Labels by source spelling, read before the table. */
+  labels?: Labels | undefined;
+}
+
 /**
  * Each Layer's Bindings, one per Key in the order given, from the keycode
  * at the Key's matrix position. A code the table names becomes a tap with
  * its Label; a Layer key becomes a Layer action; a layer-tap or mod-tap
- * becomes a tap and a hold. Every such Binding keeps its code. Transparent
+ * becomes a tap and a hold; a modified key reads as its modifiers and the
+ * key, `Ctrl+A`. Every such Binding keeps its code. The owner's `labels`
+ * are read first: one for a keycode reaches it inside any code, and one
+ * for a whole code replaces what its tap shows, but neither changes what a
+ * Binding does, so a Layer action still reads as its Layer. Transparent
  * on the base Layer, with nothing below it, does nothing. A code that can't
  * be read, or that names a Layer the keymap doesn't have, shows as written
- * with an `unknown-keycode` warning.
+ * with an `unknown-keycode` warning; what else is lost is warned about too.
  */
 export function readBindings(
   keys: readonly { row: number; col: number }[],
   layers: readonly SourceLayer[],
   table: KeycodeTable,
+  { custom = [], labels = {} }: KeycodeNames = {},
 ): { layers: ImportedBinding[][]; issues: Issue[] } {
   const issues = new Issues();
+  const own: Lookup = (spelling) => ownLabel(labels, spelling);
   const read = layers.map(({ codes }, place) =>
     keys.map(({ row, col }) => {
       const source = codes[row]?.[col];
       if (source === undefined) return { none: true } as const;
-      const translated = translate(source.code, place, layers.length, table);
-      if (typeof translated === "string") {
+      const at = { place, layerCount: layers.length, table, own, custom };
+      const reading = translate(source.code, at);
+      if ("unknown" in reading) {
         const code = String(source.code);
-        issues.warning("unknown-keycode", source.path, translated);
+        issues.warning("unknown-keycode", source.path, reading.unknown);
         return { tap: code, code };
       }
-      return translated;
+      const { lost } = reading;
+      if (lost !== undefined) issues.warning(lost.code, source.path, lost.message);
+      return reading.binding;
     }),
   );
   return { layers: read, issues: issues.list };
 }
 
-/** The Binding for a code, or why it can't be read. */
-function translate(
-  code: unknown,
-  place: number,
-  layerCount: number,
-  table: KeycodeTable,
-): ImportedBinding | string {
-  const unknown = `chavi-viz can't name the keycode ${JSON.stringify(code)}, so the Key shows it as written.`;
-  if (typeof code !== "string") return unknown;
-  if (transparent.has(code)) return place === 0 ? { none: true } : null;
-  if (none.has(code)) return { none: true };
-  const named = table.get(code);
-  if (named !== undefined) return { tap: named.label, ...spoken(named), code };
+/** Finds a keycode's Label by its spelling. */
+export type Lookup = (spelling: string) => KeyLabel | undefined;
 
-  const call = code.match(/^([A-Z]+)\((.*)\)$/s);
-  if (call === null) return unknown;
-  const [, fn, list] = call;
-  const args = list!.split(",").map((arg) => arg.trim());
-  /** The Layer a Layer key's argument names, or why it can't be read. */
-  const layer = (arg: string): { layer: string } | string => {
-    if (!/^\d+$/.test(arg)) return unknown;
-    return Number(arg) < layerCount
-      ? { layer: layerId(Number(arg)) }
-      : `${JSON.stringify(code)} names a Layer the saved keymap doesn't have, as it has ${count(layerCount, "Layer")}, so the Key shows it as written.`;
+/** The owner's Label for a spelling, when `labels` gives one that can be read. */
+export function ownLabel(labels: Labels, spelling: string): KeyLabel | undefined {
+  return Object.hasOwn(labels, spelling) ? readLabel(labels[spelling]) : undefined;
+}
+
+/** A Label as an owner writes one, text or `{ label, name? }`, or undefined when it isn't one. */
+export function readLabel(label: unknown): KeyLabel | undefined {
+  if (typeof label === "string") return { label };
+  if (!isFields(label) || typeof label.label !== "string") return undefined;
+  if (label.name === undefined) return { label: label.label };
+  return typeof label.name === "string" ? { label: label.label, name: label.name } : undefined;
+}
+
+/**
+ * Where a keycode is read: its Layer's place, how many Layers there are,
+ * the firmware's table, the owner's Labels, and the custom keycodes' names.
+ */
+export interface Context {
+  place: number;
+  layerCount: number;
+  table: KeycodeTable;
+  own: Lookup;
+  custom: readonly (KeyLabel | undefined)[];
+}
+
+/**
+ * A keycode read: its Binding, with what was lost when something was, or
+ * why it can't be read at all.
+ */
+export type Reading =
+  | { binding: ImportedBinding; lost?: { code: IssueCode; message: string } }
+  | { unknown: string };
+
+/**
+ * The Binding for a code, or why it can't be read. The owner's Label for
+ * the whole code replaces what its tap shows, and a code it names is no
+ * longer unknown.
+ */
+export function translate(code: unknown, at: Context): Reading {
+  const reading = readCode(code, at);
+  const own = typeof code === "string" ? at.own(code) : undefined;
+  if (own === undefined) return reading;
+  const shown = { tap: own.label, ...spoken(own) };
+  if ("unknown" in reading) return { binding: { ...shown, code: code as string } };
+  const { binding } = reading;
+  if (binding === null || "none" in binding || typeof binding.tap !== "string") return reading;
+  const { tap: _tap, name: _name, ...rest } = binding;
+  return { ...reading, binding: { ...shown, ...rest } };
+}
+
+/** The Binding for a code as the table and the owner's Labels for its keycodes read it. */
+function readCode(code: unknown, at: Context): Reading {
+  const lookup: Lookup = (spelling) => at.own(spelling) ?? at.table.get(spelling);
+  const unknown = {
+    unknown: `chavi-viz can't name the keycode ${JSON.stringify(code)}, so the Key shows it as written.`,
+  };
+  if (typeof code !== "string") return unknown;
+  if (transparent.has(code)) return { binding: at.place === 0 ? { none: true } : null };
+  if (none.has(code)) return { binding: { none: true } };
+  /** A tap of a Label, remembering the code. */
+  const tap = (label: KeyLabel): Reading => ({
+    binding: { tap: label.label, ...spoken(label), code },
+  });
+  /** A custom keycode, by the definition's name for it. */
+  const custom = (n: number): Reading => {
+    const named = at.custom[n];
+    if (named !== undefined) return tap(named);
+    return {
+      unknown: `The definition names no custom keycode ${n}, so the Key shows ${code} as written.`,
+    };
   };
 
-  if (args.length === 1 && fn! in layerKeys) {
-    const target = layer(args[0]!);
-    if (typeof target === "string") return target;
-    const mode = layerKeys[fn!]!;
-    return mode === "hold" ? { hold: target, code } : { tap: { ...target, mode }, code };
+  // The owner's Label for the whole code is translate's to apply.
+  const named = at.table.get(code);
+  if (named !== undefined) return tap(named);
+  const vial = code.match(/^(M|USER)(\d+)$/);
+  if (vial !== null) {
+    const n = Number(vial[2]);
+    return vial[1] === "M" ? tap({ label: `M${n}` }) : custom(n);
   }
-  if (args.length !== 2) return unknown;
-  const tapped = table.get(args[1]!);
+
+  const call = readCall(code);
+  if (call === undefined) return unknown;
+  const { fn, args } = call;
+  /** The Layer a Layer key's argument names, or why it can't be read. */
+  const layer = (arg: string): { layer: string } | { unknown: string } => {
+    if (!/^\d+$/.test(arg)) return unknown;
+    return Number(arg) < at.layerCount
+      ? { layer: layerId(Number(arg)) }
+      : {
+          unknown: `${JSON.stringify(code)} names a Layer the saved keymap doesn't have, as it has ${count(at.layerCount, "Layer")}, so the Key shows it as written.`,
+        };
+  };
+  const number = args.length === 1 && /^\d+$/.test(args[0]!) ? Number(args[0]) : undefined;
+
+  if (fn === "MACRO" && number !== undefined) return tap({ label: `M${number}` });
+  if (fn === "CUSTOM" && number !== undefined) return custom(number);
+  if (fn === "DF" && number !== undefined) {
+    return {
+      binding: { tap: `DF ${number}`, code },
+      lost: {
+        code: "default-layer-unsupported",
+        message: `${code} sets the default Layer, which chavi-viz can't show, so the Key reads DF ${number}.`,
+      },
+    };
+  }
+  if (args.length === 1 && fn in layerKeys) {
+    const target = layer(args[0]!);
+    if ("unknown" in target) return target;
+    const mode = layerKeys[fn]!;
+    if (mode === "hold") return { binding: { hold: target, code } };
+    if (mode === "tap-toggle")
+      return { binding: { tap: { ...target, mode: "toggle" }, hold: target, code } };
+    return { binding: { tap: { ...target, mode }, code } };
+  }
+  if (fn === "LM" && args.length === 2) {
+    const target = layer(args[0]!);
+    if ("unknown" in target) return target;
+    if (readMask(args[1]!) === undefined) return unknown;
+    return {
+      binding: { hold: target, code },
+      lost: {
+        code: "layer-mod-dropped",
+        message: `${code} holds a Layer with a modifier on, and chavi-viz shows only the Layer.`,
+      },
+    };
+  }
+  if (fn === "OSM" && args.length === 1) {
+    const mask = readMask(args[0]!);
+    return mask === undefined ? unknown : tap(modifierLabel(mask, lookup));
+  }
+  if (fn in modifierKeys) {
+    const key = modified(code, lookup);
+    return key === undefined ? unknown : tap(key);
+  }
+
+  // A tap and a hold: a layer-tap or a mod-tap, in QMK's long or short form.
+  const short = fn in modTaps;
+  if (args.length !== (short ? 1 : 2)) return unknown;
+  const [holdArg, tapArg] = short ? [undefined, args[0]] : args;
+  const tapped = lookup(tapArg!);
   if (tapped === undefined) return unknown;
-  const tap = { tap: tapped.label, ...spoken(tapped) };
+  const shown = { tap: tapped.label, ...spoken(tapped) };
   if (fn === "LT") {
-    const target = layer(args[0]!);
-    return typeof target === "string" ? target : { ...tap, hold: target, code };
+    const target = layer(holdArg!);
+    return "unknown" in target ? target : { binding: { ...shown, hold: target, code } };
   }
-  if (fn === "MT") {
-    const hold = modifiers(args[0]!);
-    return hold === undefined ? unknown : { ...tap, hold, code };
-  }
-  return unknown;
+  const mask = fn === "MT" ? readMask(holdArg!) : modTaps[fn];
+  if (mask === undefined) return unknown;
+  return { binding: { ...shown, hold: modifierLabel(mask, lookup).label, code } };
 }
 
 const spoken = ({ name }: { name?: string }): { name?: string } =>
   name === undefined ? {} : { name };
 
+/** A call such as `LT(1,KC_SPC)`: its function and its arguments, split at the top level. */
+function readCall(code: string): { fn: string; args: string[] } | undefined {
+  const call = code.match(/^([A-Z][A-Z0-9_]*)\((.*)\)$/s);
+  if (call === null) return undefined;
+  const args = [""];
+  let depth = 0;
+  for (const char of call[2]!) {
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+    if (depth < 0) return undefined;
+    if (char === "," && depth === 0) args.push("");
+    else args[args.length - 1] += char;
+  }
+  return depth === 0 ? { fn: call[1]!, args: args.map((arg) => arg.trim()) } : undefined;
+}
+
+/**
+ * A modified key such as `LCTL(LSFT(KC_A))`, as its modifiers and the key
+ * joined by `+`, or undefined when either can't be read.
+ */
+function modified(code: string, lookup: Lookup): KeyLabel | undefined {
+  let mask = 0;
+  let inner = code;
+  for (let call = readCall(inner); call !== undefined; call = readCall(inner)) {
+    const bits = modifierKeys[call.fn];
+    if (bits === undefined || call.args.length !== 1) return undefined;
+    mask |= bits;
+    inner = call.args[0]!;
+  }
+  const key = lookup(inner);
+  return key === undefined ? undefined : joined([...modifierLabels(mask, lookup), key]);
+}
+
+/** Labels joined by `+`, with a spoken name when any of them has one. */
+function joined(labels: readonly KeyLabel[]): KeyLabel {
+  const label = labels.map(({ label }) => label).join("+");
+  if (labels.every(({ name }) => name === undefined)) return { label };
+  return { label, name: labels.map(({ label, name }) => name ?? label).join("+") };
+}
+
 const transparent = new Set(["KC_TRNS", "KC_TRANSPARENT", "_______"]);
 const none = new Set(["KC_NO", "XXXXXXX"]);
 
-/** QMK's Layer keys, by how each reaches its Layer. */
-const layerKeys: Record<string, LayerMode | "hold"> = {
+/** QMK's Layer keys, by how each reaches its Layer. `TT` toggles on a tap and holds on a hold. */
+const layerKeys: Record<string, LayerMode | "hold" | "tap-toggle"> = {
   MO: "hold",
   TG: "toggle",
   TO: "to",
   OSL: "oneshot",
+  TT: "tap-toggle",
 };
 
 /**
@@ -130,14 +297,72 @@ const modMasks: Record<string, number> = {
   MOD_HYPR: 0x0f,
 };
 
-/** The Label of a mask such as `MOD_LCTL | MOD_LSFT`: each modifier in a fixed order, joined by `+`. */
-function modifiers(masks: string): string | undefined {
+/**
+ * A mask such as `MOD_LCTL | MOD_LSFT`, its names ORed, or undefined when
+ * any name isn't one. VIA names a right-hand modifier by its own name and
+ * its left twin's, and the OR reads that as the right-hand one.
+ */
+function readMask(masks: string): number | undefined {
   let mask = 0;
   for (const name of masks.split("|").map((part) => part.trim())) {
     const bits = modMasks[name];
     if (bits === undefined) return undefined;
     mask |= bits;
   }
-  const names = (["Ctrl", "Shift", "Alt", "GUI"] as const).filter((_, bit) => mask & (1 << bit));
-  return names.join("+");
+  return mask;
 }
+
+/** Each modifier's keycode, in the order a Label lists them: Ctrl, Shift, Alt, GUI. */
+const modifierCodes = {
+  left: ["KC_LCTL", "KC_LSFT", "KC_LALT", "KC_LGUI"],
+  right: ["KC_RCTL", "KC_RSFT", "KC_RALT", "KC_RGUI"],
+};
+const modifierWords = ["Ctrl", "Shift", "Alt", "GUI"];
+
+/** The Label of each modifier in a mask, as its keycode reads, so the owner's labels reach it. */
+function modifierLabels(mask: number, lookup: Lookup): KeyLabel[] {
+  const codes = mask & 0x10 ? modifierCodes.right : modifierCodes.left;
+  return codes.flatMap((code, bit) =>
+    mask & (1 << bit) ? [lookup(code) ?? { label: modifierWords[bit]! }] : [],
+  );
+}
+
+/** The Label of a mask's modifiers together, as `Ctrl+Shift`. */
+const modifierLabel = (mask: number, lookup: Lookup): KeyLabel =>
+  joined(modifierLabels(mask, lookup));
+
+/**
+ * QMK's names for modifiers, each a mask from its letters: C, S, A and G
+ * for Ctrl, Shift, Alt and GUI, with a leading R for the right hand.
+ */
+const masksByName = (names: string): Record<string, number> =>
+  Object.fromEntries(
+    names.split(" ").map((entry) => {
+      const [name, letters] = entry.split("=") as [string, string];
+      const right = letters.startsWith("R") ? 0x10 : 0;
+      const bits = ["C", "S", "A", "G"].reduce(
+        (mask, letter, bit) => (letters.includes(letter, right ? 1 : 0) ? mask | (1 << bit) : mask),
+        0,
+      );
+      return [name, bits | right];
+    }),
+  );
+
+/** QMK's modified keys, such as `LCTL(kc)` and `MEH(kc)`, by the modifiers each adds. */
+const modifierKeys = masksByName(
+  "LCTL=C C=C LSFT=S S=S LALT=A A=A LOPT=A LGUI=G G=G LCMD=G LWIN=G " +
+    "RCTL=RC RSFT=RS RALT=RA ROPT=RA ALGR=RA RGUI=RG RCMD=RG RWIN=RG " +
+    "LCS=CS C_S=CS LCA=CA LCG=CG LSA=SA LSG=SG SGUI=SG SCMD=SG SWIN=SG LAG=AG " +
+    "LCSG=CSG LCAG=CAG LSAG=SAG MEH=CSA HYPR=CSAG " +
+    "RCS=RCS RCA=RCA RCG=RCG RSA=RSA RSG=RSG RAG=RAG RCSG=RCSG RCAG=RCAG RSAG=RSAG",
+);
+
+/** QMK's short mod-taps, such as `LCTL_T(kc)`, by the modifiers each holds. */
+const modTaps = masksByName(
+  "LCTL_T=C CTL_T=C LSFT_T=S SFT_T=S LALT_T=A ALT_T=A LOPT_T=A OPT_T=A " +
+    "LGUI_T=G GUI_T=G LCMD_T=G CMD_T=G LWIN_T=G WIN_T=G " +
+    "RCTL_T=RC RSFT_T=RS RALT_T=RA ROPT_T=RA ALGR_T=RA RGUI_T=RG RCMD_T=RG RWIN_T=RG " +
+    "C_S_T=CS LCS_T=CS LCA_T=CA LSA_T=SA LSG_T=SG SGUI_T=SG SCMD_T=SG SWIN_T=SG LAG_T=AG " +
+    "LCAG_T=CAG LSAG_T=SAG MEH_T=CSA HYPR_T=CSAG ALL_T=CSAG " +
+    "RCS_T=RCS RSA_T=RSA RSG_T=RSG RAG_T=RAG RCAG_T=RCAG",
+);

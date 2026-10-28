@@ -179,6 +179,79 @@ test("the id option names the documents", () => {
   ]);
 });
 
+describe("a board's own keycodes", () => {
+  const custom = {
+    ...definition,
+    customKeycodes: [
+      { name: "Default DPI Forward", title: "Default DPI Forward", shortName: "DPI+" },
+      { name: "Sniping Mode", title: "Sniping Mode" },
+      { title: "no name" },
+      { name: "Same", shortName: "Same" },
+    ],
+  };
+  const read = (codes: string[]) =>
+    importVia({ definition: custom, keymap: { ...saved, layers: [codes] } });
+
+  test("show the definition's short name, spoken as its name", () => {
+    const result = read(["CUSTOM(0)", "CUSTOM(1)"]);
+    expect(result.ok && result.keymap.layers[0]!.bindings).toEqual([
+      { tap: "DPI+", name: "Default DPI Forward", code: "CUSTOM(0)" },
+      { tap: "Sniping Mode", code: "CUSTOM(1)" },
+    ]);
+    expect(result.issues).toEqual([]);
+  });
+
+  test("without a name, or past the list, as written with a warning", () => {
+    const result = read(["CUSTOM(2)", "CUSTOM(4)"]);
+    expect(result.ok && result.keymap.layers[0]!.bindings).toEqual([
+      { tap: "CUSTOM(2)", code: "CUSTOM(2)" },
+      { tap: "CUSTOM(4)", code: "CUSTOM(4)" },
+    ]);
+    expect(found(result)).toEqual([
+      ["warning", "unknown-keycode", "/keymap/layers/0/0"],
+      ["warning", "unknown-keycode", "/keymap/layers/0/1"],
+    ]);
+  });
+
+  test("with a short name equal to the name, not spoken twice", () => {
+    const result = read(["CUSTOM(3)", "KC_A"]);
+    expect(result.ok && result.keymap.layers[0]!.bindings).toEqual([
+      { tap: "Same", code: "CUSTOM(3)" },
+      { tap: "A", code: "KC_A" },
+    ]);
+  });
+
+  test("and none from a definition whose list can't be read", () => {
+    const result = importVia({
+      definition: { ...definition, customKeycodes: "DPI+" },
+      keymap: { ...saved, layers: [["CUSTOM(0)", "KC_A"]] },
+    });
+    expect(found(result)).toEqual([["warning", "unknown-keycode", "/keymap/layers/0/0"]]);
+  });
+});
+
+test("the labels option renames Labels by source spelling, before the table", () => {
+  const result = importVia(
+    { definition, keymap: { ...saved, layers: [["KC_LGUI", "LGUI(KC_C)"]] } },
+    { labels: { KC_LGUI: { label: "⌘", name: "Command" } } },
+  );
+  expect(result.ok && result.keymap.layers[0]!.bindings).toEqual([
+    { tap: "⌘", name: "Command", code: "KC_LGUI" },
+    { tap: "⌘+C", name: "Command+C", code: "LGUI(KC_C)" },
+  ]);
+});
+
+test("labels that aren't an object, from plain JavaScript, are none", () => {
+  const result = importVia(
+    { definition, keymap: { ...saved, layers: [["KC_LGUI", "KC_A"]] } },
+    { labels: "⌘" as never },
+  );
+  expect(result.ok && result.keymap.layers[0]!.bindings).toEqual([
+    { tap: "GUI", code: "KC_LGUI" },
+    { tap: "A", code: "KC_A" },
+  ]);
+});
+
 const labelled = {
   ...definition,
   layouts: {

@@ -12,6 +12,13 @@ export interface KeyLabel {
 /** Labels by keycode, as one firmware's files spell them. An Importer reads Bindings through one. */
 export type KeycodeTable = ReadonlyMap<string, KeyLabel>;
 
+/**
+ * An owner's Labels by keycode, as the source files spell it, read before
+ * chavi-viz's own: `{ "KC_LGUI": "⌘" }`, or with a spoken name,
+ * `{ "KC_LALT": { "label": "⌥", "name": "Option" } }`.
+ */
+export type Labels = Readonly<Record<string, string | KeyLabel>>;
+
 /** Each entry: its Label, its spellings separated by spaces, and its spoken name when it needs one. */
 type Entry = [label: string, spellings: string, name?: string];
 
@@ -167,6 +174,8 @@ const entries: Entry[] = [
   ["Repeat", "QK_REP QK_REPEAT_KEY"],
   ["Alt Repeat", "QK_AREP QK_ALT_REPEAT_KEY"],
   ["Caps Word", "CW_TOGG QK_CAPS_WORD_TOGGLE"],
+  ["Alt⇄GUI", "MAGIC_TOGGLE_ALT_GUI AG_TOGG QK_MAGIC_TOGGLE_ALT_GUI", "Swap Alt and GUI"],
+  ["GUI Lock", "MAGIC_TOGGLE_GUI GU_TOGG QK_MAGIC_TOGGLE_GUI"],
 
   ["BL", "BL_TOGG", "Backlight"],
   ["BL Step", "BL_STEP", "Backlight step"],

@@ -29,6 +29,8 @@ export const issueCodes = [
   "keymap-matrix-mismatch",
   "keymap-board-mismatch",
   "unknown-keycode",
+  "layer-mod-dropped",
+  "default-layer-unsupported",
 ] as const;
 
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */

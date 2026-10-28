@@ -17,7 +17,9 @@ import {
   type LayoutInput,
   type RenderOptions,
 } from "../index.ts";
-import { importVia, type LayoutOptions } from "../importers/via.ts";
+import { isFields } from "../fields.ts";
+import { readLabel } from "../importers/bindings.ts";
+import { importVia, type Labels, type LayoutOptions } from "../importers/via.ts";
 
 type HeadingLevel = NonNullable<RenderOptions["headingLevel"]>;
 
@@ -219,6 +221,7 @@ function importCommand(args: string[]): number {
   const { values, positionals } = parse("import", args, {
     ...reporting,
     option: { type: "string", multiple: true },
+    labels: { type: "string" },
     out: { type: "string" },
   });
   const [format, definitionFile, savedFile, ...rest] = positionals;
@@ -243,9 +246,10 @@ function importCommand(args: string[]): number {
     if (equals === -1) options[option] = true;
     else options[option.slice(0, equals)] = option.slice(equals + 1);
   }
+  const labels = values.labels === undefined ? undefined : readLabels(values.labels);
   const result = importVia(
     { definition: read(definitionFile), keymap: read(savedFile) },
-    { options },
+    labels === undefined ? { options } : { options, labels },
   );
   // An issue about an input file points into that file; one about a
   // document written is named by its kind.
@@ -275,6 +279,18 @@ function importCommand(args: string[]): number {
     `${JSON.stringify(keymap, null, 2)}\n`,
   );
   return 0;
+}
+
+/** An owner's Labels file: keycodes to Labels, each text or `{ label, name? }`. */
+function readLabels(file: string): Labels {
+  const labels = read(file);
+  if (!isFields(labels) || Object.values(labels).some((label) => readLabel(label) === undefined)) {
+    throw new UsageError(
+      `${file} must map keycodes to Labels, as { "KC_LGUI": "⌘" } or { "KC_LALT": { "label": "⌥", "name": "Option" } }.`,
+      "chavi import",
+    );
+  }
+  return labels as Labels;
 }
 
 const exitStatus = `Exit status:
@@ -375,6 +391,12 @@ Options:
                          --option "ISO Enter" --option "Bottom Row=6.25U".
                          Repeat it for each; any left out takes its first
                          choice
+  --labels <file>        A JSON file of your own Labels by keycode, as the
+                         saved keymap spells it, read before chavi-viz's:
+                         { "KC_LGUI": "⌘", "MACRO(0)": "Sign off" }, or with
+                         a spoken name, { "KC_LALT": { "label": "⌥",
+                         "name": "Option" } }. A keycode's Label reaches it
+                         inside other codes too, as in LGUI(KC_C)
   --out <dir>            Write <layout-id>.layout.json and
                          <keymap-id>.keymap.json into the folder instead
 ${reportingHelp}

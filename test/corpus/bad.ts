@@ -727,6 +727,20 @@ export const badImports: BadImport[] = [
     imports: true,
   },
   {
+    name: "a Layer key with a modifier, which is dropped",
+    input: { definition, keymap: { ...saved, layers: [["KC_A", "LM(0,MOD_LSFT)"]] } },
+    options: wide,
+    issues: [["layer-mod-dropped", "/keymap/layers/0/1"]],
+    imports: true,
+  },
+  {
+    name: "a key that sets the default Layer",
+    input: { definition, keymap: { ...saved, layers: [["KC_A", "DF(0)"]] } },
+    options: wide,
+    issues: [["default-layer-unsupported", "/keymap/layers/0/1"]],
+    imports: true,
+  },
+  {
     name: "a keymap saved from another board",
     input: { definition, keymap: { ...saved, vendorProductId: 1 } },
     options: wide,
