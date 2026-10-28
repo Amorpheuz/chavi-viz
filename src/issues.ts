@@ -23,6 +23,12 @@ export const issueCodes = [
   "unknown-field",
   "unknown-value",
   "unreachable-layer",
+  "invalid-kle-row",
+  "unknown-layout-option",
+  "layout-options-defaulted",
+  "keymap-matrix-mismatch",
+  "keymap-board-mismatch",
+  "unknown-keycode",
 ] as const;
 
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */
@@ -39,7 +45,9 @@ export interface Issue {
   /**
    * Which document `path` points into, when a call took two: {@link render}
    * and {@link check} set it, and {@link validate}, which takes one, leaves
-   * it out.
+   * it out. An Importer sets it on an issue in a document it wrote; its
+   * issues about an input file leave it out, and their paths start with
+   * that file's name in the input, as `/keymap/layers/2/14`.
    */
   document?: DocumentKind;
   /** A JSON Pointer into the document as written, such as `/keys/3/w`. */

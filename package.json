@@ -25,6 +25,10 @@
       "default": "./dist/index.js"
     },
     "./base.css": "./dist/base.css",
+    "./importers/via": {
+      "types": "./dist/importers/via.d.ts",
+      "default": "./dist/importers/via.js"
+    },
     "./schema/v1/layout.json": "./schema/v1/layout.json",
     "./schema/v1/keymap.json": "./schema/v1/keymap.json",
     "./package.json": "./package.json"

@@ -1,0 +1,8 @@
+{
+  "name": "Pair",
+  "vendorProductId": 305397761,
+  "layers": [
+    ["KC_A", "MO(1)"],
+    ["KC_B", "KC_TRNS"]
+  ]
+}

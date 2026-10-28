@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The chavi bin: validates, renders and migrates documents in scripts and CI.
 // It is the one part of the package that may use Node's modules.
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import process from "node:process";
 import { parseArgs, type ParseArgsOptionDescriptor } from "node:util";
 
@@ -16,6 +17,7 @@ import {
   type LayoutInput,
   type RenderOptions,
 } from "../index.ts";
+import { importVia, type LayoutOptions } from "../importers/via.ts";
 
 type HeadingLevel = NonNullable<RenderOptions["headingLevel"]>;
 
@@ -213,6 +215,68 @@ function migrateCommand(args: string[]): number {
   return 0;
 }
 
+function importCommand(args: string[]): number {
+  const { values, positionals } = parse("import", args, {
+    ...reporting,
+    option: { type: "string", multiple: true },
+    out: { type: "string" },
+  });
+  const [format, definitionFile, savedFile, ...rest] = positionals;
+  if (format === undefined) {
+    throw new UsageError("import needs a format: via.", "chavi import");
+  }
+  if (format !== "via") {
+    throw new UsageError(
+      `import can't read ${JSON.stringify(format)}; it reads via.`,
+      "chavi import",
+    );
+  }
+  if (definitionFile === undefined || savedFile === undefined || rest.length > 0) {
+    throw new UsageError(
+      "import via needs a definition file and a saved keymap, in that order.",
+      "chavi import",
+    );
+  }
+  const options: LayoutOptions = {};
+  for (const option of values.option ?? []) {
+    const equals = option.indexOf("=");
+    if (equals === -1) options[option] = true;
+    else options[option.slice(0, equals)] = option.slice(equals + 1);
+  }
+  const result = importVia(
+    { definition: read(definitionFile), keymap: read(savedFile) },
+    { options },
+  );
+  // An issue about an input file points into that file; one about a
+  // document written is named by its kind.
+  const files = { "/definition": definitionFile, "/keymap": savedFile };
+  const issues = result.issues.map(({ document, ...issue }): FileIssue => {
+    for (const [prefix, file] of Object.entries(files)) {
+      if (document === undefined && issue.path.startsWith(prefix)) {
+        return inFile(file)({ ...issue, path: issue.path.slice(prefix.length) });
+      }
+    }
+    return inFile(document ?? "input")(issue);
+  });
+  const failed = report(issues, reportingFrom(values));
+  if (failed || !result.ok) return 1;
+  const { layout, keymap } = result;
+  if (values.out === undefined) {
+    process.stdout.write(`${JSON.stringify({ layout, keymap }, null, 2)}\n`);
+    return 0;
+  }
+  mkdirSync(values.out, { recursive: true });
+  writeFileSync(
+    join(values.out, `${layout.id}.layout.json`),
+    `${JSON.stringify(layout, null, 2)}\n`,
+  );
+  writeFileSync(
+    join(values.out, `${keymap.id}.keymap.json`),
+    `${JSON.stringify(keymap, null, 2)}\n`,
+  );
+  return 0;
+}
+
 const exitStatus = `Exit status:
   0  no issues, or warnings alone
   1  any error, or any warning with --strict
@@ -233,6 +297,9 @@ Commands:
   render <layout> <keymap>     Write a Keymap on its Layout as HTML to stdout
   migrate <file>               Write a Layout or Keymap in the newest format
                                version to stdout
+  import via <definition> <saved>
+                               Import a VIA board's definition and a keymap
+                               saved from VIA as a Layout and a Keymap
 
 Run chavi <command> --help for a command's options.
 
@@ -289,6 +356,31 @@ Options:
 
 ${exitStatus}`,
     run: migrateCommand,
+  },
+  import: {
+    help: `Usage: chavi import via [options] <definition> <saved>
+
+Imports a board from its VIA definition and a keymap saved from VIA's Save +
+Load pane (a .layout.json) as a chavi-viz Layout and Keymap, and writes them
+to stdout as { "layout": …, "keymap": … }. Nothing is written when an error,
+or with --strict a warning, stops it. Each issue names the file it points
+into, or the document written ("layout" or "keymap").
+
+Options:
+  --option <name[=choice]>
+                         A layout option fitted, by the definition's label:
+                         a toggle by its name, or name=true|false (or
+                         yes|no, on|off, 1|0, as git -c takes; an empty
+                         value is false), a list by name=choice, as in
+                         --option "ISO Enter" --option "Bottom Row=6.25U".
+                         Repeat it for each; any left out takes its first
+                         choice
+  --out <dir>            Write <layout-id>.layout.json and
+                         <keymap-id>.keymap.json into the folder instead
+${reportingHelp}
+
+${exitStatus}`,
+    run: importCommand,
   },
 };
 

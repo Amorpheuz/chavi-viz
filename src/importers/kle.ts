@@ -32,18 +32,47 @@ export interface KleGeometry {
 }
 
 /**
- * The fields of a KLE object that move or shape the Keys after it. Others
- * are ignored, and KLE reads a field written as null as one left out.
+ * The fields of a KLE object that move, shape or mark the Keys after it.
+ * Others are ignored, and KLE reads a field written as null as one left out.
  */
-export type KleProps = { [Field in keyof KleGeometry]?: number | null };
+export type KleProps = { [Field in keyof KleGeometry]?: number | null } & {
+  /** How the legends sit on the Keys from here on; see {@link KleKey.align}. */
+  a?: number | null;
+  /** Whether the next Key is a decal: drawn, but not a key at all. */
+  d?: boolean | null;
+};
 
 /**
  * A Key as KLE places it, with the string it was written as. Its second
  * rectangle is always there, the same as the first when the Key has only one.
  */
 export interface KleKey extends KleGeometry {
-  /** The Key's string as written, such as a VIA matrix position. */
+  /** The Key's string as written: its legends, one per line, such as a VIA matrix position. */
   text: string;
+  /**
+   * KLE's alignment flags for the legends, 4 unless a row set `a`: 1 centres
+   * them across the Key, 2 centres them down it, and 4 centres the front
+   * legends. Which line of `text` is which legend depends on them.
+   */
+  align: number;
+  /** Whether the Key is a decal, such as a logo, rather than a key. */
+  decal: boolean;
+  /** Where the Key is written: `rows[row][item]`. */
+  row: number;
+  item: number;
+}
+
+/** Why KLE refuses a row, and where: `rows[row]`, or `rows[row][item]`. */
+export class KleRowError extends Error {
+  override name = "KleRowError";
+  readonly row: number;
+  readonly item: number | undefined;
+
+  constructor(message: string, row: number, item?: number) {
+    super(message);
+    this.row = row;
+    this.item = item;
+  }
 }
 
 /**
@@ -55,6 +84,8 @@ export interface KleKey extends KleGeometry {
  * first Key, and every row is a list except that the first may be an object
  * of KLE's metadata, which is skipped. Breaking either rule throws. Any other
  * item in a row is read for the fields it has, as KLE reads it.
+ *
+ * @throws {KleRowError} when KLE would refuse a row.
  */
 export function placeKleKeys(rows: readonly unknown[]): KleKey[] {
   const keys: KleKey[] = [];
@@ -73,11 +104,16 @@ export function placeKleKeys(rows: readonly unknown[]): KleKey[] {
     rx: 0,
     ry: 0,
   };
+  let align = 4;
+  let decal = false;
 
   for (const [rowIndex, row] of rows.entries()) {
     if (!Array.isArray(row)) {
       if (rowIndex > 0 || typeof row !== "object" || row === null) {
-        throw new Error("KLE rows are lists, except that the first may be metadata.");
+        throw new KleRowError(
+          "KLE rows are lists, except that the first may be metadata.",
+          rowIndex,
+        );
       }
       continue;
     }
@@ -89,15 +125,24 @@ export function placeKleKeys(rows: readonly unknown[]): KleKey[] {
           w2: at.w2 === 0 ? at.w : at.w2,
           h2: at.h2 === 0 ? at.h : at.h2,
           text: item,
+          align,
+          decal,
+          row: rowIndex,
+          item: itemIndex,
         });
         Object.assign(at, { x: at.x + at.w, w: 1, h: 1, x2: 0, y2: 0, w2: 0, h2: 0 });
+        decal = false;
         continue;
       }
       // KLE reads fields off whatever it finds, without checking their types.
       const props = (typeof item === "object" && item !== null ? item : {}) as KleProps;
       const movesOrigin = props.rx != null || props.ry != null;
       if (itemIndex > 0 && (props.r != null || movesOrigin)) {
-        throw new Error("KLE allows rotation only before the first Key in a row.");
+        throw new KleRowError(
+          "KLE allows rotation only before the first Key in a row.",
+          rowIndex,
+          itemIndex,
+        );
       }
       at.r = props.r ?? at.r;
       at.rx = props.rx ?? at.rx;
@@ -114,6 +159,8 @@ export function placeKleKeys(rows: readonly unknown[]): KleKey[] {
       if (props.y2) at.y2 = props.y2;
       if (props.w2) at.w2 = props.w2;
       if (props.h2) at.h2 = props.h2;
+      align = props.a ?? align;
+      decal = props.d ?? decal;
     }
     at.y += 1;
     at.x = at.rx;

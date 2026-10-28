@@ -8,9 +8,10 @@ import {
   type KeymapInput,
   type LayoutInput,
 } from "../../src/index.ts";
+import { importVia } from "../../src/importers/via.ts";
 import { issueCodes } from "../../src/issues.ts";
 import { validateWith } from "../../src/validate.ts";
-import { badDocuments, badPairs } from "../corpus/bad.ts";
+import { badDocuments, badImports, badPairs } from "../corpus/bad.ts";
 
 const pairs = (issues: { code: string; path: string }[]) =>
   issues.map(({ code, path }): [string, string] => [code, path]);
@@ -41,11 +42,17 @@ describe("each known-bad document produces exactly its issues", () => {
   test.each(badPairs)("$name", ({ layout, keymap, issues }) => {
     expect(located(renderPair(layout, keymap).issues)).toEqual(issues);
   });
+
+  test.each(badImports)("$name", ({ input, options, issues, imports }) => {
+    const result = importVia(input, options);
+    expect(result.ok).toBe(imports ?? false);
+    expect(pairs(result.issues)).toEqual(issues);
+  });
 });
 
 test("every stable code is produced by at least one known-bad document", () => {
   const produced = new Set(
-    [...badDocuments, ...badPairs].flatMap((c) => c.issues.map(([code]) => code)),
+    [...badDocuments, ...badPairs, ...badImports].flatMap((c) => c.issues.map(([code]) => code)),
   );
   expect(issueCodes.filter((code) => !produced.has(code))).toEqual([]);
 });

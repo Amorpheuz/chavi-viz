@@ -13,6 +13,8 @@ SPDX-License-Identifier = "MIT"
 #   city42.json               v3/controllerworks/city42/city42.json
 #   dilemma_4x6_4.json        v3/bastardkb/dilemma/4x6_4/dilemma_4x6_4.json
 #   hybrid_enso_e_1_1_0.json  v3/cipulot/hybrid_enso_e/hybrid_enso_e_1_1_0.json
+#   kohaku_solder_rgb.json    v3/wolf/singa/kohaku/kohaku_solder_rgb.json
+#   mnk65.json                v3/kopibeng/mnk65/mnk65.json (Hiro's PCB)
 #   scylla.json               v3/bastardkb/scylla/scylla.json
 #
 # They are test input only and never ship: the npm `files` allowlist leaves

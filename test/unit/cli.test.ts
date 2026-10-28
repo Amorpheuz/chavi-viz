@@ -3,7 +3,7 @@
 // messages may change between releases, so the expected ones come from the
 // library: what's under test is where the CLI puts them.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, test } from "vite-plus/test";
 
+import { importVia } from "../../src/importers/via.ts";
 import { check, render, validate, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { numpad, twin } from "../fixtures/index.ts";
 
@@ -267,6 +268,121 @@ describe("chavi migrate", () => {
   });
 });
 
+describe("chavi import via", () => {
+  const definition = fixture("via/kohaku_solder_rgb.json");
+  const saved = fixture("saved/kohaku_solder_rgb.layout.json");
+  const read = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
+  const options = {
+    "Split Backspace": true,
+    "ISO Enter": true,
+    "Split Left Shift": true,
+    "Bottom Row": "6.25U",
+  };
+  const optionArgs = [
+    "--option",
+    "Split Backspace",
+    "--option",
+    "ISO Enter",
+    "--option",
+    "Split Left Shift",
+    "--option",
+    "Bottom Row=6.25U",
+  ];
+  const imported = importVia({ definition: read(definition), keymap: read(saved) }, { options });
+  if (!imported.ok) throw new Error("expected the Kohaku to import");
+
+  test("writes { layout, keymap } to stdout, taking each --option by name or name=choice", () => {
+    const { layout, keymap } = imported;
+    expect(chavi("import", "via", ...optionArgs, definition, saved)).toEqual({
+      status: 0,
+      stdout: `${JSON.stringify({ layout, keymap }, null, 2)}\n`,
+      stderr: "",
+    });
+  });
+
+  // Each option as --option arguments, the way a shell passes them.
+  const asArgs = (...given: string[]) => given.flatMap((option) => ["--option", option]);
+  const stdoutOf = ({ layout, keymap }: { layout: unknown; keymap: unknown }) =>
+    `${JSON.stringify({ layout, keymap }, null, 2)}\n`;
+
+  test("a toggle turned on by name=true or another word git takes", () => {
+    const args = asArgs("Split Backspace=true", "ISO Enter=on", "Split Left Shift=yes");
+    expect(
+      chavi("import", "via", ...args, "--option", "Bottom Row=6.25U", definition, saved).stdout,
+    ).toBe(stdoutOf(imported));
+  });
+
+  test("a toggle turned off by name=false", () => {
+    const off = importVia(
+      { definition: read(definition), keymap: read(saved) },
+      { options: { ...options, "Split Backspace": false } },
+    );
+    if (!off.ok) throw new Error("expected the Kohaku to import without Split Backspace");
+    const args = asArgs(
+      "Split Backspace=false",
+      "ISO Enter",
+      "Split Left Shift",
+      "Bottom Row=6.25U",
+    );
+    expect(chavi("import", "via", ...args, definition, saved).stdout).toBe(stdoutOf(off));
+  });
+
+  test("--out writes <layout-id>.layout.json and <keymap-id>.keymap.json to a folder", () => {
+    const out = join(dir, "kohaku");
+    expect(chavi("import", "via", ...optionArgs, "--out", out, definition, saved)).toEqual({
+      status: 0,
+      stdout: "",
+      stderr: "",
+    });
+    expect(readdirSync(out).sort()).toEqual([
+      "kohaku-solder-rgb-keymap.keymap.json",
+      "kohaku-solder-rgb.layout.json",
+    ]);
+    expect(read(join(out, "kohaku-solder-rgb.layout.json"))).toEqual(imported.layout);
+    expect(read(join(out, "kohaku-solder-rgb-keymap.keymap.json"))).toEqual(imported.keymap);
+  });
+
+  // A warning about an input file names that file, with a pointer into it.
+  const defaulted = importVia({ definition: read(definition), keymap: read(saved) }).issues[0]!;
+  const defaultedLine = `${definition}#/layouts/labels  warning  layout-options-defaulted  ${defaulted.message}\n`;
+
+  test("warnings go to stderr, each naming its file, and the documents still come out", () => {
+    const { status, stdout, stderr } = chavi("import", "via", definition, saved);
+    expect({ status, stderr }).toEqual({ status: 0, stderr: defaultedLine });
+    expect(Object.keys(JSON.parse(stdout) as object)).toEqual(["layout", "keymap"]);
+  });
+
+  test("--strict fails on warnings and writes nothing", () => {
+    const out = join(dir, "strict");
+    expect(chavi("import", "via", "--strict", "--out", out, definition, saved)).toEqual({
+      status: 1,
+      stdout: "",
+      stderr: defaultedLine,
+    });
+    expect(() => readdirSync(out)).toThrow();
+  });
+
+  test("an error writes nothing, and --json prints it with its file", () => {
+    const short = { ...(read(saved) as object), layers: [[]] };
+    const shortPath = writeDocument("short.layout.json", short);
+    const [issue] = importVia({ definition: read(definition), keymap: short }).issues;
+    const { status, stdout, stderr } = chavi("import", "via", "--json", definition, shortPath);
+    expect({ status, stdout, issues: JSON.parse(stderr) as unknown }).toEqual({
+      status: 1,
+      stdout: "",
+      issues: [
+        {
+          file: shortPath,
+          severity: "error",
+          code: "keymap-matrix-mismatch",
+          path: "/layers/0",
+          message: issue!.message,
+        },
+      ],
+    });
+  });
+});
+
 describe("when chavi can't run", () => {
   test("an unknown command exits 2 and points at the help", () => {
     expect(chavi("lint", "a.json")).toEqual({
@@ -304,6 +420,31 @@ describe("when chavi can't run", () => {
       status: 2,
       stdout: "",
       stderr: "chavi: migrate needs one file. Run chavi migrate --help for usage.\n",
+    });
+  });
+
+  test("import with no format exits 2", () => {
+    expect(chavi("import")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: "chavi: import needs a format: via. Run chavi import --help for usage.\n",
+    });
+  });
+
+  test("import from an unknown format exits 2", () => {
+    expect(chavi("import", "kle", "a.json")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: 'chavi: import can\'t read "kle"; it reads via. Run chavi import --help for usage.\n',
+    });
+  });
+
+  test("import via with anything but two files exits 2", () => {
+    expect(chavi("import", "via", "a.json")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr:
+        "chavi: import via needs a definition file and a saved keymap, in that order. Run chavi import --help for usage.\n",
     });
   });
 
@@ -349,6 +490,7 @@ describe("chavi --help", () => {
     expect(stdout).toContain("  validate <file>...");
     expect(stdout).toContain("  render <layout> <keymap>");
     expect(stdout).toContain("  migrate <file>");
+    expect(stdout).toContain("  import via <definition> <saved>");
   });
 
   test("chavi alone prints the help to stderr and exits 2", () => {
@@ -361,6 +503,7 @@ describe("chavi --help", () => {
     ["validate", "Usage: chavi validate [--json] [--strict] <file>...\n"],
     ["render", "Usage: chavi render [options] <layout> <keymap>\n"],
     ["migrate", "Usage: chavi migrate [--json] <file>\n"],
+    ["import", "Usage: chavi import via [options] <definition> <saved>\n"],
   ])("chavi %s --help shows the command's argument shape", (command, usage) => {
     const { status, stdout, stderr } = chavi(command, "--help");
     expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
