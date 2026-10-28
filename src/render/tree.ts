@@ -497,6 +497,15 @@ function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
   for (const stagger of new Set([0, ...moves])) {
     const match = matchWithStagger(column, rows, stagger);
     const cost = Math.abs(stagger) + match.cost;
+    // A stagger may not start a row for a Key that a row it leaves free
+    // reaches: only no stagger at all starts a row where a row could serve.
+    const used = new Set(match.matched);
+    const strands = column.some(
+      (point, i) =>
+        match.matched[i] === undefined &&
+        rows.some((row) => !used.has(row) && reaches(moveTo(point, row))),
+    );
+    if (stagger !== 0 && strands) continue;
     if (
       cheapest === undefined ||
       cost < cheapest.cost ||

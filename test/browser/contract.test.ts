@@ -668,6 +668,28 @@ describe("reading order on a column-staggered Layout", () => {
     expect(order([{ ...numpad.layout, keys }, keymap])).toBe("789+456123Enter0.");
   });
 
+  // b and c follow B and C 0.2 and 0.6 lower, a stagger under which a, 0.7
+  // above A, is too far to join A's row. a still reaches A's row, so it
+  // doesn't start a row of its own.
+  test("never starts a row for a Key that a row the column leaves free reaches", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0.7 },
+        { x: 0, y: 1.7 },
+        { x: 0, y: 2.7 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1.9 },
+        { x: 1, y: 3.3 },
+      ],
+    };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: ["A", "B", "C", "a", "b", "c"] }],
+    };
+    expect(order([layout, keymap])).toBe("AaBbCc");
+  });
+
   // x and y sit 0.5 and 0.6 above A and B, and y and z sit 0.6 and 0.4
   // below them. Following either stagger costs the same, so the upper Key,
   // x, takes A's row.
