@@ -62,8 +62,14 @@ export default defineConfig({
     "*": "vp check --fix",
   },
   pack: {
-    // The CLI imports the package's own code, so the two share one chunk.
-    entry: { index: "src/index.ts", cli: "src/cli/index.ts" },
+    // The CLI imports the package's own code, so they share chunks. The
+    // Importers' stages build as chunks too, which the exports map never
+    // lists.
+    entry: {
+      index: "src/index.ts",
+      "importers/via": "src/importers/via.ts",
+      cli: "src/cli/index.ts",
+    },
     format: "esm",
     platform: "neutral",
     // A neutral build doesn't know Node's modules, which only the CLI

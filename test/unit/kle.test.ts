@@ -26,6 +26,8 @@ const exercises: Record<string, string> = {
   "dilemma_4x6_4.json": "rotated split thumbs",
   "city42.json": "eight rotation origins",
   "scylla.json": "the cursor reset without rotation",
+  "kohaku_solder_rgb.json": "ISO Enter and layout options",
+  "mnk65.json": "ISO Enter, and options drawn left of the board",
 };
 
 /** Each geometry field, and the oracle's name for it. */

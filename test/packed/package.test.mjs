@@ -10,10 +10,13 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ChaviError, check, migrate, render, validate } from "chavi-viz";
+import { importVia } from "chavi-viz/importers/via";
 import manifest from "chavi-viz/package.json" with { type: "json" };
 
+import definition from "./pair.definition.json" with { type: "json" };
 import keymap from "./pair.keymap.json" with { type: "json" };
 import layout from "./pair.layout.json" with { type: "json" };
+import saved from "./pair.saved.layout.json" with { type: "json" };
 
 const root = dirname(fileURLToPath(import.meta.resolve("chavi-viz/package.json")));
 
@@ -42,6 +45,13 @@ test("render throws a ChaviError carrying its issues", () => {
     () => render(layout, { ...keymap, layout: "other" }),
     (error) => error instanceof ChaviError && error.issues[0].code === "layout-mismatch",
   );
+});
+
+test("the VIA Importer imports a board that renders", () => {
+  const result = importVia({ definition, keymap: saved });
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.keymap.layers[0].bindings[1].hold.layer, "layer-1");
+  assert.match(render(result.layout, result.keymap), /^<section class="chavi" id="pair-keymap"/);
 });
 
 test("base.css resolves", () => {
@@ -127,6 +137,14 @@ test("chavi migrate writes the document to stdout", () => {
     stdout: `${JSON.stringify(keymap, null, 2)}\n`,
     stderr: "",
   });
+});
+
+test("chavi import via writes the Layout and Keymap to stdout", () => {
+  const { layout, keymap } = importVia({ definition, keymap: saved });
+  assert.deepEqual(
+    chavi("import", "via", here("pair.definition.json"), here("pair.saved.layout.json")),
+    { status: 0, stdout: `${JSON.stringify({ layout, keymap }, null, 2)}\n`, stderr: "" },
+  );
 });
 
 // What a script or CI job runs: the link npm made, through its shebang.
