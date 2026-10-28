@@ -34,8 +34,8 @@ export interface BuiltKey extends KleGeometry {
 }
 
 /**
- * The layout options a caller names: a toggle by `true` or `false`, or a
- * word git reads as one, a list by its choice.
+ * The layout options a caller names: a toggle by `true` or `false`, or by a
+ * word git reads as one; a list by the name of its choice.
  */
 export type LayoutOptions = Record<string, boolean | string>;
 
@@ -47,6 +47,7 @@ const toggleWords = new Map([
   ...["true", "yes", "on", "1"].map((word) => [word, true] as const),
   ...["false", "no", "off", "0", ""].map((word) => [word, false] as const),
 ]);
+const words = [...toggleWords.keys()].map((word) => JSON.stringify(word)).join(", ");
 
 /**
  * Turns options named by a definition's `labels` into the choice for each
@@ -108,7 +109,7 @@ export function chooseOptions(
         issues.error(
           "unknown-layout-option",
           at,
-          `${JSON.stringify(name)} is on or off, so it takes true or false (or yes or no, on or off, 1 or 0), not ${JSON.stringify(value)}.`,
+          `${JSON.stringify(name)} is on or off, not ${JSON.stringify(value)}; it takes true or false, or one of the words ${words}.`,
         );
       }
       continue;

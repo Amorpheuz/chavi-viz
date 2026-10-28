@@ -369,9 +369,10 @@ into, or the document written ("layout" or "keymap").
 Options:
   --option <name[=choice]>
                          A layout option fitted, by the definition's label:
-                         a toggle by its name or name=true|false, a list by
-                         name=choice, as in --option "ISO Enter"
-                         --option "Bottom Row=6.25U".
+                         a toggle by its name, or name=true|false (or
+                         yes|no, on|off, 1|0, as git -c takes; an empty
+                         value is false), a list by name=choice, as in
+                         --option "ISO Enter" --option "Bottom Row=6.25U".
                          Repeat it for each; any left out takes its first
                          choice
   --out <dir>            Write <layout-id>.layout.json and

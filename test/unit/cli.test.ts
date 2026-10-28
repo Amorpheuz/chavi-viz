@@ -300,26 +300,31 @@ describe("chavi import via", () => {
     });
   });
 
-  test("a toggle takes name=true or name=false, as git -c does", () => {
-    const { layout, keymap } = imported;
-    const written = ["Split Backspace=true", "ISO Enter=on", "Split Left Shift=yes"];
-    const args = [
-      ...written.flatMap((option) => ["--option", option]),
-      "--option",
-      "Bottom Row=6.25U",
-    ];
-    expect(chavi("import", "via", ...args, definition, saved).stdout).toBe(
-      `${JSON.stringify({ layout, keymap }, null, 2)}\n`,
-    );
+  // Each option as --option arguments, the way a shell passes them.
+  const asArgs = (...given: string[]) => given.flatMap((option) => ["--option", option]);
+  const stdoutOf = ({ layout, keymap }: { layout: unknown; keymap: unknown }) =>
+    `${JSON.stringify({ layout, keymap }, null, 2)}\n`;
+
+  test("a toggle turned on by name=true or another word git takes", () => {
+    const args = asArgs("Split Backspace=true", "ISO Enter=on", "Split Left Shift=yes");
+    expect(
+      chavi("import", "via", ...args, "--option", "Bottom Row=6.25U", definition, saved).stdout,
+    ).toBe(stdoutOf(imported));
+  });
+
+  test("a toggle turned off by name=false", () => {
     const off = importVia(
       { definition: read(definition), keymap: read(saved) },
       { options: { ...options, "Split Backspace": false } },
     );
     if (!off.ok) throw new Error("expected the Kohaku to import without Split Backspace");
-    const offArgs = ["--option", "Split Backspace=false", ...optionArgs.slice(2)];
-    expect(chavi("import", "via", ...offArgs, definition, saved).stdout).toBe(
-      `${JSON.stringify({ layout: off.layout, keymap: off.keymap }, null, 2)}\n`,
+    const args = asArgs(
+      "Split Backspace=false",
+      "ISO Enter",
+      "Split Left Shift",
+      "Bottom Row=6.25U",
     );
+    expect(chavi("import", "via", ...args, definition, saved).stdout).toBe(stdoutOf(off));
   });
 
   test("--out writes <layout-id>.layout.json and <keymap-id>.keymap.json to a folder", () => {

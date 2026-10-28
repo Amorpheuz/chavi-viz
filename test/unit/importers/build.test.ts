@@ -75,8 +75,28 @@ describe("choose a build by the definition's own labels", () => {
     ["a choice the list lacks", { Enter: "JIS" }, `${labelsAt}/1`],
     ["a list set by true", { Enter: true }, `${labelsAt}/1`],
     ["a toggle set by a choice", { "Split Space": "ISO" }, `${labelsAt}/0`],
+    ["a toggle word with a space before it", { "Split Space": " true" }, `${labelsAt}/0`],
+    ["a name with a space after it", { "Split Space ": true }, labelsAt],
   ])("%s is an error", (_, given, path) => {
     expect(errors(given)).toEqual([["error", "unknown-layout-option", path]]);
+  });
+
+  // Plain JavaScript can pass a number, which the words don't stand for.
+  test("a toggle set by a number is an error that lists the words as strings", () => {
+    const [issue] = chooseOptions(labels, { "Split Space": 1 } as never, labelsAt).issues;
+    expect(issue?.message).toBe(
+      '"Split Space" is on or off, not 1; it takes true or false, or one of the words "true", "yes", "on", "1", "false", "no", "off", "0", "".',
+    );
+  });
+
+  // A list's choices are only ever names, even ones that read as toggle words.
+  test("a list's choices match by name, as written", () => {
+    const knob = ["Split Space", ["Knob", "None", "1", "On"]];
+    expect(chooseOptions(knob, { Knob: "1" }, labelsAt).choices.get(1)).toBe(1);
+    expect(chooseOptions(knob, { Knob: "On" }, labelsAt).choices.get(1)).toBe(2);
+    expect(errors({ Knob: "on" }, knob)).toEqual([
+      ["error", "unknown-layout-option", `${labelsAt}/1`],
+    ]);
   });
 
   test("labels that aren't names and lists of names", () => {

@@ -27,9 +27,10 @@ export interface ViaInput {
 export interface ViaOptions {
   /**
    * The layout options fitted, named by the definition's labels: a toggle
-   * by `true`, a list by its choice, as in `{ "ISO Enter": true, "Bottom
-   * Row": "6.25U" }`. VIA doesn't save them, so each one left out takes its
-   * first choice.
+   * by `true` or `false`, or by a word git reads as one (`"yes"`, `"off"`,
+   * …); a list by the name of its choice, as in `{ "ISO Enter": true,
+   * "Bottom Row": "6.25U" }`. VIA doesn't save them, so each one left out
+   * takes its first choice.
    */
   options?: LayoutOptions;
   /** Ids for the Layout and Keymap in place of the ones made from the definition's name. */
