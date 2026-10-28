@@ -623,6 +623,15 @@ describe("reading order on a column-staggered Layout", () => {
     ).toBe("QWERTYASDFGHZXCVBN");
   });
 
+  // Like one Half of a Dilemma: the two outer columns sit most of a row below the
+  // rest, so a row starting new beside them, and every Key below slipping
+  // up one, once cost less than following their stagger.
+  test("follows a stagger of most of a key that every Key of a tall column shares", () => {
+    expect(
+      order(staggered([0.9, 0.9, 0.3, 0, 0.2, 0.3], ["`12345", "QWERTY", "ASDFGH", "ZXCVBN"])),
+    ).toBe("`12345QWERTYASDFGHZXCVBN");
+  });
+
   test("of two Keys equally near one row, gives it to the upper", () => {
     const layout: LayoutInput = {
       ...one,
@@ -645,6 +654,40 @@ describe("reading order on a column-staggered Layout", () => {
       expect(order([{ ...numpad.layout, keys }, numpad.keymap])).toBe("Num/*-789+456123Enter0.");
     },
   );
+
+  // Without the top row, + and Enter each sit half a row from the rows
+  // beside them, so a stagger of half a row up or down fits the column
+  // equally well, and only the tie decides.
+  test("puts a tall Key in the upper row it spans, with no Key above it in its column", () => {
+    const keys = numpad.layout.keys.slice(4).map((key) => ({ ...key, y: key.y - 1 }));
+    const [base] = numpad.keymap.layers;
+    const keymap = {
+      ...numpad.keymap,
+      layers: [{ ...base!, bindings: (base!.bindings as BindingInput[]).slice(4) }],
+    };
+    expect(order([{ ...numpad.layout, keys }, keymap])).toBe("789+456123Enter0.");
+  });
+
+  // x and y sit 0.5 and 0.6 above A and B, and y and z sit 0.6 and 0.4
+  // below them. Following either stagger costs the same, so the upper Key,
+  // x, takes A's row.
+  test("of two Keys equally near one row in a staggered column, gives it to the upper", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0.5 },
+        { x: 0, y: 1.7 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1.1 },
+        { x: 1, y: 2.1 },
+      ],
+    };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: ["A", "B", "x", "y", "z"] }],
+    };
+    expect(order([layout, keymap])).toBe("AxByz");
+  });
 });
 
 describe("reading order with Keys turned together", () => {
