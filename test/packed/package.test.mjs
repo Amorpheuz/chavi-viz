@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ChaviError, check, migrate, render, validate } from "chavi-viz";
+import { relabel } from "chavi-viz/importers/shared";
 import { importVia } from "chavi-viz/importers/via";
 import manifest from "chavi-viz/package.json" with { type: "json" };
 
@@ -52,6 +53,12 @@ test("the VIA Importer imports a board that renders", () => {
   assert.deepEqual(result.issues, []);
   assert.equal(result.keymap.layers[0].bindings[1].hold.layer, "layer-1");
   assert.match(render(result.layout, result.keymap), /^<section class="chavi" id="pair-keymap"/);
+});
+
+test("the shared Importer stages relabel an imported Keymap", () => {
+  const result = importVia({ definition, keymap: saved });
+  const renamed = relabel(result.keymap, { KC_A: "α" });
+  assert.equal(renamed.layers[0].bindings[0].tap, "α");
 });
 
 test("base.css resolves", () => {

@@ -1,10 +1,30 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { readBindings, type SourceLayer } from "../../../src/importers/bindings.ts";
-import { keycodes, type KeycodeTable } from "../../../src/importers/keycodes.ts";
+import {
+  keycodes,
+  type KeycodeTable,
+  type KeyLabel,
+  type Labels,
+} from "../../../src/importers/keycodes.ts";
 
 /** One Key per code, in a one-row matrix, on as many Layers as `layerCount`. */
-function bind(codes: unknown[], { layerCount = 4, layer = 1, table = keycodes } = {}) {
+function bind(
+  codes: unknown[],
+  {
+    layerCount = 4,
+    layer = 1,
+    table = keycodes,
+    custom,
+    labels,
+  }: {
+    layerCount?: number;
+    layer?: number;
+    table?: KeycodeTable;
+    custom?: readonly (KeyLabel | undefined)[];
+    labels?: Labels;
+  } = {},
+) {
   const keys = codes.map((_, col) => ({ row: 0, col }));
   const layers: SourceLayer[] = Array.from({ length: layerCount }, (_, l) => ({
     codes: [
@@ -14,7 +34,7 @@ function bind(codes: unknown[], { layerCount = 4, layer = 1, table = keycodes } 
       })),
     ],
   }));
-  const result = readBindings(keys, layers, table);
+  const result = readBindings(keys, layers, table, { custom, labels });
   return {
     bindings: result.layers[layer],
     issues: result.issues.map(({ severity, code, path }) => [severity, code, path]),
@@ -71,31 +91,269 @@ describe("translate Layer keys into Layer actions", () => {
 describe("translate mod-taps into a tap and a modifier hold", () => {
   test.each([
     ["MT(MOD_LCTL,KC_A)", "A", "Ctrl"],
-    // VIA names a right-hand modifier by its own name and its left twin's.
-    ["MT(MOD_LSFT | MOD_RSFT,KC_ENT)", "Enter", "Shift"],
     ["MT(MOD_LCTL | MOD_LSFT,KC_ESC)", "Esc", "Ctrl+Shift"],
     ["MT(MOD_LGUI|MOD_LALT,KC_B)", "B", "Alt+GUI"],
+    ["LCTL_T(KC_A)", "A", "Ctrl"],
+    ["RSFT_T(KC_ENT)", "Enter", "Shift"],
+    ["MEH_T(KC_F)", "F", "Ctrl+Shift+Alt"],
+    ["ALL_T(KC_G)", "G", "Ctrl+Shift+Alt+GUI"],
   ])("%s", (code, tap, hold) => {
     expect(one(code)).toEqual({ binding: { tap, hold, code }, issues: [] });
   });
 });
 
-describe("keep what the table can't name, as written", () => {
-  test.each([["QK_UNHEARD_OF"], ["LT(1,KC_NOPE)"], ["MT(MOD_LCTL)"], ["MT(MOD_BOGUS,KC_A)"]])(
-    "%s",
+describe("modified keys read as their modifiers and the key", () => {
+  test.each([
+    ["LCTL(KC_A)", "Ctrl+A"],
+    ["C(KC_A)", "Ctrl+A"],
+    ["RCTL(KC_A)", "Ctrl+A"],
+    ["LSFT(LCTL(KC_A))", "Ctrl+Shift+A"],
+    ["LCA(KC_DEL)", "Ctrl+Alt+Del"],
+    ["SGUI(KC_4)", "Shift+GUI+4"],
+    ["HYPR(KC_SPC)", "Ctrl+Shift+Alt+GUI+Space"],
+  ])("%s reads %s", (code, tap) => {
+    expect(one(code)).toEqual({ binding: { tap, code }, issues: [] });
+  });
+
+  test("a symbol keeps its spoken name, with the modifiers", () => {
+    expect(one("LGUI(KC_UP)").binding).toEqual({
+      tap: "GUI+↑",
+      name: "GUI+Up",
+      code: "LGUI(KC_UP)",
+    });
+  });
+});
+
+/** A warning about the one Key `one` reads, on the Layer it reads. */
+const warned = (code: string) => [["warning", code, "/keymap/layers/1/0"]];
+
+// Each row of the spec's lossy-case table that the Bindings stage handles,
+// named as the table names it; the catalogue test checks every row has one.
+describe("lossy case: Unknown name, or any VIA hex", () => {
+  test.each([["QK_UNHEARD_OF"], ["0x7E40"], ["0x0004"], ["LT(1,KC_NOPE)"], ["MT(MOD_BOGUS,KC_A)"]])(
+    "%s shows as written",
     (code) => {
       expect(one(code)).toEqual({
         binding: { tap: code, code },
-        issues: [["warning", "unknown-keycode", "/keymap/layers/1/0"]],
+        issues: warned("unknown-keycode"),
       });
     },
   );
 
-  test("a keycode that isn't a string", () => {
-    expect(one(5)).toEqual({
-      binding: { tap: "5", code: "5" },
-      issues: [["warning", "unknown-keycode", "/keymap/layers/1/0"]],
+  test.each([
+    ["MT(MOD_LCTL)"],
+    ["LCTL(KC_NOPE)"],
+    ["OSM(MOD_BOGUS)"],
+    ["LM(1,MOD_BOGUS)"],
+    ["DF(x)"],
+    ["TT()"],
+  ])("%s, a call chavi-viz can't read, shows as written", (code) => {
+    expect(one(code)).toEqual({
+      binding: { tap: code, code },
+      issues: warned("unknown-keycode"),
     });
+  });
+
+  test("a keycode that isn't a string", () => {
+    expect(one(5)).toEqual({ binding: { tap: "5", code: "5" }, issues: warned("unknown-keycode") });
+  });
+});
+
+describe("lossy case: MACRO(n) / Mn", () => {
+  test.each([
+    ["MACRO(0)", "M0"],
+    ["MACRO(12)", "M12"],
+    ["M0", "M0"],
+    ["M3", "M3"],
+  ])("%s reads %s", (code, tap) => {
+    expect(one(code)).toEqual({ binding: { tap, code }, issues: [] });
+  });
+
+  test("renamed through labels by its own spelling", () => {
+    const labels = { "MACRO(1)": "Sign off", M2: "Paste plain" };
+    expect(bind(["MACRO(1)", "M2"], { labels })).toEqual({
+      bindings: [
+        { tap: "Sign off", code: "MACRO(1)" },
+        { tap: "Paste plain", code: "M2" },
+      ],
+      issues: [],
+    });
+  });
+});
+
+describe("lossy case: CUSTOM(n) / USERnn", () => {
+  const custom = [{ label: "DPI+", name: "Default DPI Forward" }, undefined, { label: "Snipe" }];
+
+  test.each([
+    ["CUSTOM(0)", { tap: "DPI+", name: "Default DPI Forward" }],
+    ["USER00", { tap: "DPI+", name: "Default DPI Forward" }],
+    ["CUSTOM(2)", { tap: "Snipe" }],
+    ["USER02", { tap: "Snipe" }],
+  ])("%s takes its name from the definition", (code, binding) => {
+    expect(one(code, { custom })).toEqual({ binding: { ...binding, code }, issues: [] });
+  });
+
+  test.each([["CUSTOM(1)"], ["USER01"], ["CUSTOM(3)"], ["USER07"]])(
+    "%s, which the definition doesn't name, shows as written",
+    (code) => {
+      expect(one(code, { custom })).toEqual({
+        binding: { tap: code, code },
+        issues: warned("unknown-keycode"),
+      });
+    },
+  );
+});
+
+describe("lossy case: LM(layer, mod)", () => {
+  test("holds the Layer and drops the modifier", () => {
+    expect(one("LM(2,MOD_LSFT)")).toEqual({
+      binding: { hold: { layer: "layer-2" }, code: "LM(2,MOD_LSFT)" },
+      issues: warned("layer-mod-dropped"),
+    });
+  });
+
+  test("a Layer the saved keymap doesn't have keeps its code as the Label", () => {
+    expect(one("LM(9, MOD_LCTL)")).toEqual({
+      binding: { tap: "LM(9, MOD_LCTL)", code: "LM(9, MOD_LCTL)" },
+      issues: warned("unknown-keycode"),
+    });
+  });
+});
+
+describe("lossy case: DF(n)", () => {
+  test("reads DF n, as chavi-viz can't show a default Layer changing", () => {
+    expect(one("DF(1)")).toEqual({
+      binding: { tap: "DF 1", code: "DF(1)" },
+      issues: warned("default-layer-unsupported"),
+    });
+  });
+});
+
+describe("lossy case: OSM(mod)", () => {
+  test.each([
+    ["OSM(MOD_LSFT)", "Shift"],
+    ["OSM(MOD_RCTL)", "Ctrl"],
+    ["OSM(MOD_LCTL|MOD_LALT)", "Ctrl+Alt"],
+  ])("%s taps %s", (code, tap) => {
+    expect(one(code)).toEqual({ binding: { tap, code }, issues: [] });
+  });
+});
+
+describe("lossy case: TT(n)", () => {
+  test("toggles the Layer on a tap and holds it on a hold", () => {
+    expect(one("TT(3)")).toEqual({
+      binding: {
+        tap: { layer: "layer-3", mode: "toggle" },
+        hold: { layer: "layer-3" },
+        code: "TT(3)",
+      },
+      issues: [],
+    });
+  });
+});
+
+describe("lossy case: VIA's doubled right-hand mod names", () => {
+  // VIA names a right-hand modifier by its own name and its left twin's.
+  test.each([
+    ["MT(MOD_LSFT | MOD_RSFT,KC_ENT)", { tap: "Enter", hold: "Shift" }],
+    ["MT(MOD_LCTL | MOD_RCTL | MOD_LALT | MOD_RALT,KC_X)", { tap: "X", hold: "Ctrl+Alt" }],
+    ["OSM(MOD_LGUI | MOD_RGUI)", { tap: "GUI" }],
+    ["LM(1,MOD_LSFT | MOD_RSFT)", { hold: { layer: "layer-1" } }],
+  ])("%s ORs the masks", (code, binding) => {
+    expect(one(code).binding).toEqual({ ...binding, code });
+  });
+
+  test("and reads the right-hand modifier's Label", () => {
+    const labels = { KC_RSFT: "R⇧" };
+    expect(one("MT(MOD_LSFT | MOD_RSFT,KC_ENT)", { labels }).binding).toEqual({
+      tap: "Enter",
+      hold: "R⇧",
+      code: "MT(MOD_LSFT | MOD_RSFT,KC_ENT)",
+    });
+  });
+});
+
+describe("the owner's labels, by source spelling, come first", () => {
+  const labels = {
+    KC_LGUI: "⌘",
+    KC_RGUI: "⌘",
+    KC_LALT: { label: "⌥", name: "Option" },
+    KC_UP: "Up",
+    KC_HUH: "Huh",
+    "LT(1,KC_SPC)": "Nav",
+  };
+
+  test.each([
+    ["KC_LGUI", { tap: "⌘" }],
+    // A Label of the owner's replaces the table's spoken name too.
+    ["KC_UP", { tap: "Up" }],
+    ["KC_LALT", { tap: "⌥", name: "Option" }],
+    ["LGUI(KC_C)", { tap: "⌘+C" }],
+    ["LALT(KC_A)", { tap: "⌥+A", name: "Option+A" }],
+    ["MT(MOD_RGUI,KC_A)", { tap: "A", hold: "⌘" }],
+    ["OSM(MOD_LALT)", { tap: "⌥", name: "Option" }],
+    ["LT(2,KC_UP)", { tap: "Up", hold: { layer: "layer-2" } }],
+    // A whole code's Label replaces what its tap shows, never what it does.
+    ["LT(1,KC_SPC)", { tap: "Nav", hold: { layer: "layer-1" } }],
+  ])("%s", (code, binding) => {
+    expect(one(code, { labels })).toEqual({ binding: { ...binding, code }, issues: [] });
+  });
+
+  test("a Layer action reads as its Layer, whatever the labels say", () => {
+    const actions = { "MO(1)": "Fn", "TT(2)": "Sym", "LM(1,MOD_LSFT)": "Shifted" };
+    expect(bind(["MO(1)", "TT(2)", "LM(1,MOD_LSFT)"], { labels: actions })).toEqual({
+      bindings: [
+        { hold: { layer: "layer-1" }, code: "MO(1)" },
+        { tap: { layer: "layer-2", mode: "toggle" }, hold: { layer: "layer-2" }, code: "TT(2)" },
+        { hold: { layer: "layer-1" }, code: "LM(1,MOD_LSFT)" },
+      ],
+      issues: [["warning", "layer-mod-dropped", "/keymap/layers/1/2"]],
+    });
+  });
+
+  test("what a labelled code loses is still reported", () => {
+    expect(one("DF(1)", { labels: { "DF(1)": "Qwerty" } })).toEqual({
+      binding: { tap: "Qwerty", code: "DF(1)" },
+      issues: warned("default-layer-unsupported"),
+    });
+  });
+
+  test("a code chavi-viz can't name, once labelled, is no longer lost", () => {
+    expect(one("KC_HUH", { labels })).toEqual({
+      binding: { tap: "Huh", code: "KC_HUH" },
+      issues: [],
+    });
+  });
+
+  test("but never transparent or none", () => {
+    const blank = { KC_TRNS: "T", KC_NO: "N" };
+    expect(bind(["KC_TRNS", "KC_NO"], { labels: blank }).bindings).toEqual([null, { none: true }]);
+  });
+
+  test("and a label for something else changes nothing", () => {
+    expect(one("KC_LCTL", { labels: { constructor: "x", KC_A: "a" } }).binding).toEqual({
+      tap: "Ctrl",
+      code: "KC_LCTL",
+    });
+  });
+});
+
+// Spelled as VIA 3 saved them from a real board, typed into its Any key.
+describe("keycodes as VIA saves them", () => {
+  test.each([
+    ["MACRO(0)", { tap: "M0" }],
+    ["TT(1)", { tap: { layer: "layer-1", mode: "toggle" }, hold: { layer: "layer-1" } }],
+    ["DF(1)", { tap: "DF 1" }],
+    ["LM(1,MOD_LSFT)", { hold: { layer: "layer-1" } }],
+    ["OSM(MOD_LSFT)", { tap: "Shift" }],
+    ["OSM(MOD_LCTL | MOD_RCTL)", { tap: "Ctrl" }],
+    ["C(KC_C)", { tap: "Ctrl+C" }],
+    ["C(S(KC_C))", { tap: "Ctrl+Shift+C" }],
+    ["MEH(KC_A)", { tap: "Ctrl+Shift+Alt+A" }],
+    ["MAGIC_TOGGLE_ALT_GUI", { tap: "Alt⇄GUI", name: "Swap Alt and GUI" }],
+    ["MAGIC_TOGGLE_GUI", { tap: "GUI Lock" }],
+  ])("%s", (code, binding) => {
+    expect(one(code).binding).toEqual({ ...binding, code });
   });
 });
 
@@ -143,9 +401,42 @@ describe("the keycode table", () => {
     ["KC_PGDN", "KC_PGDOWN", "PgDn"],
     ["KC_P1", "KC_KP_1", "1"],
     ["KC_MPLY", "KC_MEDIA_PLAY_PAUSE", "⏯"],
+    ["MAGIC_TOGGLE_GUI", "GU_TOGG", "GUI Lock"],
   ])("%s and %s read %s", (via, vial, label) => {
     expect(keycodes.get(via)?.label).toBe(label);
     expect(keycodes.get(vial)).toEqual(keycodes.get(via));
+  });
+
+  test("left and right modifiers read alike", () => {
+    for (const [left, right] of [
+      ["KC_LCTL", "KC_RCTL"],
+      ["KC_LSFT", "KC_RSFT"],
+      ["KC_LALT", "KC_RALT"],
+      ["KC_LGUI", "KC_RGUI"],
+    ] as const) {
+      expect(keycodes.get(right)).toEqual(keycodes.get(left));
+    }
+  });
+
+  test("names no platform's glyphs, which come only from labels", () => {
+    const labels = [...keycodes.values()].map(({ label }) => label).join("");
+    expect(labels).not.toMatch(/[⌘⌥⌃⇧❖⊞◆]/u);
+  });
+
+  test("arrows and media are symbols with a spoken name", () => {
+    for (const code of [
+      "KC_LEFT",
+      "KC_RGHT",
+      "KC_UP",
+      "KC_DOWN",
+      "KC_MUTE",
+      "KC_VOLU",
+      "KC_MNXT",
+    ]) {
+      const entry = keycodes.get(code);
+      expect(entry?.label).toMatch(/^\P{L}+$/u);
+      expect(entry?.name).toMatch(/\p{L}/u);
+    }
   });
 
   test("letters are upper case", () => {
