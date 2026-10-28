@@ -388,6 +388,35 @@ describe("chavi import via", () => {
     expect(() => readdirSync(out)).toThrow();
   });
 
+  test("--split splits a board into Halves by matrix row", () => {
+    const dilemma = fixture("via/dilemma_4x6_4.json");
+    const dilemmaSaved = fixture("saved/dilemma_4x6_4.layout.json");
+    const encoders = { "Left Encoder": false, "Right Encoder": false };
+    const split = importVia(
+      { definition: read(dilemma), keymap: read(dilemmaSaved) },
+      { options: encoders, split: true },
+    );
+    if (!split.ok) throw new Error("expected the Dilemma Max to import split");
+    const args = asArgs("Left Encoder=false", "Right Encoder=false");
+    expect(chavi("import", "via", ...args, "--split", dilemma, dilemmaSaved)).toEqual({
+      status: 0,
+      stdout: stdoutOf(split),
+      stderr: "",
+    });
+  });
+
+  test("--split on rows that don't part the board writes nothing", () => {
+    const [issue] = importVia(
+      { definition: read(definition), keymap: read(saved) },
+      { options, split: true },
+    ).issues;
+    expect(chavi("import", "via", ...optionArgs, "--split", definition, saved)).toEqual({
+      status: 1,
+      stdout: "",
+      stderr: `${definition}#${issue!.path.slice("/definition".length)}  error  split-rows-overlap  ${issue!.message}\n`,
+    });
+  });
+
   test("an error writes nothing, and --json prints it with its file", () => {
     const short = { ...(read(saved) as object), layers: [[]] };
     const shortPath = writeDocument("short.layout.json", short);

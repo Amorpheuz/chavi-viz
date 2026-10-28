@@ -45,6 +45,15 @@ export interface ViaOptions {
    * still reads as its Layer. `relabel` in `chavi-viz/importers/shared` does the same to a Keymap already imported.
    */
   labels?: Labels;
+  /**
+   * Splits the board into Halves by matrix row, as split firmware wires it:
+   * the first half of the matrix's rows is the left Half, the rest the
+   * right. The rows must also part the board, with every Key on the left
+   * rows wholly left of every Key on the right rows once turned; otherwise
+   * the import stops with a `split-rows-overlap` error. Without this a
+   * board is one piece, as Halves are never guessed.
+   */
+  split?: boolean;
 }
 
 /**
@@ -56,7 +65,7 @@ export interface ViaOptions {
 export function importVia(input: ViaInput, options: ViaOptions = {}): ImportResult {
   // Callers in plain JavaScript can pass anything, and an import never
   // throws, so options that aren't objects are none.
-  const { options: layoutOptions, id, labels } = isFields(options) ? options : {};
+  const { options: layoutOptions, id, labels, split } = isFields(options) ? options : {};
   const issues = new Issues();
   const board = readVia(
     input,
@@ -68,6 +77,7 @@ export function importVia(input: ViaInput, options: ViaOptions = {}): ImportResu
     keycodes,
     ids: isFields(id) ? id : undefined,
     labels: isFields(labels) ? (labels as Labels) : undefined,
+    split: split === true,
   });
 }
 
