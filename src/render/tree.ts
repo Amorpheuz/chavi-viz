@@ -308,6 +308,17 @@ interface KeyCentre {
   k: number;
   x: number;
   y: number;
+  /** Whether the point is one Key standing `tallKey` or taller as turned; never a run. */
+  tall?: boolean;
+}
+
+/** How tall, in thousandths, a Key stands as turned to sit between rows and set no stagger. */
+const tallKey = 1500;
+
+/** Whether a Key, as turned, stands {@link tallKey} or taller. */
+function isTall(key: Key): boolean {
+  const ys = corners(key).map(([, y]) => y);
+  return milli(Math.max(...ys) - Math.min(...ys)) >= tallKey;
 }
 
 /** A row being built, column by column: its Keys so far, and where its last Key sits. */
@@ -362,8 +373,13 @@ interface Run {
  * are the reading order.
  */
 function readingOrder(keys: readonly Key[], members: number[]): number[] {
-  const turned = (ks: number[]) => ks.map((k) => keyCentre(k, centre(keys[k]!)));
-  const asWritten = (ks: number[]) => ks.map((k) => keyCentre(k, centre({ ...keys[k]!, r: 0 })));
+  const turned = (ks: number[]) =>
+    ks.map((k) => ({ ...keyCentre(k, centre(keys[k]!)), tall: isTall(keys[k]!) }));
+  const asWritten = (ks: number[]) =>
+    ks.map((k) => {
+      const key = { ...keys[k]!, r: 0 };
+      return { ...keyCentre(k, centre(key)), tall: isTall(key) };
+    });
   const groups = turnedTogether(keys, members);
   if (groups.length === 1 && groups[0]!.length === members.length) {
     return keysIn(inRows(asWritten(members)));
@@ -379,7 +395,12 @@ function readingOrder(keys: readonly Key[], members: number[]): number[] {
   const points = runs.map((run, i): KeyCentre => {
     const centres = turned(run.keys);
     // Rounded, so the height stays in whole thousandths like every centre.
-    return { k: i, x: Math.min(...centres.map((point) => point.x)), y: Math.round(meanY(centres)) };
+    return {
+      k: i,
+      x: Math.min(...centres.map((point) => point.x)),
+      y: Math.round(meanY(centres)),
+      tall: centres.length === 1 && centres[0]!.tall,
+    };
   });
   return inRows(points)
     .flatMap((row) => inWrittenOrder(row.map((point) => runs[point.k]!)))
@@ -481,12 +502,19 @@ interface Match {
  * a median is one of those values, so only 0 and each climb or fall a row
  * can make are tried. No stagger, 0, is tried first and kept on a tie, which
  * makes this each Key paying its own climb or fall unless a stagger costs
- * strictly less. Of staggers that tie, the match that gives each Key in turn,
+ * strictly less. A stagger is passed over when it starts a row a free row
+ * could take, or when fewer than two Keys that aren't tall follow it, so
+ * one raised Key, or Keys standing between rows, never set the column's
+ * stagger; tall Keys still pay how far they stray from it. Of staggers that tie, the match that gives each Key in turn,
  * from the top, the upper row wins, a new row counting below every row, as
  * {@link matchWithStagger} breaks its own ties.
  */
 function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
-  const moves = column.flatMap((point) => rows.map((row) => moveTo(point, row)).filter(reaches));
+  // A tall Key sits between rows, so its climb or fall says nothing of the
+  // column's stagger: it neither sets one nor counts as following one.
+  const moves = column.flatMap((point) =>
+    point.tall ? [] : rows.map((row) => moveTo(point, row)).filter(reaches),
+  );
   const place = (row: Row | undefined) => (row === undefined ? rows.length : rows.indexOf(row));
   const upper = (a: Match, b: Match): boolean => {
     const i = a.matched.findIndex((row, i) => row !== b.matched[i]);
@@ -506,6 +534,16 @@ function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
         rows.some((row) => !used.has(row) && reaches(moveTo(point, row))),
     );
     if (stagger !== 0 && strands) continue;
+    // A stagger is shared: at least two Keys that join rows, none of them
+    // tall, must follow it, each climbing or falling nearer the stagger than
+    // not at all. One raised Key alone is not a staggered column.
+    const following = column.filter((point, i) => {
+      const row = match.matched[i];
+      if (row === undefined || point.tall) return false;
+      const move = moveTo(point, row);
+      return Math.abs(move - stagger) < Math.abs(move);
+    }).length;
+    if (stagger !== 0 && following < 2) continue;
     if (
       cheapest === undefined ||
       cost < cheapest.cost ||

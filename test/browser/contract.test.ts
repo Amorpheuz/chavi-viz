@@ -668,6 +668,14 @@ describe("reading order on a column-staggered Layout", () => {
     expect(order([{ ...numpad.layout, keys }, keymap])).toBe("789+456123Enter0.");
   });
 
+  // - raised a quarter key would set a stagger that + and Enter, each half a
+  // row from two rows, could follow down a row. A tall Key sets no stagger
+  // and follows none, and one raised Key alone is no staggered column.
+  test("keeps tall Keys in their upper rows under one raised Key above them", () => {
+    const keys = numpad.layout.keys.map((key) => (key.id === "minus" ? { ...key, y: -0.25 } : key));
+    expect(order([{ ...numpad.layout, keys }, numpad.keymap])).toBe("Num/*-789+456123Enter0.");
+  });
+
   // b and c follow B and C 0.2 and 0.6 lower, a stagger under which a, 0.7
   // above A, is too far to join A's row. a still reaches A's row, so it
   // doesn't start a row of its own.
