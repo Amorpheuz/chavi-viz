@@ -742,10 +742,17 @@ describe("reading order on a column-staggered Layout", () => {
   });
 
   // a sits 0.375 above A, b level with B, c halfway between C and D, and the
-  // 1.5-unit d 0.125 above E. The stagger d would set, 0.125 up, would cost
-  // least and tip c into D's row. A tall Key sets no stagger, so the column
-  // follows none and c joins the upper row.
-  test("lets no tall Key set a stagger that tips a halfway Key down a row", () => {
+  // tall d 0.125 above E. The stagger d would set, 0.125 up, would cost least
+  // and tip c into D's row. A tall Key sets no stagger, so the column follows
+  // none and c joins the upper row. Tall is measured as drawn: a 1.25u Key
+  // turned 45° stands 1 unit tall as written but reaches across 1.59.
+  test.each([
+    ["1.5 units tall", { x: 1, y: 3.625, h: 1.5 }],
+    [
+      "turned to reach across 1.5 units",
+      { x: 0.875, y: 3.875, w: 1.25, r: 45, rx: 1.5, ry: 4.375 },
+    ],
+  ])("lets no tall Key, %s, set a stagger that tips a halfway Key down a row", (_, d: KeyInput) => {
     const layout: LayoutInput = {
       ...one,
       keys: [
@@ -757,7 +764,7 @@ describe("reading order on a column-staggered Layout", () => {
         { x: 1, y: -0.375 },
         { x: 1, y: 1 },
         { x: 1, y: 2.5 },
-        { x: 1, y: 3.625, h: 1.5 },
+        d,
       ],
     };
     const keymap = {
@@ -831,6 +838,23 @@ describe("reading order with Keys turned together", () => {
   test("reads a Layout turned steeply as a whole in the rows it was written in", () => {
     const steep = grid(["Q W E R T", "A S D F G"], { r: 60, rx: 0, ry: 0 });
     expect(labelsInOrder(steep)).toBe("Q W E R T A S D F G");
+  });
+
+  // One Half of a Dilemma in 1.25u Keys, turned 45° as a whole. Each Key
+  // reaches across 1.59 units as turned, but a Layout turned as a whole is
+  // read as written, where each stands 1 unit tall, so its outer two columns'
+  // stagger still holds their rows.
+  test("measures how tall a Key is as written in a Layout turned as a whole", () => {
+    const stagger = [0.9, 0.9, 0.3, 0, 0.2, 0.3];
+    const dilemma = ["` 1 2 3 4 5", "Q W E R T Y", "A S D F G H", "Z X C V B N"].flatMap((row, r) =>
+      row
+        .split(" ")
+        .map((label, c): Labelled => [
+          label,
+          { x: 1.25 * c, y: r + stagger[c]!, w: 1.25, r: 45, rx: 0, ry: 0 },
+        ]),
+    );
+    expect(labelsInOrder(dilemma)).toBe("` 1 2 3 4 5 Q W E R T Y A S D F G H Z X C V B N");
   });
 
   // Alice-like: two groups each turned 12° the other way as a whole.
