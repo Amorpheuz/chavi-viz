@@ -3,7 +3,7 @@
   "name": "Column staggered as a whole (Dilemma-like contract case)",
   "source": "contract.test.ts Dilemma-like column staggered as a whole",
   "rowsFrom": "picture",
-  "why": "the outer two columns sit 0.9 low but every column has four Keys: P1",
+  "why": "the outer two columns sit 0.9 low but every column has four Keys: a column's i-th Key reads in row i",
   "human": {"whole": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]},
   "ambiguous": [],
   "layout": {

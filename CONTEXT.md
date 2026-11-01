@@ -17,7 +17,7 @@ The side of a split keyboard a Key sits on, left or right. A Layout whose Keys n
 _Avoid_: Side, hand, part
 
 **Line**:
-The row a reader hears a Key in, named by the Layout. Once one Key of a Half names a Line, every Key of that Half does, and the Half is read Line by Line instead of by where its Keys sit. It is not a matrix row, and it never changes the Layout's Key order.
+Which of a Half's left-to-right runs of Keys a reader hears a Key in, named by the Layout. Once one Key of a Half names a Line, every Key of that Half does, and the Half is read Line by Line instead of by where its Keys sit. It is not a matrix row, and it never changes the Layout's Key order.
 _Avoid_: Row (the firmware's matrix row), reading row
 
 **Keymap**:

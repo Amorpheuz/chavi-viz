@@ -3,7 +3,7 @@
   "name": "Lunakey Mini (VIA)",
   "source": "via:v3/yoichiro/lunakey-mini/lunakey-mini.json",
   "rowsFrom": "qmk-layout",
-  "why": "outer two columns a whole unit lower, three Keys each (P1); 34/32 sit level with the thumbs but are the pinky column's bottom Keys",
+  "why": "outer two columns a whole unit lower, three Keys each (a column's i-th Key reads in row i); 34/32 sit level with the thumbs but are the pinky column's bottom Keys",
   "human": {"left": [14, 10, 4, 0, 2, 5, 26, 22, 15, 8, 11, 16, 34, 32, 27, 20, 23, 28, 40, 36, 37, 41], "right": [6, 3, 1, 7, 13, 19, 17, 12, 9, 18, 25, 31, 29, 24, 21, 30, 33, 35, 42, 38, 39, 43]},
   "ambiguous": [],
   "layout": {

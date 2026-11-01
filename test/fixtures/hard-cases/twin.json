@@ -3,7 +3,7 @@
   "name": "Twin (fixture)",
   "source": "chavi-viz test/fixtures/twin",
   "rowsFrom": "picture",
-  "why": "outer two columns 0.5 lower, two rows each: P1; thumbs turned 15° a row",
+  "why": "outer two columns 0.5 lower, two rows each: a column's i-th Key reads in row i; thumbs turned 15° a row",
   "human": {"left": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], "right": [20, 19, 18, 17, 16, 15, 26, 25, 24, 23, 22, 21, 29, 28, 27]},
   "ambiguous": [],
   "layout": {

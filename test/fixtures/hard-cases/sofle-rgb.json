@@ -3,7 +3,7 @@
   "name": "Sofle RGB (VIA keyhive_sofle_rgb)",
   "source": "via:v3/sofle/keyhive_sofle_rgb.json {} LAYOUT from qmk:sofle/keyhive:LAYOUT",
   "rowsFrom": "picture",
-  "why": "the inner column has 3 Keys level with rows 2-4 (P2); LAYOUT puts 4,0/9,5 (level with the home row, 2.36) at the end of the bottom row (matrix-row lie); 1,6 3,6 8,6 6,6 have no LAYOUT position",
+  "why": "the inner column has 3 Keys level with rows 2-4 (a short column takes the rows it is level with); LAYOUT puts 4,0/9,5 (level with the home row, 2.36) at the end of the bottom row (matrix-row lie); 1,6 3,6 8,6 6,6 have no LAYOUT position",
   "pin": "either: survey 2026-11-01 split 4-4 on 4,0/9,5",
   "human": {"left": [8, 9, 2, 0, 3, 6, 22, 23, 16, 12, 17, 20, 13, 36, 37, 30, 26, 31, 34, 27, 50, 51, 44, 40, 45, 48, 41, 56, 54, 57, 60, 61], "right": [7, 4, 1, 5, 10, 11, 14, 21, 18, 15, 19, 24, 25, 28, 35, 32, 29, 33, 38, 39, 42, 49, 46, 43, 47, 52, 53, 62, 63, 58, 55, 59]},
   "ambiguous": [27, 28],

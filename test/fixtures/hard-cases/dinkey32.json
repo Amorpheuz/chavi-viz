@@ -3,7 +3,7 @@
   "name": "Dinkey32 (QMK)",
   "source": "qmk:idlebuilds/dinkey32_30:LAYOUT_32",
   "rowsFrom": "qmk-layout",
-  "why": "the pinky column has a Key 0.62 low and one 2u below it with a gap: a staggered column missing its middle Key (P2)",
+  "why": "the pinky column has a Key 0.62 low and one 2u below it with a gap: a staggered column missing its middle Key (a short column takes the rows it is level with)",
   "human": {"left": [0, 1, 2, 3, 4, 10, 11, 12, 13, 18, 19, 20, 21, 22, 28, 29], "right": [5, 6, 7, 8, 9, 14, 15, 16, 17, 23, 24, 25, 26, 27, 30, 31]},
   "ambiguous": [],
   "layout": {

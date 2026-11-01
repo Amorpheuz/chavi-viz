@@ -1033,7 +1033,7 @@ describe("reading order by Line", () => {
   });
 
   // The middle column sits 0.6 low and has no top Key, which geometry misreads.
-  test("reads the q . e / a s d / z x c Half as numbered", () => {
+  test("reads the q . e / a s d / z x c Half by its Lines", () => {
     const keys: Lined[] = [
       ["q", { x: 0, y: 0, line: 0 }],
       ["e", { x: 2, y: 0, line: 0 }],
@@ -1126,7 +1126,7 @@ describe("reading order by Line", () => {
     });
     const bindings = twin.keymap.layers[0]!.bindings as BindingInput[];
 
-    test('written in KLE order with Lines, reads as numbered, never "2 3 4 5 6 7 8 9 Esc 1"', () => {
+    test('written in KLE order with Lines, reads by them, never "2 3 4 5 6 7 8 9 Esc 1"', () => {
       const layout = withLines();
       const order = layout.keys
         .map((key, k) => ({ key, k }))
@@ -1162,7 +1162,7 @@ describe("reading order by Line", () => {
       ]);
     });
 
-    test("an upper Layer reads in the numbered order too", () => {
+    test("an upper Layer reads by the Lines too", () => {
       const right = mount(render(withLines("right"), twin.keymap)).querySelector(
         "[data-layer=nav] [data-half=right]",
       )!;

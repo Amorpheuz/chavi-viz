@@ -3,7 +3,7 @@
   "name": "Kyria, default options (VIA)",
   "source": "via:v3/splitkb/kyria.json {} LAYOUT from qmk:splitkb/kyria/rev1:LAYOUT_split_3x6_5",
   "rowsFrom": "qmk-layout",
-  "why": "P1; the two inner bottom Keys 2,1 2,0 read at the end of the bottom row as every Kyria keymap writes them",
+  "why": "a column's i-th Key reads in row i; the two inner bottom Keys 2,1 2,0 read at the end of the bottom row as every Kyria keymap writes them",
   "pin": "as kyria-both2u; encoders 0 12 1 13 either (survey 2026-11-01 leaned after everything, 3-5)",
   "human": {"left": [10, 11, 4, 2, 5, 8, 0, 24, 25, 18, 16, 19, 22, 12, 36, 37, 30, 28, 31, 34, 45, 47, 40, 42, 44, 46, 48], "right": [1, 9, 6, 3, 7, 14, 15, 13, 23, 20, 17, 21, 26, 27, 49, 51, 35, 32, 29, 33, 38, 39, 50, 52, 53, 43, 41]},
   "ambiguous": [0, 1, 12, 13, 45, 47, 49, 51],

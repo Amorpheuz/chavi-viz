@@ -129,11 +129,12 @@ export function readingOrder(keys: readonly Key[], members: number[]): number[] 
 const readByLines = (keys: readonly Key[], members: number[]): boolean =>
   members.some((k) => keys[k]!.line !== undefined);
 
-/** Whether every Key of a Half is turned together, as on a Layout turned as a whole. */
-function turnedAsWhole(keys: readonly Key[], members: number[]): boolean {
-  const groups = turnedTogether(keys, members);
-  return groups.length === 1 && groups[0]!.length === members.length;
-}
+/**
+ * Whether a Half's groups of Keys turned together are one group holding
+ * every Key of it, as on a Layout turned as a whole.
+ */
+const turnedAsWhole = (groups: number[][], members: number[]): boolean =>
+  groups.length === 1 && groups[0]!.length === members.length;
 
 /**
  * A Half's Keys' centres in the frame the Half is read in: as turned, or
@@ -141,7 +142,7 @@ function turnedAsWhole(keys: readonly Key[], members: number[]): boolean {
  * as it was written.
  */
 function frameCentres(keys: readonly Key[], members: number[]): KeyCentre[] {
-  const unturned = turnedAsWhole(keys, members);
+  const unturned = turnedAsWhole(turnedTogether(keys, members), members);
   return members.map((k) => keyCentre(k, unturned ? { ...keys[k]!, r: 0 } : keys[k]!));
 }
 
@@ -252,9 +253,7 @@ function byGeometry(keys: readonly Key[], members: number[]): number[] {
   const turned = (ks: number[]) => ks.map((k) => keyCentre(k, keys[k]!));
   const asWritten = (ks: number[]) => ks.map((k) => keyCentre(k, { ...keys[k]!, r: 0 }));
   const groups = turnedTogether(keys, members);
-  if (groups.length === 1 && groups[0]!.length === members.length) {
-    return keysIn(inRows(asWritten(members)));
-  }
+  if (turnedAsWhole(groups, members)) return keysIn(inRows(asWritten(members)));
 
   const grouped = new Set(groups.flat());
   const runs: Run[] = members.filter((k) => !grouped.has(k)).map((k) => ({ keys: [k] }));

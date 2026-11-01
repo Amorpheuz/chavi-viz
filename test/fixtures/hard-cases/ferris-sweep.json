@@ -3,7 +3,7 @@
   "name": "Ferris Sweep (VIA)",
   "source": "via:v3/ferris/sweep/sweep.json",
   "rowsFrom": "qmk-layout",
-  "why": "pinky column 0.75 lower, three Keys (P1)",
+  "why": "pinky column 0.75 lower, three Keys (a column's i-th Key reads in row i)",
   "human": {"left": [10, 2, 0, 3, 6, 20, 12, 8, 13, 16, 28, 22, 18, 23, 26, 30, 31], "right": [7, 4, 1, 5, 11, 17, 14, 9, 15, 21, 27, 24, 19, 25, 29, 32, 33]},
   "ambiguous": [],
   "layout": {

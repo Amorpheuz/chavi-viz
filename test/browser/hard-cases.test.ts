@@ -1,9 +1,9 @@
-// The hard-case suite: forty boards whose reading order a person checked
+// The hard-case suite: forty keyboards whose reading order a person checked
 // Key by Key, from a picture of each Half or against QMK's LAYOUT order
 // (`rowsFrom`, and `layoutDisagrees` for the Keys where LAYOUT and the
 // person part). Each is read with the Lines that person gave it, which must
-// read exactly as they do, and by geometry, which misreads the boards
-// listed below. Each board is a file of its own, one Key to a line, each Key
+// read exactly as they do, and by geometry, which misreads the cases
+// listed below. Each case is a file of its own, one Key to a line, each Key
 // carrying the Line the person reads it in.
 import { describe, expect, test } from "vite-plus/test";
 
@@ -12,17 +12,17 @@ import { render, validate, type KeymapInput, type LayoutInput } from "../../src/
 interface HardCase {
   /** A handle for the case, unique in the suite. */
   id: string;
-  /** The board, and the option or shape the case is about. */
+  /** The keyboard, and the option or shape the case is about. */
   name: string;
   /** Where the Layout's geometry comes from. */
   source: string;
   /** Whether the human order was labelled from a picture, or is QMK's LAYOUT order checked by eye. */
   rowsFrom: "picture" | "qmk-layout";
-  /** Why the person reads the board as they do, in a line. */
+  /** Why the person reads the Layout as they do, in a line. */
   why: string;
   /** The answer chosen where a person could read a Key either way. */
   pin?: string;
-  /** The board, each Key given the Line the person reads it in. */
+  /** The Layout, each Key given the Line the person reads it in. */
   layout: LayoutInput;
   /** Each list's Keys in the order a person reads them, as indexes into the Layout's Keys. */
   human: Partial<Record<"whole" | "left" | "right", number[]>>;
@@ -89,18 +89,28 @@ const withoutLines = ({ layout }: HardCase): LayoutInput => ({
 });
 
 /**
- * The Layout read with its Keys written in reverse and moved by (dx, dy),
- * each list's order mapped back to the original indexes.
+ * How far each Half is moved, each its own way, in key units: a whole
+ * number of thousandths, as reading order works in.
  */
-function readMoved(layout: LayoutInput, dx: number, dy: number): Record<string, number[]> {
+const moves = { whole: [2.25, -1.5], left: [-0.375, 3.125], right: [4.5, -0.875] } as const;
+
+/**
+ * The Layout read with its Keys written in reverse and each Half moved by
+ * its own {@link moves}, each list's order mapped back to the original
+ * indexes.
+ */
+function readReversedAndMoved(layout: LayoutInput): Record<string, number[]> {
   const last = layout.keys.length - 1;
-  const moved = layout.keys.toReversed().map(({ x, y, rx, ry, ...key }) => ({
-    ...key,
-    x: x + dx,
-    y: y + dy,
-    ...(rx === undefined ? {} : { rx: rx + dx }),
-    ...(ry === undefined ? {} : { ry: ry + dy }),
-  }));
+  const moved = layout.keys.toReversed().map(({ x, y, rx, ry, ...key }) => {
+    const [dx, dy] = moves[key.half ?? "whole"];
+    return {
+      ...key,
+      x: x + dx,
+      y: y + dy,
+      ...(rx === undefined ? {} : { rx: rx + dx }),
+      ...(ry === undefined ? {} : { ry: ry + dy }),
+    };
+  });
   const orders = readOrder({ ...layout, keys: moved });
   return Object.fromEntries(
     Object.entries(orders).map(([list, order]) => [list, order.map((k) => last - k)]),
@@ -111,18 +121,18 @@ describe.each(cases)("$name", (hardCase) => {
   const ambiguous = new Set(hardCase.ambiguous);
   const clear = (order: number[] | undefined) => order?.filter((k) => !ambiguous.has(k));
 
-  test("numbered with a person's Lines, reads as they do, with no warning", () => {
+  test("with a person's Lines, reads as they do, with no warning", () => {
     expect(readOrder(hardCase.layout)).toEqual(hardCase.human);
     expect(validate(hardCase.layout).issues).toEqual([]);
   });
 
-  test("numbered, reads the same with its Keys written in reverse and moved", () => {
-    expect(readMoved(hardCase.layout, 2.25, -1.5)).toEqual(hardCase.human);
+  test("with Lines, reads the same with its Keys written in reverse and each Half moved", () => {
+    expect(readReversedAndMoved(hardCase.layout)).toEqual(hardCase.human);
   });
 
-  test("by geometry, reads the same with its Keys written in reverse and moved", () => {
+  test("by geometry, reads the same with its Keys written in reverse and each Half moved", () => {
     const geometry = withoutLines(hardCase);
-    expect(readMoved(geometry, 2.25, -1.5)).toEqual(readOrder(geometry));
+    expect(readReversedAndMoved(geometry)).toEqual(readOrder(geometry));
   });
 
   const misread = misreadByGeometry.has(hardCase.id);

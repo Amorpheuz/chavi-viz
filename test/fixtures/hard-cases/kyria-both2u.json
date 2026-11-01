@@ -3,7 +3,7 @@
   "name": "Kyria, Far Left 2U + Far Right 2U (VIA)",
   "source": "via:v3/splitkb/kyria.json {\"Far Left 2U\":true,\"Far Right 2U\":true} LAYOUT from qmk:splitkb/kyria/rev1:LAYOUT_split_3x6_5",
   "rowsFrom": "qmk-layout",
-  "why": "every finger column has three Keys: P1; outer columns 0.5 lower still read in row 1",
+  "why": "every finger column has three Keys: a column's i-th Key reads in row i; outer columns 0.5 lower still read in row 1",
   "pin": "encoders 0,1/1,1 and 0,0/1,0 end (left) or start (right) rows 1 and 2; the inner bottom Keys (2,0/6,0, turned) stay in the bottom finger row as Kyria keymaps write them",
   "human": {"left": [10, 11, 4, 2, 5, 8, 0, 24, 25, 18, 16, 19, 22, 12, 36, 37, 30, 28, 31, 34, 46, 40, 42, 44, 45, 47], "right": [1, 9, 6, 3, 7, 14, 15, 13, 23, 20, 17, 21, 26, 27, 48, 35, 32, 29, 33, 38, 39, 49, 50, 51, 43, 41]},
   "ambiguous": [0, 1, 12, 13, 46, 48],
