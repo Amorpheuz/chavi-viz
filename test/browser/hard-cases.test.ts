@@ -3,11 +3,11 @@
 // (`rowsFrom`, and `layoutDisagrees` for the Keys where LAYOUT and the
 // person part). Each is read with the Lines that person gave it, which must
 // read exactly as they do, and by geometry, which misreads the boards
-// listed below.
+// listed below. Each board is a file of its own, one Key to a line, each Key
+// carrying the Line the person reads it in.
 import { describe, expect, test } from "vite-plus/test";
 
 import { render, validate, type KeymapInput, type LayoutInput } from "../../src/index.ts";
-import suite from "../fixtures/hard-cases/hard-cases.json" with { type: "json" };
 
 interface HardCase {
   /** A handle for the case, unique in the suite. */
@@ -22,11 +22,10 @@ interface HardCase {
   why: string;
   /** The answer chosen where a person could read a Key either way. */
   pin?: string;
+  /** The board, each Key given the Line the person reads it in. */
   layout: LayoutInput;
   /** Each list's Keys in the order a person reads them, as indexes into the Layout's Keys. */
   human: Partial<Record<"whole" | "left" | "right", number[]>>;
-  /** The Line each Key is read in, in the Layout's Key order. */
-  lines: number[];
   /** Keys a person could place in another row, left out when geometry is judged. */
   ambiguous: number[];
   /**
@@ -42,7 +41,9 @@ interface HardCase {
   >;
 }
 
-const cases = suite.entries as HardCase[];
+const cases = Object.values(
+  import.meta.glob<HardCase>("../fixtures/hard-cases/*.json", { import: "default", eager: true }),
+);
 
 /**
  * Boards geometry misreads, even leaving out the Keys a person could read
@@ -81,10 +82,10 @@ function readOrder(layout: LayoutInput): Record<string, number[]> {
   );
 }
 
-/** The case's Layout with each Key given the Line the person reads it in. */
-const withLines = ({ layout, lines }: HardCase): LayoutInput => ({
+/** The case's Layout without its Lines, as geometry reads it. */
+const withoutLines = ({ layout }: HardCase): LayoutInput => ({
   ...layout,
-  keys: layout.keys.map((key, k) => ({ ...key, line: lines[k]! })),
+  keys: layout.keys.map(({ line: _line, ...key }) => key),
 });
 
 /**
@@ -111,21 +112,22 @@ describe.each(cases)("$name", (hardCase) => {
   const clear = (order: number[] | undefined) => order?.filter((k) => !ambiguous.has(k));
 
   test("numbered with a person's Lines, reads as they do, with no warning", () => {
-    expect(readOrder(withLines(hardCase))).toEqual(hardCase.human);
-    expect(validate(withLines(hardCase)).issues).toEqual([]);
+    expect(readOrder(hardCase.layout)).toEqual(hardCase.human);
+    expect(validate(hardCase.layout).issues).toEqual([]);
   });
 
   test("numbered, reads the same with its Keys written in reverse and moved", () => {
-    expect(readMoved(withLines(hardCase), 2.25, -1.5)).toEqual(hardCase.human);
+    expect(readMoved(hardCase.layout, 2.25, -1.5)).toEqual(hardCase.human);
   });
 
   test("by geometry, reads the same with its Keys written in reverse and moved", () => {
-    expect(readMoved(hardCase.layout, 2.25, -1.5)).toEqual(readOrder(hardCase.layout));
+    const geometry = withoutLines(hardCase);
+    expect(readMoved(geometry, 2.25, -1.5)).toEqual(readOrder(geometry));
   });
 
   const misread = misreadByGeometry.has(hardCase.id);
   test(`by geometry, ${misread ? "misreads it, as known" : "reads it as a person does"}`, () => {
-    const read = readOrder(hardCase.layout);
+    const read = readOrder(withoutLines(hardCase));
     const lists = Object.keys(hardCase.human) as (keyof HardCase["human"])[];
     const agrees = lists.every(
       (list) => JSON.stringify(clear(read[list])) === JSON.stringify(clear(hardCase.human[list])),

@@ -1,0 +1,22 @@
+{
+  "id": "edge7-tie-row",
+  "name": "Key equally near two rows (contract case)",
+  "source": "contract.test.ts Key equally near two rows",
+  "rowsFrom": "picture",
+  "why": "A sits exactly between B's and C's rows",
+  "pin": "upper (spec)",
+  "human": {"whole": [0, 1, 3, 2]},
+  "ambiguous": [0],
+  "layout": {
+    "kind": "layout",
+    "version": 1,
+    "id": "edge7-tie-row",
+    "name": "Key equally near two rows (contract case)",
+    "keys": [
+      {"x": 0, "y": 1, "line": 0},
+      {"x": 1, "y": 0.5, "line": 0},
+      {"x": 1, "y": 1.5, "line": 1},
+      {"x": 2, "y": 0.5, "line": 0}
+    ]
+  }
+}

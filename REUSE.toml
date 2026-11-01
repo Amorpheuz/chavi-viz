@@ -27,11 +27,11 @@ SPDX-License-Identifier = "GPL-3.0-only"
 
 # The hard-case suite's Layouts carry the geometry of VIA definitions
 # (GPL-3.0) and QMK keyboards (GPL-2.0-or-later, taken under version 3),
-# beside cases written for this repo, so the file as a whole is GPL-3.0-only.
-# Each entry's `source` names where its geometry came from. Like the
+# beside cases written for this repo, so the suite as a whole is GPL-3.0-only.
+# Each board's `source` names where its geometry came from. Like the
 # definitions, it is test input only and never ships.
 [[annotations]]
-path = "test/fixtures/hard-cases/hard-cases.json"
+path = "test/fixtures/hard-cases/*.json"
 precedence = "override"
 SPDX-FileCopyrightText = [
   "The VIA keyboards contributors <https://github.com/the-via/keyboards>",

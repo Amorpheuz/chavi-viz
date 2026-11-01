@@ -1,0 +1,29 @@
+{
+  "id": "edge6-turned-half",
+  "name": "Half turned as a whole beside an unturned Half (contract case)",
+  "source": "contract.test.ts Half turned 60° as a whole",
+  "rowsFrom": "picture",
+  "why": "a Half turned 60° as a whole reads in its written rows",
+  "human": {"left": [0, 1, 2, 3, 4, 5], "right": [6, 7, 8, 9, 10, 11]},
+  "ambiguous": [],
+  "layout": {
+    "kind": "layout",
+    "version": 1,
+    "id": "edge6-turned-half",
+    "name": "Half turned as a whole beside an unturned Half (contract case)",
+    "keys": [
+      {"x": 0, "y": 0, "r": 60, "rx": 0, "ry": 0, "half": "left", "line": 0},
+      {"x": 1, "y": 0, "r": 60, "rx": 0, "ry": 0, "half": "left", "line": 0},
+      {"x": 2, "y": 0, "r": 60, "rx": 0, "ry": 0, "half": "left", "line": 0},
+      {"x": 0, "y": 1, "r": 60, "rx": 0, "ry": 0, "half": "left", "line": 1},
+      {"x": 1, "y": 1, "r": 60, "rx": 0, "ry": 0, "half": "left", "line": 1},
+      {"x": 2, "y": 1, "r": 60, "rx": 0, "ry": 0, "half": "left", "line": 1},
+      {"x": 6, "y": 0, "half": "right", "line": 0},
+      {"x": 7, "y": 0, "half": "right", "line": 0},
+      {"x": 8, "y": 0, "half": "right", "line": 0},
+      {"x": 6, "y": 1, "half": "right", "line": 1},
+      {"x": 7, "y": 1, "half": "right", "line": 1},
+      {"x": 8, "y": 1, "half": "right", "line": 1}
+    ]
+  }
+}
