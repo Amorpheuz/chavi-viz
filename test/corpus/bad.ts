@@ -303,6 +303,83 @@ export const badDocuments: BadDocument[] = [
     ],
   },
   {
+    name: "a Line that isn't a number",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, line: "1" },
+        { x: 1, y: 0, line: 0 },
+      ],
+    },
+    issues: [["invalid-type", "/keys/0/line"]],
+  },
+  {
+    name: "a Line that isn't whole, and one below 0",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, line: 1.5 },
+        { x: 1, y: 0, line: -1 },
+      ],
+    },
+    issues: [
+      ["invalid-value", "/keys/0/line"],
+      ["invalid-value", "/keys/1/line"],
+    ],
+  },
+  {
+    name: "a Half partly numbered, beside a Half with no Lines",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, half: "left" },
+        { x: 1, y: 0, half: "left", line: 0 },
+        { x: 3, y: 0, half: "right" },
+        { x: 4, y: 0, half: "right" },
+      ],
+    },
+    issues: [["missing-field", "/keys/0/line"]],
+  },
+  {
+    name: "a one-piece Layout partly numbered",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0, line: 0 },
+        { x: 2, y: 0 },
+      ],
+    },
+    issues: [
+      ["missing-field", "/keys/0/line"],
+      ["missing-field", "/keys/2/line"],
+    ],
+  },
+  {
+    name: "a Line read after one it sits a unit above",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, line: 1 },
+        { x: 0, y: 1, line: 0 },
+      ],
+    },
+    issues: [["lines-out-of-order", "/keys/0/line"]],
+    valid: true,
+  },
+  {
+    name: "two Keys of one Line standing in a column",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0, line: 0 },
+        { x: 0.2, y: 1, line: 0 },
+      ],
+    },
+    issues: [["column-in-line", "/keys/1/line"]],
+    valid: true,
+  },
+  {
     name: "a transparent Binding on the base Layer, in a list",
     doc: { ...keymap, layers: [{ id: "base", bindings: ["A", null] }] },
     issues: [["transparent-on-base", "/layers/0/bindings/1"]],

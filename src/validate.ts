@@ -1,6 +1,7 @@
 import { isFields, type Fields } from "./fields.ts";
 import { Issues, pointerToken, type Result } from "./issues.ts";
 import { currentVersion, steps, upgrade, type Step } from "./migrate.ts";
+import { checkLines } from "./reading.ts";
 import { matchedRole } from "./roles.ts";
 import type {
   BindingInput,
@@ -182,9 +183,14 @@ function readLayout(doc: Fields, issues: Issues): Layout | undefined {
     "A Layout",
     issues,
   );
-  if (Array.isArray(doc.keys)) checkSplit(doc.keys, issues);
-  if (!read.ok) return undefined;
+  if (Array.isArray(doc.keys)) {
+    checkSplit(doc.keys, issues);
+    checkLinesNamed(doc.keys, issues);
+  }
+  if (!read.ok || issues.failed) return undefined;
   const { id, name, keys } = read.values;
+  // Lines are measured against where their Keys sit, so only on a Layout read whole.
+  checkLines(keys, issues);
   return { kind: "layout", version: 1, id, ...(name === undefined ? {} : { name }), keys };
 }
 
@@ -267,6 +273,7 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
       w2: optional(asSize),
       h2: optional(asSize),
       half: optional(asHalf),
+      line: optional(asLine),
       id: optional(unique(asKeyId, seen, "Key")),
     },
     path,
@@ -288,7 +295,7 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
     }
   }
   if (!read.ok || !turnable) return undefined;
-  const { x, y, w, h, r, rx, ry, x2, y2, w2, h2, half, id } = read.values;
+  const { x, y, w, h, r, rx, ry, x2, y2, w2, h2, half, line, id } = read.values;
   // A second rectangle has all four fields once any is written: offset
   // from the Key and sized like it by default.
   const second = secondRectangleFields.some((field) => key[field] !== undefined)
@@ -304,6 +311,7 @@ function readKey(key: unknown, path: string, seen: Set<string>, issues: Issues):
     ...(ry === undefined ? {} : { ry }),
     ...second,
     ...(half === undefined ? {} : { half }),
+    ...(line === undefined ? {} : { line }),
     ...(id === undefined ? {} : { id }),
   };
 }
@@ -350,6 +358,45 @@ function checkSplit(keys: unknown[], issues: Issues): void {
         `Key ${first} is on ${which}, so the Layout is split and every Key needs a "half": ${halfChoices}.`,
       );
     }
+  });
+}
+
+/** A Key's Line: the reading row it is heard in, a whole number from 0. */
+function asLine(value: unknown, at: string, _field: string, issues: Issues): number | undefined {
+  if (typeof value !== "number") {
+    issues.error("invalid-type", at, '"line" must be a whole number from 0.');
+  } else if (!Number.isInteger(value) || value < 0) {
+    issues.error("invalid-value", at, `"line" must be a whole number from 0, not ${value}.`);
+  } else {
+    return value;
+  }
+  return undefined;
+}
+
+/**
+ * A Half is read by its Lines or by geometry, never partly both: once one
+ * Key of a Half names a Line, every Key of that Half must. A one-piece
+ * Layout is one Half here. Each Half is numbered on its own, and a Key on
+ * no known Half is left to {@link checkSplit}.
+ */
+function checkLinesNamed(keys: unknown[], issues: Issues): void {
+  const halfOf = (key: Fields) => (isHalf(key.half) ? key.half : undefined);
+  const firsts = new Map<Half | undefined, number>();
+  keys.forEach((key, i) => {
+    if (!isFields(key) || key.line === undefined || firsts.has(halfOf(key))) return;
+    firsts.set(halfOf(key), i);
+  });
+  keys.forEach((key, i) => {
+    if (!isFields(key) || key.line !== undefined) return;
+    const half = halfOf(key);
+    const first = firsts.get(half);
+    if (first === undefined) return;
+    const which = half === undefined ? "the Layout" : `the ${half} Half`;
+    issues.error(
+      "missing-field",
+      `/keys/${i}/line`,
+      `Key ${first} names a Line, so ${which} is read by its Lines and every Key of it needs a "line": a whole number from 0.`,
+    );
   });
 }
 

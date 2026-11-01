@@ -9,6 +9,7 @@ import {
   keymapSchema,
   layoutSchema,
   schemaVerdict,
+  validatorOnlyWarnings,
   validatorVerdict,
 } from "../schema.ts";
 
@@ -42,7 +43,7 @@ describe("the schema and validate agree", () => {
 
 // Each exception is one the schema needs: a document whose only issues
 // have that code still fits it.
-test.each([...crossReferences])("%s is left to validate", (code) => {
+test.each([...crossReferences, ...validatorOnlyWarnings])("%s is left to validate", (code) => {
   const onlyThisCode = badDocuments.filter(({ issues }) => issues.every(([c]) => c === code));
   expect(onlyThisCode).not.toEqual([]);
   for (const { doc } of onlyThisCode) expect(schemaVerdict(doc)).toBe(true);

@@ -1,14 +1,19 @@
 // Contract A, asserted on the DOM that render's string parses into.
 import { describe, expect, test } from "vite-plus/test";
 
+import { importVia } from "../../src/importers/via.ts";
 import {
+  check,
   render,
+  validate,
   type BindingInput,
   type KeyInput,
   type KeymapInput,
   type LayoutInput,
 } from "../../src/index.ts";
 import { iso, numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
+import dilemmaSaved from "../fixtures/saved/dilemma_4x6_4.layout.json" with { type: "json" };
+import dilemma from "../fixtures/via/dilemma_4x6_4.json" with { type: "json" };
 
 function mount(html: string): HTMLElement {
   document.body.innerHTML = html;
@@ -953,6 +958,206 @@ describe("reading order with Keys turned together", () => {
         ["D", { x: 0, y: 1 }],
       ]),
     ).toBe("A B C D");
+  });
+});
+
+describe("reading order by Line", () => {
+  type Lined = [label: string, key: KeyInput];
+  /** The board for a Layout of these Keys, each bound to its Label. */
+  function mountLined(lined: Lined[]): HTMLElement {
+    const layout: LayoutInput = { ...one, keys: lined.map(([, key]) => key) };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: lined.map(([label]) => label) }],
+    };
+    return mount(render(layout, keymap));
+  }
+  /** Each list's Labels in reading order, joined by spaces. */
+  const lists = (board: HTMLElement): string[] =>
+    [...board.querySelectorAll("[data-layer=base] .chavi-board > ul")].map((list) =>
+      taps(list).join(" "),
+    );
+  /** Rows of Keys one key unit wide, their Labels split on spaces, from (dx, dy), each with `fields`. */
+  const grid = (rows: string[], fields: Partial<KeyInput> = {}, dx = 0, dy = 0): Lined[] =>
+    rows.flatMap((row, r) =>
+      row.split(" ").map((label, c): Lined => [label, { x: dx + c, y: dy + r, ...fields }]),
+    );
+  /** Gives the Keys of each row `lines[r]`, row by row, with `width` Keys a row. */
+  const numberRows = (lined: Lined[], width: number, lines: number[]): Lined[] =>
+    lined.map(([label, key], i) => [label, { ...key, line: lines[Math.floor(i / width)]! }]);
+
+  describe("the Dilemma Max's right Half", () => {
+    // A saved keymap whose keycode at each matrix position is that position,
+    // so each Key shows its matrix row and column, as "5,4".
+    const { matrix } = dilemma as { matrix: { rows: number; cols: number } };
+    const positions = Array.from({ length: matrix.rows * matrix.cols }, (_, i) =>
+      [Math.floor(i / matrix.cols), i % matrix.cols].join(","),
+    );
+    const result = importVia(
+      { definition: dilemma, keymap: { ...dilemmaSaved, layers: [positions] } },
+      { options: { "Left Encoder": false, "Right Encoder": false }, split: true },
+    );
+    if (!result.ok) throw new Error(`import failed: ${JSON.stringify(result.issues)}`);
+    const { layout, keymap } = result;
+    const position = (k: number) => (keymap.layers[0]!.bindings as { tap: string }[])[k]!.tap;
+    const right = (board: HTMLElement) => taps(board.querySelector("[data-half=right]")!).join(" ");
+
+    test("given each Key's matrix row as its Line, reads its rows as its owner does", () => {
+      const keys = layout.keys.map((key, k) =>
+        key.half === "right" ? { ...key, line: Number(position(k).split(",")[0]) } : key,
+      );
+      expect(right(mount(render({ ...layout, keys }, keymap)))).toBe(
+        [
+          "5,5 5,4 5,3 5,2 5,1 5,0",
+          "6,5 6,4 6,3 6,2 6,1 6,0",
+          "7,5 7,4 7,3 7,2 7,1 7,0",
+          "8,5 8,4 8,3 8,2 8,1 8,0",
+          "9,4 9,2 9,1 9,3",
+        ].join(" "),
+      );
+    });
+
+    // Its two outer columns, 0.6 lower, still fall into the rows below, the
+    // misread the golden page records.
+    test("without Lines, still reads by geometry", () => {
+      expect(right(mount(render(layout, keymap)))).toBe(
+        [
+          "5,5 5,4 5,3 5,2",
+          "6,5 6,4 6,3 6,2 5,1 5,0",
+          "7,5 7,4 7,3 7,2 6,1 6,0",
+          "8,5 8,4 8,3 8,2 7,1 7,0",
+          "9,4 9,2 9,1 9,3 8,1 8,0",
+        ].join(" "),
+      );
+    });
+  });
+
+  // The middle column sits 0.6 low and has no top Key, which geometry misreads.
+  test("reads the q . e / a s d / z x c Half as numbered", () => {
+    const keys: Lined[] = [
+      ["q", { x: 0, y: 0, line: 0 }],
+      ["e", { x: 2, y: 0, line: 0 }],
+      ["a", { x: 0, y: 1, line: 1 }],
+      ["s", { x: 1, y: 1.6, line: 1 }],
+      ["d", { x: 2, y: 1, line: 1 }],
+      ["z", { x: 0, y: 2, line: 2 }],
+      ["x", { x: 1, y: 2.6, line: 2 }],
+      ["c", { x: 2, y: 2, line: 2 }],
+    ];
+    expect(lists(mountLined(keys))).toEqual(["q e a s d z x c"]);
+  });
+
+  test("reads Lines numbered 0, 10 and 20 like 0, 1 and 2", () => {
+    const rows = grid(["Q W E", "A S D", "Z X C"]);
+    const html = (lines: number[]) => mountLined(numberRows(rows, 3, lines)).innerHTML;
+    expect(html([0, 10, 20])).toBe(html([0, 1, 2]));
+  });
+
+  test("reads Lines lowest first, wherever they sit", () => {
+    const rows = numberRows(grid(["Q W E", "A S D", "Z X C"]), 3, [2, 0, 1]);
+    expect(lists(mountLined(rows))).toEqual(["A S D Z X C Q W E"]);
+  });
+
+  test("reads each Line left to right, then top to bottom", () => {
+    const keys: Lined[] = [
+      ["c", { x: 2, y: 0.4, line: 0 }],
+      ["b", { x: 1, y: 0.8, line: 0 }],
+      ["a2", { x: 0, y: 0.6, line: 0 }],
+      ["a1", { x: 0, y: 0, w: 1, line: 0 }],
+    ];
+    expect(lists(mountLined(keys))).toEqual(["a1 a2 b c"]);
+  });
+
+  test.each([180, 90, -90])("reads a Half turned %s° as a whole in its Lines as written", (r) => {
+    const rows = numberRows(grid(["Q W E", "A S D"], { r, rx: 0, ry: 0 }), 3, [0, 1]);
+    expect(lists(mountLined(rows))).toEqual(["Q W E A S D"]);
+    const layout = { ...one, keys: rows.map(([, key]) => key) };
+    expect(validate(layout).issues).toEqual([]);
+  });
+
+  // Three Keys written on one spot, each turned further about a point below
+  // them, as a thumb fan is: only their centres as turned tell them apart.
+  test("reads a Line holding a thumb fan by the Keys' centres as turned", () => {
+    const fan = (label: string, r: number): Lined => [
+      label,
+      { x: 0, y: 0, r, rx: 0, ry: 4, line: 1 },
+    ];
+    const keys: Lined[] = [
+      ...numberRows(grid(["Q W E"], {}, -3, 0), 3, [0]),
+      fan("t3", 40),
+      fan("t1", 0),
+      fan("t2", 20),
+    ];
+    expect(lists(mountLined(keys))).toEqual(["Q W E t1 t2 t3"]);
+  });
+
+  test("reads each Line of an Alice-style one-piece Layout across both hands", () => {
+    const hand = (rows: string[], r: number, rx: number, dx: number) =>
+      numberRows(grid(rows, { r, rx, ry: 1.5 }, dx), 5, [0, 1, 2]);
+    const keys = [
+      ...hand(["1 2 3 4 5", "Q W E R T", "A S D F G"], 12, 3, 1),
+      ...hand(["6 7 8 9 0", "Y U I O P", "H J K L ;"], -12, 10, 8),
+    ];
+    expect(lists(mountLined(keys))).toEqual([
+      "1 2 3 4 5 6 7 8 9 0 Q W E R T Y U I O P A S D F G H J K L ;",
+    ]);
+  });
+
+  describe("on the Twin", () => {
+    /** Each Half's Keys, as written: rows of six, then three thumbs. */
+    const lineOf = (k: number) => Math.floor((k % 15) / 6);
+    const numbered = (half?: "left" | "right"): LayoutInput => ({
+      ...twin.layout,
+      keys: twin.layout.keys.map((key, k) =>
+        half === undefined || key.half === half ? { ...key, line: lineOf(k) } : key,
+      ),
+    });
+    const bindings = twin.keymap.layers[0]!.bindings as BindingInput[];
+
+    test('written in KLE order with Lines, reads as numbered, never "2 3 4 5 6 7 8 9 Esc 1"', () => {
+      const layout = numbered();
+      const order = layout.keys
+        .map((key, k) => ({ key, k }))
+        .toSorted((a, b) => a.key.y - b.key.y || a.key.x - b.key.x)
+        .map(({ k }) => k);
+      const shuffled: LayoutInput = { ...layout, keys: order.map((k) => layout.keys[k]!) };
+      const keymap: KeymapInput = {
+        ...twin.keymap,
+        layers: [
+          { ...twin.keymap.layers[0]!, bindings: order.map((k) => bindings[k]!) },
+          twin.keymap.layers[1]!,
+        ],
+      };
+      const valid = validate(shuffled);
+      expect(valid.ok && valid.value.kind === "layout" && check(valid.value, keymap).ok).toBe(true);
+      expect(lists(mount(render(shuffled, keymap)))).toEqual([
+        "Esc 1 2 3 4 5 Tab Q W E R T Alt Space ⇧",
+        "6 7 8 9 0 Bksp Y U I O P Enter Nav Del AltGr",
+      ]);
+    });
+
+    test("numbers each Half on its own, the other read by geometry", () => {
+      const layout = numbered("left");
+      const reversed: LayoutInput = {
+        ...layout,
+        keys: layout.keys.map((key) =>
+          key.line === undefined ? key : { ...key, line: 2 - key.line },
+        ),
+      };
+      expect(lists(mount(render(reversed, twin.keymap)))).toEqual([
+        "Alt Space ⇧ Tab Q W E R T Esc 1 2 3 4 5",
+        "6 7 8 9 0 Bksp Y U I O P Enter Nav Del AltGr",
+      ]);
+    });
+
+    test("an upper Layer reads in the numbered order too", () => {
+      const right = mount(render(numbered("right"), twin.keymap)).querySelector(
+        "[data-layer=nav] [data-half=right]",
+      )!;
+      expect(
+        [...right.querySelectorAll(".chavi-key:not([aria-hidden])")].map((key) => key.textContent),
+      ).toEqual(["Home, on 6", "End, on 9", "←, on Y", "↓, on U", "↑, on I", "→, on O"]);
+    });
   });
 });
 

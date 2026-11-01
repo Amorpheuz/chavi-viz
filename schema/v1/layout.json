@@ -25,8 +25,64 @@
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/key" },
-      "if": { "contains": { "type": "object", "required": ["half"] } },
-      "then": { "items": { "type": "object", "required": ["half"] } }
+      "allOf": [
+        {
+          "description": "Once one Key names a Half, every Key does.",
+          "if": { "contains": { "type": "object", "required": ["half"] } },
+          "then": { "items": { "type": "object", "required": ["half"] } }
+        },
+        {
+          "description": "Once one Key of the left Half names a line, every Key of the left Half does.",
+          "if": {
+            "contains": {
+              "type": "object",
+              "required": ["half", "line"],
+              "properties": { "half": { "const": "left" } }
+            }
+          },
+          "then": {
+            "items": {
+              "if": {
+                "type": "object",
+                "required": ["half"],
+                "properties": { "half": { "const": "left" } }
+              },
+              "then": { "type": "object", "required": ["line"] }
+            }
+          }
+        },
+        {
+          "description": "Once one Key of the right Half names a line, every Key of the right Half does.",
+          "if": {
+            "contains": {
+              "type": "object",
+              "required": ["half", "line"],
+              "properties": { "half": { "const": "right" } }
+            }
+          },
+          "then": {
+            "items": {
+              "if": {
+                "type": "object",
+                "required": ["half"],
+                "properties": { "half": { "const": "right" } }
+              },
+              "then": { "type": "object", "required": ["line"] }
+            }
+          }
+        },
+        {
+          "description": "Once one Key of a one-piece Layout names a line, every Key does.",
+          "if": {
+            "contains": {
+              "type": "object",
+              "required": ["line"],
+              "not": { "type": "object", "required": ["half"] }
+            }
+          },
+          "then": { "items": { "type": "object", "required": ["line"] } }
+        }
+      ]
     }
   },
   "additionalProperties": false,
@@ -89,6 +145,11 @@
         "half": {
           "description": "The side of a split keyboard the Key sits on. Once one Key names a Half, every Key does.",
           "enum": ["left", "right"]
+        },
+        "line": {
+          "description": "The line the Key is read in. A Half whose Keys name lines is read line by line, the lowest first, each line left to right by the Keys' centres as turned. Once one Key of a Half (or of a one-piece Layout) names a line, every Key of it does. It never changes the Key order.",
+          "type": "integer",
+          "minimum": 0
         },
         "id": {
           "description": "An id unique within the Layout, which keyed Bindings name the Key by. Non-empty; it may hold spaces.",
