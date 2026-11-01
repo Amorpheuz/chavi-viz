@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { validate } from "../../src/index.ts";
+import { validate, type KeyInput } from "../../src/index.ts";
 import { numpad, numpadNav } from "../fixtures/index.ts";
 
 describe("validate a Layout", () => {
@@ -132,6 +132,149 @@ describe("validate a Layout", () => {
     if (!result.ok || result.value.kind !== "layout") throw new Error("expected a Layout");
     result.value.keys[0]!.x = 5;
     expect(doc.keys[0]).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("validate a Layout's Lines", () => {
+  const lined = (keys: KeyInput[]) => validate({ kind: "layout", version: 1, id: "lines", keys });
+  const found = (keys: KeyInput[]) =>
+    lined(keys).issues.map(({ code, path }): [string, string] => [code, path]);
+  /** Rows of 1u Keys from (dx, dy), the r-th numbered `lines[r]`, each with `fields`. */
+  const rows = (lines: number[], width: number, fields: Partial<KeyInput> = {}, dx = 0, dy = 0) =>
+    lines.flatMap((line, r) =>
+      Array.from({ length: width }, (_, c): KeyInput => ({
+        x: dx + c,
+        y: dy + r,
+        line,
+        ...fields,
+      })),
+    );
+
+  test("each Key keeps its Line, and a Half is numbered on its own", () => {
+    const result = lined([
+      { x: 0, y: 0, half: "left", line: 3 },
+      { x: 3, y: 0, half: "right" },
+    ]);
+    expect(result.ok && result.value.kind === "layout" && result.value.keys).toEqual([
+      { x: 0, y: 0, w: 1, h: 1, r: 0, half: "left", line: 3 },
+      { x: 3, y: 0, w: 1, h: 1, r: 0, half: "right" },
+    ]);
+    expect(result.issues).toEqual([]);
+  });
+
+  test("a Key missing its Line is told which Key numbered its Half", () => {
+    const [issue] = lined([
+      { x: 0, y: 0, half: "right" },
+      { x: 4, y: 0, half: "left" },
+      { x: 3, y: 0, half: "right", line: 0 },
+    ]).issues;
+    expect(issue).toEqual({
+      severity: "error",
+      code: "missing-field",
+      path: "/keys/0/line",
+      message:
+        'Key 2 names a Line, so the right Half is read by its Lines and every Key of it needs a "line": a whole number from 0.',
+    });
+  });
+
+  test("a later Line a unit above an earlier one, on average, is a warning at its first Key", () => {
+    // Line 1's Keys sit at 0 and 0.4, a mean 1 unit above Line 0's at 1.2.
+    const result = lined([
+      { x: 0, y: 1.2, line: 0 },
+      { x: 1, y: 1.2, line: 0 },
+      { x: 1, y: 0.4, line: 1 },
+      { x: 0, y: 0, line: 1 },
+    ]);
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([
+      {
+        severity: "warning",
+        code: "lines-out-of-order",
+        path: "/keys/3/line",
+        message:
+          "Line 1 is read after Line 0, but its Keys sit 1 unit above that Line's on average. Lines are read lowest first, so check their numbers.",
+      },
+    ]);
+  });
+
+  test("a later Line less than a unit above an earlier one is quiet", () => {
+    expect(
+      found([
+        { x: 0, y: 0.001, line: 1 },
+        { x: 0, y: 1, line: 0 },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("every later Line above an earlier one is warned of, in each Half", () => {
+    expect(
+      found([...rows([2, 1, 0], 2, { half: "left" }), ...rows([0, 1, 2], 2, { half: "right" }, 3)]),
+    ).toEqual([
+      ["lines-out-of-order", "/keys/2/line"],
+      ["lines-out-of-order", "/keys/0/line"],
+    ]);
+  });
+
+  test("two Keys of one Line less than half a unit apart across is a warning at the lower", () => {
+    const result = lined([
+      { x: 0, y: 0.3, line: 0 },
+      { x: 0.499, y: 0, line: 0 },
+      { x: 1.5, y: 0, line: 0 },
+    ]);
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([
+      {
+        severity: "warning",
+        code: "column-in-line",
+        path: "/keys/0/line",
+        message:
+          "Key 0 stands 0.499 units across from Key 1, below it in Line 0, so the two make a column, not a row. Give the lower Key a Line of its own.",
+      },
+    ]);
+  });
+
+  test("two Keys of one Line half a unit apart across are quiet", () => {
+    expect(
+      found([
+        { x: 0, y: 0.3, line: 0 },
+        { x: 0.5, y: 0, line: 0 },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("of two Keys level in a column of one Line, the one read second is warned of", () => {
+    expect(
+      found([
+        { x: 0, y: 0, w: 0.5, line: 0 },
+        { x: 0.1, y: 0, w: 0.5, line: 0 },
+      ]),
+    ).toEqual([["column-in-line", "/keys/1/line"]]);
+  });
+
+  test.each([180, 90, -90])(
+    "a Half turned %s° as a whole is measured as written, so its Lines are quiet",
+    (r) => {
+      expect(found(rows([0, 1], 3, { r, rx: 0, ry: 0 }))).toEqual([]);
+    },
+  );
+
+  test("a Half without Lines is never warned of its rows", () => {
+    expect(
+      found([
+        { x: 0, y: 0, half: "left", line: 0 },
+        { x: 0, y: 1, half: "right" },
+        { x: 0.1, y: 2, half: "right" },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("Lines are not measured once the Layout has errors", () => {
+    expect(
+      found([
+        { x: 0, y: 0, line: 1 },
+        { x: 0, y: 1, line: 0, w: 0 },
+      ]),
+    ).toEqual([["invalid-value", "/keys/1/w"]]);
   });
 });
 

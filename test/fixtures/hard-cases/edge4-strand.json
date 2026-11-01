@@ -1,0 +1,23 @@
+{
+  "id": "edge4-strand",
+  "name": "Never strand (contract case)",
+  "source": "contract.test.ts never strand",
+  "rowsFrom": "picture",
+  "why": "a is 0.7 above A but nearer A's row than any other",
+  "human": {"whole": [0, 3, 1, 4, 2, 5]},
+  "ambiguous": [],
+  "layout": {
+    "kind": "layout",
+    "version": 1,
+    "id": "edge4-strand",
+    "name": "Never strand (contract case)",
+    "keys": [
+      {"x": 0, "y": 0.7, "line": 0},
+      {"x": 0, "y": 1.7, "line": 1},
+      {"x": 0, "y": 2.7, "line": 2},
+      {"x": 1, "y": 0, "line": 0},
+      {"x": 1, "y": 1.9, "line": 1},
+      {"x": 1, "y": 3.3, "line": 2}
+    ]
+  }
+}

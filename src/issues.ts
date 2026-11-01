@@ -23,6 +23,8 @@ export const issueCodes = [
   "unknown-field",
   "unknown-value",
   "unreachable-layer",
+  "lines-out-of-order",
+  "column-in-line",
   "invalid-kle-row",
   "unknown-layout-option",
   "layout-options-defaulted",

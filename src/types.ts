@@ -35,6 +35,14 @@ export interface KeyInput {
    */
   half?: Half;
   /**
+   * The Line the Key is read in: a whole number from 0. A Half whose Keys
+   * name Lines is read Line by Line, lowest first, gaps allowed, and each
+   * Line left to right. Once one Key of a Half names a Line, every Key of
+   * that Half must; on a one-piece Layout, every Key. A Half without Lines
+   * is read by where its Keys sit. It never changes the Layout's Key order.
+   */
+  line?: number;
+  /**
    * A handle unique within the Layout, such as `j` or `lthumb1`, that keyed
    * Bindings name the Key by. Any non-empty string; it never becomes an anchor.
    */
@@ -74,6 +82,8 @@ export interface Key {
   h2?: number;
   /** The Half the Key sits on. Either every Key of a Layout has one, or none does. */
   half?: Half;
+  /** The Line the Key is read in. Either every Key of a Half has one, or none does. */
+  line?: number;
   /** A handle unique within the Layout, which keyed Bindings name the Key by. */
   id?: string;
 }

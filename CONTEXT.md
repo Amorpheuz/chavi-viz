@@ -16,6 +16,10 @@ _Avoid_: Switch, keycap, position
 The side of a split keyboard a Key sits on, left or right. A Layout whose Keys name no Half is one piece; once one Key names a Half, every Key does.
 _Avoid_: Side, hand, part
 
+**Line**:
+Which of a Half's left-to-right runs of Keys a reader hears a Key in, named by the Layout. Once one Key of a Half names a Line, every Key of that Half does, and the Half is read Line by Line instead of by where its Keys sit. It is not a matrix row, and it never changes the Layout's Key order.
+_Avoid_: Row (the firmware's matrix row), reading row
+
 **Keymap**:
 An ordered set of named Layers placed on one Layout. One Layout can carry several Keymaps.
 _Avoid_: Config, firmware, mapping

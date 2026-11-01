@@ -1,0 +1,40 @@
+{
+  "id": "mammoth20x-qmk",
+  "name": "Mammoth20x (QMK geometry)",
+  "source": "qmk:wuque/mammoth20x:LAYOUT",
+  "rowsFrom": "picture",
+  "why": "as mammoth20x on QMK's flat geometry",
+  "pin": "upper (spec)",
+  "human": {"whole": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 11, 12, 13, 15, 16, 17, 20, 18, 19]},
+  "ambiguous": [14, 20],
+  "layoutDisagrees": {"whole": {"outOfPlace": [14, 20], "noLayoutPosition": [], "ambiguousToHumans": [14, 20]}},
+  "layout": {
+    "kind": "layout",
+    "version": 1,
+    "id": "mammoth20x-qmk",
+    "name": "Mammoth20x (QMK geometry)",
+    "keys": [
+      {"x": 0, "y": 0, "line": 0},
+      {"x": 1, "y": 0, "line": 0},
+      {"x": 2, "y": 0, "line": 0},
+      {"x": 3.5, "y": 0, "line": 0},
+      {"x": 0, "y": 1, "line": 1},
+      {"x": 1, "y": 1, "line": 1},
+      {"x": 2, "y": 1, "line": 1},
+      {"x": 3, "y": 1, "line": 1},
+      {"x": 0, "y": 2, "line": 2},
+      {"x": 1, "y": 2, "line": 2},
+      {"x": 2, "y": 2, "line": 2},
+      {"x": 0, "y": 3, "line": 3},
+      {"x": 1, "y": 3, "line": 3},
+      {"x": 2, "y": 3, "line": 3},
+      {"x": 3, "y": 2, "h": 2, "line": 2},
+      {"x": 0, "y": 4, "line": 4},
+      {"x": 1, "y": 4, "line": 4},
+      {"x": 2, "y": 4, "line": 4},
+      {"x": 0, "y": 5, "w": 2, "line": 5},
+      {"x": 2, "y": 5, "line": 5},
+      {"x": 3, "y": 4, "h": 2, "line": 4}
+    ]
+  }
+}

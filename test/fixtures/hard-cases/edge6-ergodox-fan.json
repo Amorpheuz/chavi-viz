@@ -1,0 +1,28 @@
+{
+  "id": "edge6-ergodox-fan",
+  "name": "ErgoDox thumb fan (contract case)",
+  "source": "contract.test.ts Ergodox-like thumb cluster turned 30°",
+  "rowsFrom": "picture",
+  "why": "cluster turned 30° read after the bottom row in its rows as written (thumbs read after the finger rows)",
+  "human": {"whole": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]},
+  "ambiguous": [],
+  "layout": {
+    "kind": "layout",
+    "version": 1,
+    "id": "edge6-ergodox-fan",
+    "name": "ErgoDox thumb fan (contract case)",
+    "keys": [
+      {"x": 0.5, "y": 4.375, "line": 0},
+      {"x": 1.5, "y": 4.125, "line": 0},
+      {"x": 2.5, "y": 4, "line": 0},
+      {"x": 3.5, "y": 4.125, "line": 0},
+      {"x": 4.5, "y": 4.25, "line": 0},
+      {"x": 7.5, "y": 3.25, "r": 30, "rx": 6.5, "ry": 4.25, "line": 0},
+      {"x": 8.5, "y": 3.25, "r": 30, "rx": 6.5, "ry": 4.25, "line": 0},
+      {"x": 6.5, "y": 4.25, "h": 2, "r": 30, "rx": 6.5, "ry": 4.25, "line": 1},
+      {"x": 7.5, "y": 4.25, "h": 2, "r": 30, "rx": 6.5, "ry": 4.25, "line": 1},
+      {"x": 8.5, "y": 4.25, "r": 30, "rx": 6.5, "ry": 4.25, "line": 1},
+      {"x": 8.5, "y": 5.25, "r": 30, "rx": 6.5, "ry": 4.25, "line": 2}
+    ]
+  }
+}

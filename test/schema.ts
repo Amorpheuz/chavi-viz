@@ -40,6 +40,16 @@ export const crossReferences: ReadonlySet<IssueCode> = new Set([
 ]);
 
 /**
+ * Warnings about a document that fits its schema but is probably wrong, in
+ * a way that hangs on where its Keys sit: JSON Schema can't measure that, so
+ * these are validator-only too.
+ */
+export const validatorOnlyWarnings: ReadonlySet<IssueCode> = new Set([
+  "lines-out-of-order",
+  "column-in-line",
+]);
+
+/**
  * Warnings the schema treats as errors: it rejects unknown fields and lists
  * only known values, so an editor underlines a typo. Each version's schema
  * fits only that version, so an older document fits its own, never the

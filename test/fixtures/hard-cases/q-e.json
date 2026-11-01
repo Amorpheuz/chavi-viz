@@ -1,0 +1,26 @@
+{
+  "id": "q-e",
+  "name": "q . e / a s d / z x c",
+  "source": "staggered column missing its top Key",
+  "rowsFrom": "picture",
+  "why": "labelled by hand; s is 0.4 from z's row but s and x share one stagger",
+  "pin": "the middle column follows the stagger its two Keys share (0.6 low), so s reads with a",
+  "human": {"whole": [0, 1, 2, 3, 4, 5, 6, 7]},
+  "ambiguous": [3, 6],
+  "layout": {
+    "kind": "layout",
+    "version": 1,
+    "id": "q-e",
+    "name": "q . e / a s d / z x c",
+    "keys": [
+      {"x": 0, "y": 0, "line": 0},
+      {"x": 2, "y": 0, "line": 0},
+      {"x": 0, "y": 1, "line": 1},
+      {"x": 1, "y": 1.6, "line": 1},
+      {"x": 2, "y": 1, "line": 1},
+      {"x": 0, "y": 2, "line": 2},
+      {"x": 1, "y": 2.6, "line": 2},
+      {"x": 2, "y": 2, "line": 2}
+    ]
+  }
+}
