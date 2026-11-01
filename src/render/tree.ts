@@ -308,17 +308,12 @@ interface KeyCentre {
   k: number;
   x: number;
   y: number;
-  /** Whether the point is one Key standing `tallKey` or taller as turned; never a run. */
-  tall?: boolean;
-}
-
-/** How tall, in thousandths, a Key stands as turned to sit between rows and set no stagger. */
-const tallKey = 1500;
-
-/** Whether a Key, as turned, stands {@link tallKey} or taller. */
-function isTall(key: Key): boolean {
-  const ys = corners(key).map(([, y]) => y);
-  return milli(Math.max(...ys) - Math.min(...ys)) >= tallKey;
+  /**
+   * Whether the point is one Key standing {@link tallHeight} or taller, as it
+   * is read: turned, or as written in a Half turned as a whole. A run is tall
+   * only when it is one such Key.
+   */
+  tall: boolean;
 }
 
 /** A row being built, column by column: its Keys so far, and where its last Key sits. */
@@ -340,12 +335,20 @@ const columnWidth = 500;
  */
 const newRowCost = 750;
 
-/** A Key's centre, in thousandths of a key unit. */
-const keyCentre = (k: number, [x, y]: [number, number]): KeyCentre => ({
-  k,
-  x: milli(x),
-  y: milli(y),
-});
+/** How tall, in thousandths, a Key stands as drawn to sit between rows and set no stagger. */
+const tallHeight = 1500;
+
+/** Whether a Key, as turned, stands {@link tallHeight} or taller. */
+function isTall(key: Key): boolean {
+  const ys = corners(key).map(([, y]) => y);
+  return milli(Math.max(...ys) - Math.min(...ys)) >= tallHeight;
+}
+
+/** The `k`-th Key's centre, in thousandths of a key unit. */
+function keyCentre(k: number, key: Key): KeyCentre {
+  const [x, y] = centre(key);
+  return { k, x: milli(x), y: milli(y), tall: isTall(key) };
+}
 
 /** The average height of some Keys' centres. */
 const meanY = (points: KeyCentre[]): number =>
@@ -373,13 +376,8 @@ interface Run {
  * are the reading order.
  */
 function readingOrder(keys: readonly Key[], members: number[]): number[] {
-  const turned = (ks: number[]) =>
-    ks.map((k) => ({ ...keyCentre(k, centre(keys[k]!)), tall: isTall(keys[k]!) }));
-  const asWritten = (ks: number[]) =>
-    ks.map((k) => {
-      const key = { ...keys[k]!, r: 0 };
-      return { ...keyCentre(k, centre(key)), tall: isTall(key) };
-    });
+  const turned = (ks: number[]) => ks.map((k) => keyCentre(k, keys[k]!));
+  const asWritten = (ks: number[]) => ks.map((k) => keyCentre(k, { ...keys[k]!, r: 0 }));
   const groups = turnedTogether(keys, members);
   if (groups.length === 1 && groups[0]!.length === members.length) {
     return keysIn(inRows(asWritten(members)));
@@ -499,19 +497,18 @@ interface Match {
  * once for a stagger it shares, and each Key that joins a row pays how far
  * that row's climb or fall differs from the stagger. For any one match, the
  * cheapest stagger is a median of its climbs and falls together with 0, and
- * a median is one of those values, so only 0 and each climb or fall a row
- * can make are tried. No stagger, 0, is tried first and kept on a tie, which
- * makes this each Key paying its own climb or fall unless a stagger costs
- * strictly less. A stagger is passed over when it starts a row a free row
- * could take, or when fewer than two Keys that aren't tall follow it, so
- * one raised Key, or Keys standing between rows, never set the column's
- * stagger; tall Keys still pay how far they stray from it. Of staggers that tie, the match that gives each Key in turn,
- * from the top, the upper row wins, a new row counting below every row, as
- * {@link matchWithStagger} breaks its own ties.
+ * a median is one of those values, so only 0 and the climbs and falls Keys
+ * that aren't tall can make are tried. No stagger, 0, is tried first and
+ * kept on a tie, which makes this each Key paying its own climb or fall
+ * unless a stagger costs strictly less. Of staggers that tie, the match
+ * that gives each Key in turn, from the top, the upper row wins, a new row
+ * counting below every row, as {@link matchWithStagger} breaks its own ties.
+ * The loop passes over the staggers no column shares.
  */
 function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
   // A tall Key sits between rows, so its climb or fall says nothing of the
-  // column's stagger: it neither sets one nor counts as following one.
+  // column's stagger: it neither sets one nor counts as following one,
+  // though it still pays how far it strays from one.
   const moves = column.flatMap((point) =>
     point.tall ? [] : rows.map((row) => moveTo(point, row)).filter(reaches),
   );

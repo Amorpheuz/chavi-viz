@@ -1,25 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import type { BuiltKey } from "../../../src/importers/build.ts";
 import { validateDocuments, writeDocuments } from "../../../src/importers/documents.ts";
-
-const key = (fields: Partial<BuiltKey> = {}): BuiltKey => ({
-  x: 0,
-  y: 0,
-  w: 1,
-  h: 1,
-  x2: 0,
-  y2: 0,
-  w2: 1,
-  h2: 1,
-  r: 0,
-  rx: 0,
-  ry: 0,
-  row: 0,
-  col: 0,
-  path: "",
-  ...fields,
-});
+import { builtKey as key } from "./built-key.ts";
 
 const board = {
   name: "Kohaku Solder RGB",
