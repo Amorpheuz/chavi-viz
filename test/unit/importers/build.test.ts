@@ -207,7 +207,14 @@ test("VIA lines up a turned group's choices by their top-left corners", () => {
 // edges, each on its own. Then the build chosen is moved to start at 0, 0.
 // These positions were worked out by hand from that code; vial-gui draws
 // each cap 0.2/3.4 of a key short, which moves the whole board a hundredth
-// of a key on the Design tab but cancels out of every shift here.
+// of a key on its Layout tab but cancels out of every shift here.
+//
+// Checked on Vial's Layout tab with this board loaded as a dummy keyboard
+// (2026-11-01), at about 31 px a key: with Tall Key off and on, the turned
+// key's left edge stays 145–146 px right of key 2,0's (VIA's rule would
+// move it 11 px left), and its top stays level with 2,0's. The ISO Enter's
+// box and the split space bar's start where the ANSI Enter's and the 3u
+// bar's do, to the pixel.
 describe("move a chosen option onto option 0's place by Vial's rule", () => {
   const vial = (choices: [number, number][]) => built(new Map(choices), vialPlacement);
 
