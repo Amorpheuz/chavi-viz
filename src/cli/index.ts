@@ -15,11 +15,13 @@ import {
   type Issue,
   type IssueCode,
   type KeymapInput,
+  type Layout,
   type LayoutInput,
   type RenderOptions,
 } from "../index.ts";
 import { isFields } from "../fields.ts";
 import { readLabel } from "../importers/bindings.ts";
+import { numberHalf, readLines, type HalfLines, type HalfName } from "../lines.ts";
 import { importVia, type Labels, type LayoutOptions } from "../importers/via.ts";
 
 type HeadingLevel = NonNullable<RenderOptions["headingLevel"]>;
@@ -227,6 +229,80 @@ function migrateCommand(args: string[]): number {
   return 0;
 }
 
+function linesCommand(args: string[]): number {
+  const { values, positionals } = parse("lines", args, {
+    json: reporting.json,
+    number: { type: "string" },
+  });
+  const [file] = positionals;
+  if (positionals.length !== 1 || file === undefined) {
+    throw new UsageError("lines needs one Layout file.", "chavi lines");
+  }
+  const half = values.number;
+  if (half !== undefined && !halfNames.includes(half as HalfName)) {
+    throw new UsageError(
+      `--number takes left, right or whole, not ${JSON.stringify(half)}.`,
+      "chavi lines",
+    );
+  }
+  const doc = read(file);
+  const result = validate(doc);
+  if (result.ok && result.value.kind !== "layout") {
+    throw new UsageError(`lines reads a Layout, and ${file} is a Keymap.`, "chavi lines");
+  }
+  const failed = report(result.issues.map(inFile(file)), reportingFrom(values));
+  if (failed || !result.ok || result.value.kind !== "layout") return 1;
+  const layout = result.value;
+  const halves = readLines(layout);
+  if (half === undefined) {
+    process.stdout.write(printLines(layout, halves));
+    return 0;
+  }
+  const lines = halves.find((found) => found.half === half);
+  if (lines === undefined) {
+    const has = halves.map((found) => found.half);
+    throw new UsageError(
+      has.includes("whole")
+        ? `${file} is one piece, so --number takes whole, not ${half}.`
+        : `${file} is split, so --number takes ${has.join(" or ")}, not ${half}.`,
+      "chavi lines",
+    );
+  }
+  // Numbered as the newest version, which migrate can always reach once validate has.
+  const migrated = migrate(doc);
+  if (!migrated.ok) return 1;
+  process.stdout.write(`${JSON.stringify(numberHalf(migrated.value, lines), null, 2)}\n`);
+  return 0;
+}
+
+/** What `--number` takes: a Half, or the whole of a one-piece Layout. */
+const halfNames: readonly HalfName[] = ["left", "right", "whole"];
+
+/**
+ * Each Half's Lines, one to an output line, as its Half, where the Line
+ * comes from (its `line` or geometry) and its Keys by id, else `#index`, a
+ * Key `reading-order-unsure` names marked `?`. The columns line up.
+ */
+function printLines(layout: Layout, halves: readonly HalfLines[]): string {
+  const entries = halves.flatMap(({ half, lines, unsure }) =>
+    lines.map(({ line, keys }) => ({
+      half,
+      from: line === undefined ? "geometry" : `line ${line}`,
+      keys: keys
+        .map((k) => `${layout.keys[k]!.id ?? `#${k}`}${unsure.includes(k) ? "?" : ""}`)
+        .join(" "),
+    })),
+  );
+  const width = (column: "half" | "from") =>
+    Math.max(...entries.map((entry) => entry[column].length));
+  return entries
+    .map(
+      (entry) =>
+        `${entry.half.padEnd(width("half"))}  ${entry.from.padEnd(width("from"))}  ${entry.keys}\n`,
+    )
+    .join("");
+}
+
 function importCommand(args: string[]): number {
   const { values, positionals } = parse("import", args, {
     ...reporting,
@@ -325,6 +401,8 @@ Commands:
   render <layout> <keymap>     Write a Keymap on its Layout as HTML to stdout
   migrate <file>               Write a Layout or Keymap in the newest format
                                version to stdout
+  lines <layout>               Print how each Half reads, Line by Line, or
+                               with --number write it numbered to stdout
   import via <definition> <saved>
                                Import a VIA board's definition and a keymap
                                saved from VIA as a Layout and a Keymap
@@ -384,6 +462,37 @@ Options:
 
 ${exitStatus}`,
     run: migrateCommand,
+  },
+  lines: {
+    help: `Usage: chavi lines [--number <left|right|whole>] [--json] <layout>
+
+Prints how each Half of a Layout reads, one Line to an output line: its Half
+(left, right, or whole on a one-piece Layout), where the Line comes from
+("line N" when the Keys name it, "geometry" when their positions read it)
+and its Keys in reading order, each by its id, or #index without one. A Key
+marked ? is one reading-order-unsure names: a Line would settle it.
+
+  left   line 0    esc q w e r t
+  right  geometry  y u i? o p
+
+A row geometry reads out of left-to-right order, as Keys turned together
+can be, prints as more than one Line, so that numbering keeps its order.
+
+Options:
+  --number <half>        Write the Layout to stdout instead, every Key of that
+                         Half given the Line it is read in now, ready to
+                         correct: geometry's from 0, top first, or the Line it
+                         names. Key order, shorthand and unknown fields are
+                         kept. The file is left alone
+  --json                 Print the issues to stderr as one JSON array instead,
+                         each issue with the file it was found in
+  -h, --help             Show this help
+
+Issues go to stderr as chavi validate prints them. Nothing is written when
+the Layout has an error.
+
+${exitStatus}`,
+    run: linesCommand,
   },
   import: {
     help: `Usage: chavi import via [options] <definition> <saved>
