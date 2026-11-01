@@ -14,6 +14,7 @@ import type { SourceKey } from "./geometry.ts";
  * group's first choice, whichever build is chosen.
  */
 export const viaPlacement: PlacementRule = {
+  frame: "turned",
   shift(first, chosen) {
     const from = corner(topLeftKey(first));
     const to = corner(topLeftKey(chosen));

@@ -5,16 +5,21 @@ import { isFields, type Fields } from "../fields.ts";
 import { count, Issues } from "../issues.ts";
 import type { SourceLayer } from "./bindings.ts";
 import { chooseOptions, type LayoutOptions } from "./build.ts";
-import type { ImportIds } from "./documents.ts";
+import { customKeycodes, readDefinition } from "./definition.ts";
 import type { Matrix } from "./geometry.ts";
-import { keycodes, type KeyLabel, type Labels } from "./keycodes.ts";
-import { importBoard, type ImportResult, type SourceBoard } from "./pipeline.ts";
+import { keycodes, type Labels } from "./keycodes.ts";
+import {
+  importBoard,
+  type ImporterOptions,
+  type ImportResult,
+  type SourceBoard,
+} from "./pipeline.ts";
 import { viaPlacement } from "./via-placement.ts";
 
 export type { ImportIds } from "./documents.ts";
 export type { LayoutOptions } from "./build.ts";
 export type { KeyLabel, Labels } from "./keycodes.ts";
-export type { ImportResult } from "./pipeline.ts";
+export type { ImporterOptions, ImportResult } from "./pipeline.ts";
 
 /** The two files VIA works from, each parsed from JSON. */
 export interface ViaInput {
@@ -25,7 +30,7 @@ export interface ViaInput {
 }
 
 /** How to import a VIA board. */
-export interface ViaOptions {
+export interface ViaOptions extends ImporterOptions {
   /**
    * The layout options fitted, named by the definition's labels: a toggle
    * by `true` or `false`, or by a word git reads as one (`"yes"`, `"off"`,
@@ -34,8 +39,6 @@ export interface ViaOptions {
    * takes its first choice.
    */
   options?: LayoutOptions;
-  /** Ids for the Layout and Keymap in place of the ones made from the definition's name. */
-  id?: ImportIds;
   /**
    * The owner's Labels by keycode, as the saved keymap spells it, read
    * before chavi-viz's own, as in `{ "KC_LGUI": "⌘", "MACRO(0)": "Sign off" }`.
@@ -45,15 +48,6 @@ export interface ViaOptions {
    * still reads as its Layer. `relabel` in `chavi-viz/importers/shared` does the same to a Keymap already imported.
    */
   labels?: Labels;
-  /**
-   * Splits the board into Halves by matrix row, as split firmware wires it:
-   * the first half of the matrix's rows is the left Half, the rest the
-   * right. The rows must also part the board, with every Key on the left
-   * rows wholly left of every Key on the right rows once turned; otherwise
-   * the import stops with a `split-rows-overlap` error. Without this a
-   * board is one piece, as Halves are never guessed.
-   */
-  split?: boolean;
 }
 
 /**
@@ -94,7 +88,7 @@ function readVia(
     issues.error("invalid-type", "", "Pass the two files as { definition, keymap }.");
     return undefined;
   }
-  const definition = readDefinition(input.definition, issues);
+  const definition = readDefinition(input.definition, "VIA", issues);
   const layers = readSavedKeymap(input.keymap, definition?.matrix, issues);
   if (definition === undefined || layers === undefined) return undefined;
   checkBoard(definition.fields, input.keymap as Fields, issues);
@@ -119,101 +113,6 @@ function readVia(
     layers,
     custom: customKeycodes(definition.fields.customKeycodes),
   };
-}
-
-/**
- * The names a definition gives the board's own keycodes, `CUSTOM(n)` by n:
- * the short name VIA shows on a key, spoken as the full name, or the name
- * alone. An entry without a name names nothing, and a list that isn't one
- * names no keycode.
- */
-function customKeycodes(list: unknown): (KeyLabel | undefined)[] {
-  if (!Array.isArray(list)) return [];
-  return list.map((entry: unknown) => {
-    if (!isFields(entry) || typeof entry.name !== "string" || entry.name === "") return undefined;
-    const { name, shortName } = entry;
-    if (typeof shortName !== "string" || shortName === "" || shortName === name) {
-      return { label: name };
-    }
-    return { label: shortName, name };
-  });
-}
-
-/** What VIA's reader takes from a definition. */
-interface Definition {
-  fields: Fields;
-  name: string;
-  matrix: Matrix;
-  layouts: Fields;
-  rows: unknown;
-}
-
-/** The parts of a definition the stages need, or undefined when any is missing. */
-function readDefinition(definition: unknown, issues: Issues): Definition | undefined {
-  if (!isFields(definition)) {
-    issues.error("invalid-type", "/definition", "A VIA definition must be an object.");
-    return undefined;
-  }
-  const { name, matrix, layouts } = definition;
-  if (name === undefined) {
-    issues.error(
-      "missing-field",
-      "/definition/name",
-      'A VIA definition needs the board\'s "name".',
-    );
-  } else if (typeof name !== "string") {
-    issues.error(
-      "invalid-type",
-      "/definition/name",
-      'A VIA definition\'s "name" must be a string.',
-    );
-  }
-  let size: Matrix | undefined;
-  if (matrix === undefined) {
-    issues.error(
-      "missing-field",
-      "/definition/matrix",
-      'A VIA definition needs its "matrix": { rows, cols }.',
-    );
-  } else if (!isFields(matrix)) {
-    issues.error(
-      "invalid-type",
-      "/definition/matrix",
-      'A VIA definition\'s "matrix" must be { rows, cols }.',
-    );
-  } else {
-    const [rows, cols] = (["rows", "cols"] as const).map((field) => {
-      const count = matrix[field];
-      if (typeof count === "number" && Number.isInteger(count) && count > 0) return count;
-      issues.error(
-        count === undefined ? "missing-field" : "invalid-value",
-        `/definition/matrix/${field}`,
-        `A VIA definition's matrix needs its ${field} as a whole number from 1.`,
-      );
-      return undefined;
-    });
-    if (rows !== undefined && cols !== undefined) size = { rows, cols };
-  }
-  let rows: unknown;
-  if (!isFields(layouts)) {
-    issues.error(
-      layouts === undefined ? "missing-field" : "invalid-type",
-      "/definition/layouts",
-      'A VIA definition needs "layouts": { keymap }, its keys as KLE rows.',
-    );
-  } else if (layouts.keymap === undefined) {
-    issues.error(
-      "missing-field",
-      "/definition/layouts/keymap",
-      'A VIA definition needs its keys as KLE rows in "layouts": { "keymap" }.',
-    );
-  } else {
-    rows = layouts.keymap;
-  }
-  if (typeof name !== "string" || size === undefined || !isFields(layouts) || rows === undefined) {
-    return undefined;
-  }
-  return { fields: definition, name, matrix: size, layouts, rows };
 }
 
 /**

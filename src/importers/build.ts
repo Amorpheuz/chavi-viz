@@ -20,6 +20,12 @@ export interface PlacementRule {
    */
   shift(first: readonly SourceKey[], chosen: readonly SourceKey[]): Point;
   /**
+   * Which way a shift moves a turned Key: along its own turned axes, as its
+   * position is written before turning (`"turned"`), or across the page
+   * once turned, moving its rotation point with it (`"page"`).
+   */
+  frame: "turned" | "page";
+  /**
    * The point that becomes the board's top-left corner, given the Keys of
    * the build made of every group's first choice and of the build chosen.
    */
@@ -163,7 +169,9 @@ export function buildKeys(
     const { group, choice } = key.option;
     const shift = shifts.get(group);
     if (choices.get(group) !== choice || shift === undefined) return [];
-    return [{ ...key, x: key.x - shift.x, y: key.y - shift.y }];
+    const moved = { ...key, x: key.x - shift.x, y: key.y - shift.y };
+    if (rule.frame === "page") Object.assign(moved, { rx: key.rx - shift.x, ry: key.ry - shift.y });
+    return [moved];
   });
   const origin = rule.origin(firsts, build);
   return build.map(({ option: _option, ...key }) => ({
@@ -195,6 +203,38 @@ export function turnedBox(key: KleGeometry): {
     [left, bottom],
     [right, bottom],
   ].map(([x, y]) => turnPoint(key, x!, y!));
+  const xs = corners.map(({ x }) => x);
+  const ys = corners.map(({ y }) => y);
+  return {
+    left: Math.min(...xs),
+    top: Math.min(...ys),
+    right: Math.max(...xs),
+    bottom: Math.max(...ys),
+  };
+}
+
+/**
+ * The box a Key's outline fills once turned, each of its rectangles turned
+ * on its own. That is tighter than {@link turnedBox}, which boxes the two
+ * rectangles before turning, so a turned ISO Enter's box hugs its shape.
+ */
+export function outlineBox(key: KleGeometry): {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+} {
+  const corners = [
+    [key.x, key.y, key.w, key.h],
+    [key.x + key.x2, key.y + key.y2, key.w2, key.h2],
+  ].flatMap(([x, y, w, h]) =>
+    [
+      [x!, y!],
+      [x! + w!, y!],
+      [x!, y! + h!],
+      [x! + w!, y! + h!],
+    ].map(([cx, cy]) => turnPoint(key, cx!, cy!)),
+  );
   const xs = corners.map(({ x }) => x);
   const ys = corners.map(({ y }) => y);
   return {

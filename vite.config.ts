@@ -68,6 +68,7 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
       "importers/via": "src/importers/via.ts",
+      "importers/vial": "src/importers/vial.ts",
       "importers/shared": "src/importers/shared.ts",
       cli: "src/cli/index.ts",
     },

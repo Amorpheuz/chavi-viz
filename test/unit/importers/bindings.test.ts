@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { readBindings, type SourceLayer } from "../../../src/importers/bindings.ts";
+import { readBindings, type SourceLayer, type TapDance } from "../../../src/importers/bindings.ts";
 import {
   keycodes,
   type KeycodeTable,
@@ -17,12 +17,14 @@ function bind(
     table = keycodes,
     custom,
     labels,
+    tapDances,
   }: {
     layerCount?: number;
     layer?: number;
     table?: KeycodeTable;
     custom?: readonly (KeyLabel | undefined)[];
     labels?: Labels;
+    tapDances?: readonly (TapDance | undefined)[];
   } = {},
 ) {
   const keys = codes.map((_, col) => ({ row: 0, col }));
@@ -34,7 +36,7 @@ function bind(
       })),
     ],
   }));
-  const result = readBindings(keys, layers, table, { custom, labels });
+  const result = readBindings(keys, layers, table, { custom, labels, tapDances });
   return {
     bindings: result.layers[layer],
     issues: result.issues.map(({ severity, code, path }) => [severity, code, path]),
@@ -354,6 +356,117 @@ describe("keycodes as VIA saves them", () => {
     ["MAGIC_TOGGLE_GUI", { tap: "GUI Lock" }],
   ])("%s", (code, binding) => {
     expect(one(code).binding).toEqual({ ...binding, code });
+  });
+});
+
+// Spelled as Vial saves them: its layer-taps name the Layer in the function.
+describe("keycodes as Vial saves them", () => {
+  test.each([
+    ["LT1(KC_SPACE)", { tap: "Space", hold: { layer: "layer-1" } }],
+    ["LT0(KC_ESCAPE)", { tap: "Esc", hold: { layer: "layer-0" } }],
+    ["LCG_T(KC_A)", { tap: "A", hold: "Ctrl+GUI" }],
+    ["RCG_T(KC_B)", { tap: "B", hold: "Ctrl+GUI" }],
+    ["C_S(KC_C)", { tap: "Ctrl+Shift+C" }],
+    ["OSM(MOD_LCTL|MOD_LSFT)", { tap: "Ctrl+Shift" }],
+    ["USER00", { tap: "USER00" }],
+  ])("%s", (code, binding) => {
+    expect(one(code).binding).toEqual({ ...binding, code });
+  });
+
+  test("a layer-tap to a Layer the keymap doesn't have keeps its code", () => {
+    expect(one("LT9(KC_A)")).toEqual({
+      binding: { tap: "LT9(KC_A)", code: "LT9(KC_A)" },
+      issues: warned("unknown-keycode"),
+    });
+  });
+});
+
+describe("lossy case: Vial TD(n)", () => {
+  // As a .vil saves each tap dance: on tap, on hold, on double tap, on tap
+  // and hold, then its tapping term.
+  const dance = (tap: string, hold: string, doubleTap = "KC_NO", tapHold = "KC_NO"): TapDance => ({
+    tap,
+    hold,
+    doubleTap,
+    tapHold,
+  });
+  const tapDances = [
+    dance("KC_A", "KC_LCTL"),
+    dance("KC_ESC", "MO(2)"),
+    dance("KC_A", "KC_NO", "KC_B"),
+    dance("KC_NO", "KC_NO", "KC_NO", "KC_C"),
+    dance("KC_NO", "KC_NO"),
+    dance("KC_HUH", "KC_NO"),
+    dance("KC_LEFT", "TG(1)"),
+    dance("KC_NO", "LM(1,MOD_LSFT)"),
+    dance("LSFT_T(KC_A)", "KC_NO"),
+  ];
+  const td = (n: number, labels: Labels = {}) => one(`TD(${n})`, { tapDances, labels });
+
+  test("maps the tap slot to the tap and the hold slot to the hold", () => {
+    expect(td(0)).toEqual({ binding: { tap: "A", hold: "Ctrl", code: "TD(0)" }, issues: [] });
+    expect(td(1).binding).toEqual({ tap: "Esc", hold: { layer: "layer-2" }, code: "TD(1)" });
+  });
+
+  test("warns that a double tap or a tap and hold isn't shown", () => {
+    expect(td(2)).toEqual({
+      binding: { tap: "A", code: "TD(2)" },
+      issues: warned("tap-dance-partial"),
+    });
+  });
+
+  test("with only a double tap or a tap and hold, shows its code", () => {
+    expect(td(3)).toEqual({
+      binding: { tap: "TD(3)", code: "TD(3)" },
+      issues: warned("tap-dance-partial"),
+    });
+  });
+
+  test("with nothing in any slot, does nothing", () => {
+    expect(td(4)).toEqual({ binding: { none: true }, issues: [] });
+  });
+
+  test("a slot chavi-viz can't name, or a tap dance the file lacks, shows its code", () => {
+    expect(td(5)).toEqual({
+      binding: { tap: "TD(5)", code: "TD(5)" },
+      issues: warned("unknown-keycode"),
+    });
+    expect(td(9)).toEqual({
+      binding: { tap: "TD(9)", code: "TD(9)" },
+      issues: warned("unknown-keycode"),
+    });
+    // VIA has no tap dances to read.
+    expect(one("TD(0)").issues).toEqual(warned("unknown-keycode"));
+  });
+
+  test("a hold slot that does more than hold is left out as partial", () => {
+    expect(td(6)).toEqual({
+      binding: { tap: "←", name: "Left", code: "TD(6)" },
+      issues: warned("tap-dance-partial"),
+    });
+  });
+
+  test("a tap slot's own hold is left out as partial", () => {
+    expect(td(8)).toEqual({
+      binding: { tap: "A", code: "TD(8)" },
+      issues: warned("tap-dance-partial"),
+    });
+  });
+
+  test("what a slot loses is warned about as it would be on its own", () => {
+    expect(td(7)).toEqual({
+      binding: { hold: { layer: "layer-1" }, code: "TD(7)" },
+      issues: warned("layer-mod-dropped"),
+    });
+  });
+
+  test("the owner's labels reach its slots, and the whole code", () => {
+    expect(td(0, { KC_LCTL: "⌃" }).binding).toEqual({ tap: "A", hold: "⌃", code: "TD(0)" });
+    expect(td(0, { "TD(0)": "A/⌃" }).binding).toEqual({
+      tap: "A/⌃",
+      hold: "Ctrl",
+      code: "TD(0)",
+    });
   });
 });
 

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { buildKeys, chooseOptions } from "../../../src/importers/build.ts";
+import { buildKeys, chooseOptions, type PlacementRule } from "../../../src/importers/build.ts";
 import { readGeometry } from "../../../src/importers/geometry.ts";
+import { vialPlacement } from "../../../src/importers/vial-placement.ts";
 import { viaPlacement } from "../../../src/importers/via-placement.ts";
 import optionMove from "../../fixtures/option-move/option-move.json" with { type: "json" };
 
@@ -14,6 +15,7 @@ describe("choose a build by the definition's own labels", () => {
       choices: new Map([
         [0, 1],
         [1, 1],
+        [2, 0],
       ]),
       issues: [],
     });
@@ -24,6 +26,7 @@ describe("choose a build by the definition's own labels", () => {
       new Map([
         [0, 0],
         [1, 1],
+        [2, 0],
       ]),
     );
   });
@@ -66,6 +69,7 @@ describe("choose a build by the definition's own labels", () => {
       choices: new Map([
         [0, choice],
         [1, 0],
+        [2, 0],
       ]),
       issues: [],
     });
@@ -108,10 +112,10 @@ describe("choose a build by the definition's own labels", () => {
 });
 
 /** Each built Key's matrix position and geometry, to a millionth of a key unit. */
-function built(choices: Map<number, number>) {
+function built(choices: Map<number, number>, rule: PlacementRule = viaPlacement) {
   const { keys } = readGeometry(optionMove.layouts.keymap, "", optionMove.matrix);
   const round = (n: number) => Math.round(n * 1e6) / 1e6;
-  return buildKeys(keys, choices, viaPlacement).map(({ row, col, x, y, w, r, rx, ry, x2 }) => ({
+  return buildKeys(keys, choices, rule).map(({ row, col, x, y, w, r, rx, ry, x2 }) => ({
     at: `${row},${col}`,
     x: round(x),
     y: round(y),
@@ -179,5 +183,102 @@ describe("move a chosen option onto option 0's place by VIA's rule", () => {
       "2,0",
       "2,1",
     ]);
+  });
+});
+
+// VIA moves a chosen Key by its top-left corner along its group's own axes;
+// on the Tall Key, turned 20°, that lines up the two choices' top-left
+// corners, as VIA's reader does for the turned split space bar above.
+test("VIA lines up a turned group's choices by their top-left corners", () => {
+  const tall = built(
+    new Map([
+      [0, 0],
+      [1, 0],
+      [2, 1],
+    ]),
+  ).find(({ at }) => at === "2,2");
+  expect(tall).toEqual({ at: "2,2", x: 5.173648, y: 5, w: 1, r: 20, rx: 5.173648, ry: 5, x2: 0 });
+});
+
+// Vial's rule, from vial-gui's KeyboardWidget.place_widgets at aef8222:
+// each choice's Keys are boxed once turned, both rectangles of each Key, and
+// the chosen ones move across the page, after turning, by the distance
+// between the left edges of the two choices' boxes and between their top
+// edges, each on its own. Then the build chosen is moved to start at 0, 0.
+// These positions were worked out by hand from that code; vial-gui draws
+// each cap 0.2/3.4 of a key short, which moves the whole board a hundredth
+// of a key on its Layout tab but cancels out of every shift here.
+//
+// Checked on Vial's Layout tab with this board loaded as a dummy keyboard
+// (2026-11-01), at about 31 px a key: with Tall Key off and on, the turned
+// key's left edge stays 145–146 px right of key 2,0's (VIA's rule would
+// move it 11 px left), and its top stays level with 2,0's. The ISO Enter's
+// box and the split space bar's start where the ANSI Enter's and the 3u
+// bar's do, to the pixel.
+describe("move a chosen option onto option 0's place by Vial's rule", () => {
+  const vial = (choices: [number, number][]) => built(new Map(choices), vialPlacement);
+
+  test("the first choices stay where they are drawn, as VIA has them", () => {
+    expect(
+      vial([
+        [0, 0],
+        [1, 0],
+        [2, 0],
+      ]),
+    ).toEqual(
+      built(
+        new Map([
+          [0, 0],
+          [1, 0],
+          [2, 0],
+        ]),
+      ),
+    );
+  });
+
+  // The split space bar's box and the 3u one's share their left edge's
+  // lower corner and their top-left corner, so the split bar lands where
+  // VIA puts it. It moves across the page, though, so its rotation point
+  // moves with it. The ISO Enter's box starts at its upper rectangle, as
+  // VIA's corner does.
+  test("the split space bar and the ISO Enter land where VIA puts them", () => {
+    const moved = vial([
+      [0, 1],
+      [1, 1],
+    ]);
+    expect(moved.filter(({ at }) => ["1,0", "1,1", "0,2"].includes(at))).toEqual([
+      // Unturned, its rotation point moves with it to no effect.
+      { at: "0,2", x: 2.423648, y: 0, w: 1.25, r: 0, rx: -3.326352, ry: 0, x2: -0.25 },
+      { at: "1,0", x: 0.43412, y: 2.022788, w: 1.5, r: 10, rx: 0.43412, ry: 0.522788, x2: 0 },
+      { at: "1,1", x: 1.93412, y: 2.022788, w: 1.5, r: 10, rx: 0.43412, ry: 0.522788, x2: 0 },
+    ]);
+  });
+
+  // Turned 20° clockwise, a Key's box starts at its top-left corner across
+  // and its bottom-left corner down the page; the Tall Key's bottom-left
+  // corner reaches sin 20° further left than the 1u Key's. Vial lines up the
+  // boxes, so the Tall Key sits sin 20° (0.342) right of where VIA puts it.
+  test("a turned group's choices line up by their boxes, not their corners", () => {
+    const tall = vial([
+      [0, 0],
+      [1, 0],
+      [2, 1],
+    ]).find(({ at }) => at === "2,2");
+    expect(tall).toEqual({
+      at: "2,2",
+      x: 6.199709,
+      y: 5.120615,
+      w: 1,
+      r: 20,
+      rx: 6.199709,
+      ry: 3.120615,
+      x2: 0,
+    });
+  });
+
+  test("the origin is the corner of the build chosen", () => {
+    // Without the turned space bar, the leftmost Key is 0,0, drawn at x 1.
+    const keys = vial([[1, 0]]);
+    expect(keys.find(({ at }) => at === "0,0")).toMatchObject({ x: 0, y: 0 });
   });
 });

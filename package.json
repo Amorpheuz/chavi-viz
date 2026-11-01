@@ -29,6 +29,10 @@
       "types": "./dist/importers/via.d.ts",
       "default": "./dist/importers/via.js"
     },
+    "./importers/vial": {
+      "types": "./dist/importers/vial.d.ts",
+      "default": "./dist/importers/vial.js"
+    },
     "./importers/shared": {
       "types": "./dist/importers/shared.d.ts",
       "default": "./dist/importers/shared.js"

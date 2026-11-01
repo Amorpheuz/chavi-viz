@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, test } from "vite-plus/test";
 
+import { importVial } from "../../src/importers/vial.ts";
 import { importVia } from "../../src/importers/via.ts";
 import { check, render, validate, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { numpad, twin } from "../fixtures/index.ts";
@@ -545,6 +546,50 @@ describe("chavi import via", () => {
   });
 });
 
+describe("chavi import vial", () => {
+  const read = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
+  const definition = fixture("vial/lumberjack.json");
+  const saved = fixture("saved/lumberjack.vil");
+  const stdoutOf = (result: ReturnType<typeof importVial>) =>
+    result.ok
+      ? `${JSON.stringify({ layout: result.layout, keymap: result.keymap }, null, 2)}\n`
+      : "";
+  const imported = importVial({ definition: read(definition), keymap: read(saved) });
+
+  test("writes the Layout and Keymap to stdout, with the options the .vil saved", () => {
+    const { status, stdout, stderr } = chavi("import", "vial", definition, saved);
+    expect({ status, stdout }).toEqual({ status: 0, stdout: stdoutOf(imported) });
+    expect(stderr).toBe(
+      `${saved}#/combo  warning  combos-ignored  The saved keymap sets combos, which chavi-viz doesn't show.\n` +
+        `${saved}#/layout/0/5/6  warning  layer-mod-dropped  ${imported.issues[1]!.message}\n`,
+    );
+  });
+
+  test("takes the same flags as import via", () => {
+    const labels = writeDocument("vial-labels.json", { KC_LGUI: "⌘" });
+    const out = mkdtempSync(join(tmpdir(), "chavi-vial-"));
+    const args = ["--option", "Bottom Row=Grid", "--labels", labels, "--out", out];
+    const grid = importVial(
+      { definition: read(definition), keymap: read(saved) },
+      { options: { "Bottom Row": "Grid" }, labels: { KC_LGUI: "⌘" } },
+    );
+    if (!grid.ok) throw new Error("expected the Lumberjack to import with a grid");
+    expect(chavi("import", "vial", ...args, definition, saved).status).toBe(0);
+    expect(read(join(out, "lumberjack.layout.json"))).toEqual(grid.layout);
+    expect(read(join(out, "lumberjack-keymap.keymap.json"))).toEqual(grid.keymap);
+    expect(grid.layout.keys).toHaveLength(60);
+  });
+
+  test("--split fails on a one-piece board, as in import via", () => {
+    const { status, stdout } = chavi("import", "vial", "--split", definition, saved);
+    expect({ status, stdout }).toEqual({ status: 1, stdout: "" });
+  });
+
+  test("--strict fails on its warnings", () => {
+    expect(chavi("import", "vial", "--strict", definition, saved).status).toBe(1);
+  });
+});
+
 describe("when chavi can't run", () => {
   test("an unknown command exits 2 and points at the help", () => {
     expect(chavi("lint", "a.json")).toEqual({
@@ -630,7 +675,7 @@ describe("when chavi can't run", () => {
     expect(chavi("import")).toEqual({
       status: 2,
       stdout: "",
-      stderr: "chavi: import needs a format: via. Run chavi import --help for usage.\n",
+      stderr: "chavi: import needs a format: via or vial. Run chavi import --help for usage.\n",
     });
   });
 
@@ -638,7 +683,8 @@ describe("when chavi can't run", () => {
     expect(chavi("import", "kle", "a.json")).toEqual({
       status: 2,
       stdout: "",
-      stderr: 'chavi: import can\'t read "kle"; it reads via. Run chavi import --help for usage.\n',
+      stderr:
+        'chavi: import can\'t read "kle"; it reads via or vial. Run chavi import --help for usage.\n',
     });
   });
 
@@ -648,6 +694,15 @@ describe("when chavi can't run", () => {
       stdout: "",
       stderr:
         "chavi: import via needs a definition file and a saved keymap, in that order. Run chavi import --help for usage.\n",
+    });
+  });
+
+  test("import vial with anything but two files exits 2", () => {
+    expect(chavi("import", "vial", "a.json", "b.vil", "c.vil")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr:
+        "chavi: import vial needs a vial.json and a saved .vil, in that order. Run chavi import --help for usage.\n",
     });
   });
 

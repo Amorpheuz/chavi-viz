@@ -2,9 +2,8 @@
 // are wired to. Split firmware scans the left half's rows first, but a
 // definition's rows are only trusted when the board's shape bears them out.
 import { Issues, type Issue } from "../issues.ts";
-import { turnPoint, type BuiltKey } from "./build.ts";
+import { outlineBox, type BuiltKey } from "./build.ts";
 import type { Matrix } from "./geometry.ts";
-import type { KleGeometry } from "./kle.ts";
 
 /** Room for what adding KLE's decimals leaves over, as the documents are written to a millionth. */
 const slack = 1e-6;
@@ -24,7 +23,7 @@ export function splitHalves(
 ): { keys: BuiltKey[]; issues: Issue[] } {
   const issues = new Issues();
   const onLeft = (key: BuiltKey) => key.row < matrix.rows / 2;
-  const spans = keys.map((key) => ({ key, ...span(key) }));
+  const spans = keys.map((key) => ({ key, ...outlineBox(key) }));
   const left = spans.filter(({ key }) => onLeft(key));
   const right = spans.filter(({ key }) => !onLeft(key));
   const last = Math.ceil(matrix.rows / 2) - 1;
@@ -51,27 +50,6 @@ export function splitHalves(
     keys: keys.map((key) => ({ ...key, half: onLeft(key) ? "left" : "right" })),
     issues: issues.list,
   };
-}
-
-/**
- * How far left and right a Key's outline reaches once turned: the corners of
- * both its rectangles, each turned on its own. That is tighter than
- * `turnedBox`, which boxes the two rectangles before turning, so a turned
- * ISO Enter beside the other Half's edge can clear it.
- */
-function span(key: KleGeometry): { left: number; right: number } {
-  const xs = [
-    [key.x, key.y, key.w, key.h],
-    [key.x + key.x2, key.y + key.y2, key.w2, key.h2],
-  ].flatMap(([x, y, w, h]) =>
-    [
-      [x!, y!],
-      [x! + w!, y!],
-      [x!, y! + h!],
-      [x! + w!, y! + h!],
-    ].map(([cx, cy]) => turnPoint(key, cx!, cy!).x),
-  );
-  return { left: Math.min(...xs), right: Math.max(...xs) };
 }
 
 /** The item that beats every other, or undefined when there are none. */
