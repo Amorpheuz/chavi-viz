@@ -283,6 +283,93 @@ describe("chavi migrate", () => {
   });
 });
 
+describe("chavi lines", () => {
+  /** A split Layout: the left Half names its Lines, the right is read by geometry, a close call. */
+  const split = {
+    ...layout,
+    keys: [
+      { x: 5, y: 0, half: "right", id: "y" },
+      { x: 6, y: 0, half: "right" },
+      { x: 7, y: 0.75, half: "right", id: "n" },
+      { x: 1, y: 1, half: "left", line: 4, id: "w" },
+      { x: 0, y: 0, half: "left", line: 1 },
+      { x: 0, y: 1, half: "left", line: 4, id: "q" },
+    ],
+  };
+  const unsureSplit = `#/keys/2  warning  reading-order-unsure  ${validateMessage(split)}\n`;
+
+  test("prints each Half's Lines in reading order, its Keys by id or #index, the unsure ones marked ?", () => {
+    const path = writeDocument("split.layout.json", split);
+    expect(chavi("lines", path)).toEqual({
+      status: 0,
+      stdout: [
+        "left   line 1    #4",
+        "left   line 4    q w",
+        "right  geometry  y #1",
+        "right  geometry  n?",
+        "",
+      ].join("\n"),
+      stderr: `${path}${unsureSplit}`,
+    });
+  });
+
+  test("--number prints the Layout with every Key of that Half given the Line it is read in now", () => {
+    const path = writeDocument("split.layout.json", split);
+    const keys = [
+      { x: 5, y: 0, half: "right", id: "y", line: 0 },
+      { x: 6, y: 0, half: "right", line: 0 },
+      { x: 7, y: 0.75, half: "right", id: "n", line: 1 },
+      { x: 1, y: 1, half: "left", line: 4, id: "w" },
+      { x: 0, y: 0, half: "left", line: 1 },
+      { x: 0, y: 1, half: "left", line: 4, id: "q" },
+    ];
+    expect(chavi("lines", "--number", "right", path)).toEqual({
+      status: 0,
+      stdout: `${JSON.stringify({ ...split, keys }, null, 2)}\n`,
+      stderr: `${path}${unsureSplit}`,
+    });
+  });
+
+  test("--number on a Half that names its Lines keeps them", () => {
+    const path = writeDocument("split.layout.json", split);
+    expect(chavi("lines", "--number", "left", path).stdout).toBe(
+      `${JSON.stringify(split, null, 2)}\n`,
+    );
+  });
+
+  test("--number whole numbers a one-piece Layout", () => {
+    const path = writeDocument("pair.layout.json", layout);
+    const keys = [
+      { x: 0, y: 0, line: 0 },
+      { x: 1, y: 0, line: 0 },
+    ];
+    expect(chavi("lines", "--number", "whole", path)).toEqual({
+      status: 0,
+      stdout: `${JSON.stringify({ ...layout, keys }, null, 2)}\n`,
+      stderr: "",
+    });
+  });
+
+  test("an error prints nothing, and --json prints the issues array with its file", () => {
+    const path = writeDocument("empty.layout.json", emptyLayout);
+    expect(chavi("lines", path)).toEqual({ status: 1, stdout: "", stderr: `${path}${empty}` });
+    const { status, stdout, stderr } = chavi("lines", "--json", "--number", "whole", path);
+    expect({ status, stdout, issues: JSON.parse(stderr) as unknown }).toEqual({
+      status: 1,
+      stdout: "",
+      issues: [
+        {
+          file: path,
+          severity: "error",
+          code: "empty-list",
+          path: "/keys",
+          message: validateMessage(emptyLayout),
+        },
+      ],
+    });
+  });
+});
+
 describe("chavi import via", () => {
   const definition = fixture("via/kohaku_solder_rgb.json");
   const saved = fixture("saved/kohaku_solder_rgb.layout.json");
@@ -498,6 +585,47 @@ describe("when chavi can't run", () => {
     });
   });
 
+  test("lines with anything but one file exits 2", () => {
+    expect(chavi("lines")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: "chavi: lines needs one Layout file. Run chavi lines --help for usage.\n",
+    });
+  });
+
+  test("lines given a Keymap exits 2", () => {
+    const path = writeDocument("pair.keymap.json", keymap);
+    expect(chavi("lines", path)).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: `chavi: lines reads a Layout, and ${path} is a Keymap. Run chavi lines --help for usage.\n`,
+    });
+  });
+
+  test("--number with anything but left, right or whole exits 2", () => {
+    expect(chavi("lines", "--number", "both", fixture("twin/twin.layout.json"))).toEqual({
+      status: 2,
+      stdout: "",
+      stderr:
+        'chavi: --number takes left, right or whole, not "both". Run chavi lines --help for usage.\n',
+    });
+  });
+
+  test("--number on a Half the Layout doesn't have exits 2", () => {
+    const twinLayout = fixture("twin/twin.layout.json");
+    expect(chavi("lines", "--number", "whole", twinLayout)).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: `chavi: ${twinLayout} is split, so --number takes left or right, not whole. Run chavi lines --help for usage.\n`,
+    });
+    const path = writeDocument("pair.layout.json", layout);
+    expect(chavi("lines", "--number", "left", path)).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: `chavi: ${path} is one piece, so --number takes whole, not left. Run chavi lines --help for usage.\n`,
+    });
+  });
+
   test("import with no format exits 2", () => {
     expect(chavi("import")).toEqual({
       status: 2,
@@ -565,6 +693,7 @@ describe("chavi --help", () => {
     expect(stdout).toContain("  validate <file>...");
     expect(stdout).toContain("  render <layout> <keymap>");
     expect(stdout).toContain("  migrate <file>");
+    expect(stdout).toContain("  lines <layout>");
     expect(stdout).toContain("  import via <definition> <saved>");
   });
 
@@ -578,6 +707,7 @@ describe("chavi --help", () => {
     ["validate", "Usage: chavi validate [--json] [--strict] <file>...\n"],
     ["render", "Usage: chavi render [options] <layout> <keymap>\n"],
     ["migrate", "Usage: chavi migrate [--json] <file>\n"],
+    ["lines", "Usage: chavi lines [--number <left|right|whole>] [--json] <layout>\n"],
     ["import", "Usage: chavi import via [options] <definition> <saved>\n"],
   ])("chavi %s --help shows the command's argument shape", (command, usage) => {
     const { status, stdout, stderr } = chavi(command, "--help");

@@ -147,6 +147,46 @@ export function readingOrder(keys: readonly Key[], members: number[]): number[] 
     : byGeometry(keys, members, shipped).order;
 }
 
+/** One Line of a Half, as a reader meets it. */
+export interface ReadLine {
+  /** The Line its Keys name, or none when geometry reads the Half. */
+  line?: number;
+  /** Its Keys in reading order, as indexes into the Layout's. */
+  keys: number[];
+}
+
+/**
+ * A Half's Keys Line by Line, in the order a reader meets them: the Lines
+ * its Keys name, lowest first, each with its number, or else the rows
+ * geometry reads it in, top first, with none. Numbering the Half with the
+ * second, from 0, keeps its reading order: a Line reads left to right, so a
+ * row geometry reads otherwise, as it can a row of Keys turned together,
+ * splits into consecutive Lines wherever its next Key stands to the left.
+ */
+export function readingLines(keys: readonly Key[], members: number[]): ReadLine[] {
+  if (readByLines(keys, members)) {
+    return linesOf(keys, members).map(({ line, centres }) => ({
+      line,
+      keys: centres.map((point) => point.k),
+    }));
+  }
+  const centres = new Map(frameCentres(keys, members).map((point) => [point.k, point]));
+  // Whether a Line reads Key b after Key a: left to right, then top to bottom.
+  const after = (a: number, b: number) => {
+    const [p, q] = [centres.get(a)!, centres.get(b)!];
+    return q.x > p.x || (q.x === p.x && q.y > p.y);
+  };
+  return byGeometry(keys, members, shipped).rowOrder.flatMap((row) => {
+    const lines = [[row[0]!]];
+    for (const k of row.slice(1)) {
+      const line = lines.at(-1)!;
+      if (after(line.at(-1)!, k)) line.push(k);
+      else lines.push([k]);
+    }
+    return lines.map((line) => ({ keys: line }));
+  });
+}
+
 /** Whether a Half is read by its Lines: whether its Keys name them. */
 const readByLines = (keys: readonly Key[], members: number[]): boolean =>
   members.some((k) => keys[k]!.line !== undefined);
@@ -277,6 +317,8 @@ interface Place {
 interface Reading {
   /** The Half's Keys in reading order. */
   order: number[];
+  /** The same Keys in the rows the last pass built, top first, each in reading order. */
+  rowOrder: number[][];
   /** The rows the last pass built, top first, each left to right. */
   rows: Place[][];
   /** The columns the last pass built them from, left first, each top first. */
@@ -303,6 +345,7 @@ function byGeometry(keys: readonly Key[], members: number[], rule: Rule): Readin
     const place = ({ k, x, y, tall }: KeyCentre): Place => ({ keys: [k], x, y, tall });
     return {
       order: keysIn(read.rows),
+      rowOrder: read.rows.map((row) => keysIn([row])),
       rows: read.rows.map((row) => row.map(place)),
       columns: read.columns.map((column) => column.map(place)),
       boundary: read.boundary.map((point) => point.k),
@@ -332,10 +375,12 @@ function byGeometry(keys: readonly Key[], members: number[], rule: Rule): Readin
   const read = inRows(points, rule);
   const place = ({ k, x, y, tall }: KeyCentre): Place => ({ keys: runs[k]!.keys, x, y, tall });
   boundary.push(...read.boundary.flatMap((point) => runs[point.k]!.keys));
+  const rowOrder = read.rows.map((row) =>
+    inWrittenOrder(row.map((point) => runs[point.k]!)).flatMap((run) => run.keys),
+  );
   return {
-    order: read.rows
-      .flatMap((row) => inWrittenOrder(row.map((point) => runs[point.k]!)))
-      .flatMap((run) => run.keys),
+    order: rowOrder.flat(),
+    rowOrder,
     rows: read.rows.map((row) => row.map(place)),
     columns: read.columns.map((column) => column.map(place)),
     boundary,
