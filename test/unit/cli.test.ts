@@ -560,7 +560,7 @@ describe("chavi import vial", () => {
     const { status, stdout, stderr } = chavi("import", "vial", definition, saved);
     expect({ status, stdout }).toEqual({ status: 0, stdout: stdoutOf(imported) });
     expect(stderr).toBe(
-      `${saved}#/combo  warning  combos-ignored  The saved layout sets combos, which chavi-viz doesn't show.\n` +
+      `${saved}#/combo  warning  combos-ignored  The saved keymap sets combos, which chavi-viz doesn't show.\n` +
         `${saved}#/layout/0/5/6  warning  layer-mod-dropped  ${imported.issues[1]!.message}\n`,
     );
   });

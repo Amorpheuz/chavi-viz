@@ -5,7 +5,7 @@ Vial builds the board's definition into the firmware, compressed with xz,
 so that its app can draw the board. When the definition was never
 published, as with some boards sold with Vial already on them, this gets it
 back from the firmware file you would flash: a .uf2, an Intel .hex, or a
-raw .bin. Then import it with your saved layout:
+raw .bin. Then import it with your saved keymap:
 
     python3 scripts/extract-vial-definition.py firmware.uf2 vial.json
     chavi import vial vial.json saved.vil

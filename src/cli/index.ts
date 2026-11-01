@@ -506,7 +506,7 @@ ${exitStatus}`,
        chavi import vial [options] <vial.json> <saved.vil>
 
 Imports a board from its VIA definition and a keymap saved from VIA's Save +
-Load pane (a .layout.json), or from its Vial definition and a layout saved
+Load pane (a .layout.json), or from its Vial definition and a keymap saved
 from Vial's File menu (a .vil), as a chavi-viz Layout and Keymap, and writes
 them to stdout as { "layout": …, "keymap": … }. Nothing is written when an
 error, or with --strict a warning, stops it. Each issue names the file it
@@ -532,7 +532,9 @@ Options:
                          { "KC_LGUI": "⌘", "MACRO(0)": "Sign off" }, or with
                          a spoken name, { "KC_LALT": { "label": "⌥",
                          "name": "Option" } }. A keycode's Label reaches it
-                         inside other codes too, as in LGUI(KC_C)
+                         inside other codes too, as in LGUI(KC_C). Vial
+                         spells a macro M0, and a code it saved as hex is
+                         read in QMK's spelling, as LM(1,MOD_LSFT)
   --split                Split the board into Halves by matrix row: the first
                          half of the rows is the left Half. It fails when
                          those rows don't sit wholly left of the rest

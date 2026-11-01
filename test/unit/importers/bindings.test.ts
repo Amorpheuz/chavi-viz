@@ -399,6 +399,7 @@ describe("lossy case: Vial TD(n)", () => {
     dance("KC_HUH", "KC_NO"),
     dance("KC_LEFT", "TG(1)"),
     dance("KC_NO", "LM(1,MOD_LSFT)"),
+    dance("LSFT_T(KC_A)", "KC_NO"),
   ];
   const td = (n: number, labels: Labels = {}) => one(`TD(${n})`, { tapDances, labels });
 
@@ -441,6 +442,13 @@ describe("lossy case: Vial TD(n)", () => {
   test("a hold slot that does more than hold is left out as partial", () => {
     expect(td(6)).toEqual({
       binding: { tap: "←", name: "Left", code: "TD(6)" },
+      issues: warned("tap-dance-partial"),
+    });
+  });
+
+  test("a tap slot's own hold is left out as partial", () => {
+    expect(td(8)).toEqual({
+      binding: { tap: "A", code: "TD(8)" },
       issues: warned("tap-dance-partial"),
     });
   });

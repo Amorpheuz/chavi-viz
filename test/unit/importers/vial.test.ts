@@ -1,5 +1,5 @@
 // The Vial Importer from end to end: Vial's own definitions (GPL, test input
-// only) with layouts saved by hand for these tests (MIT).
+// only) with keymaps saved by hand for these tests (MIT).
 import { describe, expect, test } from "vite-plus/test";
 
 import { importVial, type VialOptions } from "../../../src/importers/vial.ts";
@@ -57,7 +57,7 @@ describe("import the Lumberjack", () => {
     ]);
   });
 
-  test("with the bottom row the saved layout chose, 2u space bars", () => {
+  test("with the bottom row the saved keymap chose, 2u space bars", () => {
     // 60 Keys on the grid; the 2u space bars each take two Keys' places.
     expect(result.layout.keys).toHaveLength(58);
     expect(result.layout.keys.filter(({ w }) => w === 2)).toEqual([
@@ -199,7 +199,7 @@ const fourKeys = { ...saved, layout: [[["KC_A", "KC_B", "KC_C", "KC_D"]]] };
 const widths = (result: ReturnType<typeof importVial>) =>
   result.ok ? result.layout.keys.map(({ w }) => w ?? 1) : found(result);
 
-describe("layout options from the saved layout's layout_options", () => {
+describe("layout options from the saved keymap's layout_options", () => {
   // Vial packs the choices into one number, the first option in its highest
   // bits: a toggle takes one bit, a list as many as its last choice's place.
   test("each option read from its own bits", () => {
@@ -242,6 +242,21 @@ describe("layout options from the saved layout's layout_options", () => {
     expect(importVial({ definition: options, keymap: lacking }, { options: { B: "y" } }).ok).toBe(
       true,
     );
+  });
+
+  // Vial writes a list's choice in binary, padded to the bits its last
+  // choice needs; with one choice, choice 0 is still written "0", a bit.
+  test("a list of one choice takes a bit, as Vial packs it", () => {
+    const single = {
+      ...options,
+      layouts: { ...options.layouts, labels: ["A", ["B", "x"], "C"] },
+    };
+    // A on, B's only choice, C off: 1, 0, 0. A's Key is written last.
+    const result = importVial({
+      definition: single,
+      keymap: { ...fourKeys, layout_options: 0b100 },
+    });
+    expect(widths(result)).toEqual([1, 1, 1, 1.25]);
   });
 
   test("an unknown option passed is an error, as in VIA", () => {
@@ -303,7 +318,8 @@ describe("Vial hex, decoded for its bit-packed forms at vial_protocol 6", () => 
 });
 
 describe("lossy case: Combos, key overrides, encoders present", () => {
-  const off = { trigger: "KC_NO", replacement: "KC_NO", layers: 65535, options: 7 };
+  // Bit 7 of a key override's options enables it.
+  const off = { trigger: "KC_NO", replacement: "KC_NO", layers: 65535, options: 0x87 };
   const on = { ...off, trigger: "KC_A", replacement: "KC_B" };
   test.each([
     [
@@ -340,6 +356,14 @@ describe("lossy case: Combos, key overrides, encoders present", () => {
     expect([result.ok, found(result)]).toEqual([true, [["warning", code, path]]]);
   });
 
+  test("but a key override turned off is no warning", () => {
+    const result = importVial({
+      definition,
+      keymap: { ...saved, key_override: [{ ...on, options: 7 }] },
+    });
+    expect(found(result)).toEqual([]);
+  });
+
   test("but none set, as Vial saves every empty slot, is no warning", () => {
     const result = importVial({
       definition,
@@ -354,7 +378,7 @@ describe("lossy case: Combos, key overrides, encoders present", () => {
   });
 });
 
-test("the tap dances come from the saved layout", () => {
+test("the tap dances come from the saved keymap", () => {
   const result = importVial({
     definition,
     keymap: {
@@ -383,6 +407,14 @@ test("an encoder Vial draws isn't a Key", () => {
   expect(result.ok && result.layout.keys).toHaveLength(2);
 });
 
+test("a Key centred E is a Key, as Vial reads only e as an encoder", () => {
+  const result = importVial({
+    definition: { ...definition, layouts: { keymap: [["0,0", "0,1\n\n\n\n\n\n\n\n\nE"]] } },
+    keymap: saved,
+  });
+  expect(result.ok && result.layout.keys).toHaveLength(2);
+});
+
 describe("report what stops an import as an error, never a throw", () => {
   test.each([
     ["no input", null, [["error", "invalid-type", ""]]],
@@ -400,12 +432,12 @@ describe("report what stops an import as an error, never a throw", () => {
       [["error", "missing-field", "/definition/name"]],
     ],
     [
-      "a saved layout without its layout",
+      "a saved keymap without its layout",
       { definition, keymap: { ...saved, layout: undefined } },
       [["error", "missing-field", "/keymap/layout"]],
     ],
     [
-      "a saved layout with no Layers",
+      "a saved keymap with no Layers",
       { definition, keymap: { ...saved, layout: [] } },
       [["error", "empty-list", "/keymap/layout"]],
     ],

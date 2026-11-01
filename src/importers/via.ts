@@ -5,17 +5,21 @@ import { isFields, type Fields } from "../fields.ts";
 import { count, Issues } from "../issues.ts";
 import type { SourceLayer } from "./bindings.ts";
 import { chooseOptions, type LayoutOptions } from "./build.ts";
-import type { ImportIds } from "./documents.ts";
 import { customKeycodes, readDefinition } from "./definition.ts";
 import type { Matrix } from "./geometry.ts";
 import { keycodes, type Labels } from "./keycodes.ts";
-import { importBoard, type ImportResult, type SourceBoard } from "./pipeline.ts";
+import {
+  importBoard,
+  type ImporterOptions,
+  type ImportResult,
+  type SourceBoard,
+} from "./pipeline.ts";
 import { viaPlacement } from "./via-placement.ts";
 
 export type { ImportIds } from "./documents.ts";
 export type { LayoutOptions } from "./build.ts";
 export type { KeyLabel, Labels } from "./keycodes.ts";
-export type { ImportResult } from "./pipeline.ts";
+export type { ImporterOptions, ImportResult } from "./pipeline.ts";
 
 /** The two files VIA works from, each parsed from JSON. */
 export interface ViaInput {
@@ -26,7 +30,7 @@ export interface ViaInput {
 }
 
 /** How to import a VIA board. */
-export interface ViaOptions {
+export interface ViaOptions extends ImporterOptions {
   /**
    * The layout options fitted, named by the definition's labels: a toggle
    * by `true` or `false`, or by a word git reads as one (`"yes"`, `"off"`,
@@ -35,8 +39,6 @@ export interface ViaOptions {
    * takes its first choice.
    */
   options?: LayoutOptions;
-  /** Ids for the Layout and Keymap in place of the ones made from the definition's name. */
-  id?: ImportIds;
   /**
    * The owner's Labels by keycode, as the saved keymap spells it, read
    * before chavi-viz's own, as in `{ "KC_LGUI": "⌘", "MACRO(0)": "Sign off" }`.
@@ -46,15 +48,6 @@ export interface ViaOptions {
    * still reads as its Layer. `relabel` in `chavi-viz/importers/shared` does the same to a Keymap already imported.
    */
   labels?: Labels;
-  /**
-   * Splits the board into Halves by matrix row, as split firmware wires it:
-   * the first half of the matrix's rows is the left Half, the rest the
-   * right. The rows must also part the board, with every Key on the left
-   * rows wholly left of every Key on the right rows once turned; otherwise
-   * the import stops with a `split-rows-overlap` error. Without this a
-   * board is one piece, as Halves are never guessed.
-   */
-  split?: boolean;
 }
 
 /**

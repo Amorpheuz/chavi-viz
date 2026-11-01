@@ -28,8 +28,8 @@ export interface Matrix {
 /**
  * Places the Keys of a definition's KLE rows, found at `path`, and reads
  * each one's matrix position from its top-left legend and its layout option
- * from its bottom-right legend, both as `a,b`. A decal, an encoder with no
- * switch, and an encoder as Vial writes one, isn't a Key. A row KLE refuses, or a Key whose legends can't be
+ * from its bottom-right legend, both as `a,b`. Decals aren't Keys, and nor
+ * are encoders, whether VIA's with no switch or Vial's. A row KLE refuses, or a Key whose legends can't be
  * read or whose position is outside `matrix`, is an error, and the Keys
  * read so far are returned.
  */
@@ -131,7 +131,7 @@ const isEncoder = (legend: string | undefined): boolean =>
  * Vial's encoder: centred `e` alone, its top-left legend the encoder's
  * index and direction, not a matrix position.
  */
-const isVialEncoder = (legend: string | undefined): boolean => legend === "e" || legend === "E";
+const isVialEncoder = (legend: string | undefined): boolean => legend === "e";
 
 /** Two whole numbers from 0, split by a comma or a full-width one, as in `2,13` or `1, 0`. */
 function pair(legend: string | undefined): [number, number] | undefined {

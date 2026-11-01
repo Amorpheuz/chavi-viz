@@ -23,7 +23,7 @@ export type ImportedBinding = TapHoldBinding | NoneBinding | null;
 export const layerId = (place: number): string => `layer-${place}`;
 
 /**
- * One of Vial's tap dances, as a saved layout holds it: the keycode each
+ * One of Vial's tap dances, as a saved keymap holds it: the keycode each
  * slot sends.
  */
 export interface TapDance {
@@ -39,7 +39,7 @@ export interface KeycodeNames {
   custom?: readonly (KeyLabel | undefined)[] | undefined;
   /** The owner's Labels by source spelling, read before the table. */
   labels?: Labels | undefined;
-  /** Vial's tap dances, `TD(n)` by n; one the saved layout lacks is undefined. */
+  /** Vial's tap dances, `TD(n)` by n; one the saved keymap lacks is undefined. */
   tapDances?: readonly (TapDance | undefined)[] | undefined;
 }
 
@@ -263,7 +263,7 @@ function tapDance(code: string, n: number, at: Context): Reading {
   const entry = at.tapDances?.[n];
   if (entry === undefined) {
     return {
-      unknown: `The saved layout has no tap dance ${n}, so the Key shows ${code} as written.`,
+      unknown: `The saved keymap has no tap dance ${n}, so the Key shows ${code} as written.`,
     };
   }
   // A tap dance in a slot is never read, so one can't reach itself.
@@ -299,9 +299,8 @@ function tapDance(code: string, n: number, at: Context): Reading {
   if (tapped?.tap !== undefined) {
     binding.tap = tapped.tap;
     if (tapped.name !== undefined) binding.name = tapped.name;
-  } else if (tapped !== undefined) {
-    partial("sends a hold on a tap");
   }
+  if (tapped?.hold !== undefined) partial("holds something on its tap slot");
   if (held !== undefined) {
     if (held.tap === undefined && held.hold !== undefined) binding.hold = held.hold;
     else if (typeof held.tap === "string" && held.hold === undefined) binding.hold = held.tap;
@@ -318,8 +317,8 @@ function tapDance(code: string, n: number, at: Context): Reading {
   return { binding: { ...binding, code }, lost };
 }
 
-/** Whether a tap dance's slot sends anything: set, and to neither none nor transparent. */
-const sends = (code: unknown): boolean =>
+/** Whether a saved slot sends a keycode: set, and to neither none nor transparent. */
+export const sends = (code: unknown): boolean =>
   typeof code === "string" && code !== "" && !none.has(code) && !transparent.has(code);
 
 const spoken = ({ name }: { name?: string }): { name?: string } =>

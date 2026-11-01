@@ -42,7 +42,8 @@ const basic = [
   ).split(" "),
 ];
 const basicNames = new Map(basic.map((name, i) => [0x04 + i, name]));
-const late: [number, string][] = [
+/** The basic keycodes after the run above, which QMK numbers with gaps. */
+const afterTheRun: [number, string][] = [
   [0x00, "KC_NO"],
   [0x01, "KC_TRNS"],
   [0xcd, "KC_MS_U"],
@@ -61,7 +62,7 @@ const late: [number, string][] = [
     (mod, i): [number, string] => [0xe0 + i, `KC_${mod}`],
   ),
 ];
-for (const [number, name] of late) basicNames.set(number, name);
+for (const [number, name] of afterTheRun) basicNames.set(number, name);
 
 /** The modifiers' names in a 5-bit mask, ORed: bit 4 makes all four right-hand. */
 function mods(mask: number): string | undefined {
@@ -83,7 +84,7 @@ function modified(mask: number, key: string): string | undefined {
 }
 
 /** Each Layer key's base and function, 32 Layers apart from the next. */
-const layerKeys: [number, string][] = [
+const layerKeyBases: [number, string][] = [
   [0x5200, "TO"],
   [0x5220, "MO"],
   [0x5240, "DF"],
@@ -122,7 +123,7 @@ export function decodeVialHex(code: string): string | undefined {
     const mask = mods(n & 0x1f);
     return mask === undefined ? undefined : `OSM(${mask})`;
   }
-  for (const [base, fn] of layerKeys) {
+  for (const [base, fn] of layerKeyBases) {
     if (n >= base && n < base + 0x20) return `${fn}(${n - base})`;
   }
   if (n >= 0x5700 && n <= 0x57ff) return `TD(${low})`;

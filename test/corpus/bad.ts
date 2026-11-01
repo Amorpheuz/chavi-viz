@@ -867,7 +867,7 @@ export const badImports: BadImport[] = [
 ];
 
 /**
- * A Vial definition and saved layout that import with issues, written as
+ * A Vial definition and saved keymap that import with issues, written as
  * {@link BadImport} is.
  */
 export interface BadVialImport {
@@ -921,7 +921,7 @@ export const badVialImports: BadVialImport[] = [
       definition,
       keymap: {
         ...vialSaved,
-        key_override: [{ trigger: "KC_A", replacement: "KC_B", options: 7 }],
+        key_override: [{ trigger: "KC_A", replacement: "KC_B", options: 0x87 }],
       },
     },
     issues: [["key-overrides-ignored", "/keymap/key_override"]],
@@ -934,7 +934,7 @@ export const badVialImports: BadVialImport[] = [
     imports: true,
   },
   {
-    name: "a saved layout without its layout options",
+    name: "a saved keymap without its layout options",
     input: { definition, keymap: { ...vialSaved, layout_options: undefined } },
     issues: [["layout-options-defaulted", "/keymap/layout_options"]],
     imports: true,

@@ -25,22 +25,30 @@ export function readDefinition(
   app: string,
   issues: Issues,
 ): Definition | undefined {
-  const a = `A ${app} definition`;
+  const subject = `A ${app} definition`;
   if (!isFields(definition)) {
-    issues.error("invalid-type", "/definition", `${a} must be an object.`);
+    issues.error("invalid-type", "/definition", `${subject} must be an object.`);
     return undefined;
   }
   const { name, matrix, layouts } = definition;
   if (name === undefined) {
-    issues.error("missing-field", "/definition/name", `${a} needs the board's "name".`);
+    issues.error("missing-field", "/definition/name", `${subject} needs the board's "name".`);
   } else if (typeof name !== "string") {
-    issues.error("invalid-type", "/definition/name", `${a}'s "name" must be a string.`);
+    issues.error("invalid-type", "/definition/name", `${subject}'s "name" must be a string.`);
   }
   let size: Matrix | undefined;
   if (matrix === undefined) {
-    issues.error("missing-field", "/definition/matrix", `${a} needs its "matrix": { rows, cols }.`);
+    issues.error(
+      "missing-field",
+      "/definition/matrix",
+      `${subject} needs its "matrix": { rows, cols }.`,
+    );
   } else if (!isFields(matrix)) {
-    issues.error("invalid-type", "/definition/matrix", `${a}'s "matrix" must be { rows, cols }.`);
+    issues.error(
+      "invalid-type",
+      "/definition/matrix",
+      `${subject}'s "matrix" must be { rows, cols }.`,
+    );
   } else {
     const [rows, cols] = (["rows", "cols"] as const).map((field) => {
       const count = matrix[field];
@@ -48,7 +56,7 @@ export function readDefinition(
       issues.error(
         count === undefined ? "missing-field" : "invalid-value",
         `/definition/matrix/${field}`,
-        `${a}'s matrix needs its ${field} as a whole number from 1.`,
+        `${subject}'s matrix needs its ${field} as a whole number from 1.`,
       );
       return undefined;
     });
@@ -59,13 +67,13 @@ export function readDefinition(
     issues.error(
       layouts === undefined ? "missing-field" : "invalid-type",
       "/definition/layouts",
-      `${a} needs "layouts": { keymap }, its keys as KLE rows.`,
+      `${subject} needs "layouts": { keymap }, its keys as KLE rows.`,
     );
   } else if (layouts.keymap === undefined) {
     issues.error(
       "missing-field",
       "/definition/layouts/keymap",
-      `${a} needs its keys as KLE rows in "layouts": { "keymap" }.`,
+      `${subject} needs its keys as KLE rows in "layouts": { "keymap" }.`,
     );
   } else {
     rows = layouts.keymap;

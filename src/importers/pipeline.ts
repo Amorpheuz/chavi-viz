@@ -14,7 +14,7 @@ import { prune } from "./prune.ts";
 /**
  * What a reader makes of a firmware's files: the board's name, its KLE rows,
  * its matrix, the choice for each layout option group, each saved Layer's
- * keycodes, and the names it gives its own keycodes.
+ * keycodes, the names it gives its own keycodes, and its tap dances.
  */
 export interface SourceBoard {
   name: string;
@@ -28,6 +28,23 @@ export interface SourceBoard {
   layers: readonly SourceLayer[];
   /** The definition's names for its custom keycodes, by number; one it doesn't name is undefined. */
   custom?: readonly (KeyLabel | undefined)[];
+  /** Vial's tap dances, `TD(n)` by n, as the saved keymap holds them. */
+  tapDances?: readonly TapDance[];
+}
+
+/** The options every Importer takes, beside its layout options and Labels. */
+export interface ImporterOptions {
+  /** Ids for the Layout and Keymap in place of the ones made from the definition's name. */
+  id?: ImportIds;
+  /**
+   * Splits the board into Halves by matrix row, as split firmware wires it:
+   * the first half of the matrix's rows is the left Half, the rest the
+   * right. The rows must also part the board, with every Key on the left
+   * rows wholly left of every Key on the right rows once turned; otherwise
+   * the import stops with a `split-rows-overlap` error. Without this a
+   * board is one piece, as Halves are never guessed.
+   */
+  split?: boolean;
 }
 
 /** What one Importer brings to the shared stages, and the caller's ids. */
@@ -41,8 +58,6 @@ export interface ImporterRules {
   labels?: Labels | undefined;
   /** Whether to split the board into Halves by matrix row. */
   split?: boolean | undefined;
-  /** Vial's tap dances, `TD(n)` by n. */
-  tapDances?: readonly TapDance[] | undefined;
 }
 
 /**
@@ -83,7 +98,7 @@ export function importBoard(
   const bindings = readBindings(keys, board.layers, rules.keycodes, {
     custom: board.custom,
     labels: rules.labels,
-    tapDances: rules.tapDances,
+    tapDances: board.tapDances,
   });
   issues.push(...bindings.issues);
   const layers = prune(

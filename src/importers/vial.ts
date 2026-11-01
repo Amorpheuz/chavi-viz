@@ -1,66 +1,62 @@
-// The Vial Importer: a board's vial.json and a layout saved from Vial (a
+// The Vial Importer: a board's vial.json and a keymap saved from Vial (a
 // .vil), to a Layout and a Keymap. Vial's reader turns the two files into a
 // source board, and the shared stages do the rest.
 import { isFields, type Fields } from "../fields.ts";
 import { count, Issues } from "../issues.ts";
-import type { SourceCode, SourceLayer, TapDance } from "./bindings.ts";
+import { sends, type SourceCode, type SourceLayer, type TapDance } from "./bindings.ts";
 import { chooseOptions, type LayoutOptions } from "./build.ts";
 import { customKeycodes, readDefinition } from "./definition.ts";
-import type { ImportIds } from "./documents.ts";
 import type { Matrix } from "./geometry.ts";
 import { keycodes, type Labels } from "./keycodes.ts";
-import { importBoard, type ImportResult, type SourceBoard } from "./pipeline.ts";
+import {
+  importBoard,
+  type ImporterOptions,
+  type ImportResult,
+  type SourceBoard,
+} from "./pipeline.ts";
 import { decodeVialHex } from "./vial-hex.ts";
 import { vialPlacement } from "./vial-placement.ts";
 
 export type { ImportIds } from "./documents.ts";
 export type { LayoutOptions } from "./build.ts";
 export type { KeyLabel, Labels } from "./keycodes.ts";
-export type { ImportResult } from "./pipeline.ts";
+export type { ImporterOptions, ImportResult } from "./pipeline.ts";
 
 /** The two files Vial works from, each parsed from JSON. */
 export interface VialInput {
   /** The board's Vial definition, its `vial.json`. */
   definition: unknown;
-  /** A layout saved from Vial's File menu, a `.vil`. */
+  /** A keymap saved from Vial (its File menu calls it a layout), a `.vil`. */
   keymap: unknown;
 }
 
 /** How to import a Vial board. */
-export interface VialOptions {
+export interface VialOptions extends ImporterOptions {
   /**
-   * Layout options to fit in place of the ones the saved layout chose,
+   * Layout options to fit in place of the ones the saved keymap chose,
    * named by the definition's labels: a toggle by `true` or `false`, or by
    * a word git reads as one (`"yes"`, `"off"`, …); a list by the name of
    * its choice, as in `{ "Bottom Row": "2u Spacebars" }`. An option left out
    * keeps its saved choice.
    */
   options?: LayoutOptions;
-  /** Ids for the Layout and Keymap in place of the ones made from the definition's name. */
-  id?: ImportIds;
   /**
-   * The owner's Labels by keycode, as the saved layout spells it, read
+   * The owner's Labels by keycode, as the saved keymap spells it, read
    * before chavi-viz's own, as in `{ "KC_LGUI": "⌘", "M0": "Sign off" }`.
    * One for a keycode reaches it inside other codes too, such as
    * `LGUI(KC_C)` or a mod-tap's hold; one for a whole code replaces what
-   * its tap shows. Neither changes what a Binding does. `relabel` in
-   * `chavi-viz/importers/shared` does the same to a Keymap already imported.
+   * its tap shows. Neither changes what a Binding does: a Layer action
+   * still reads as its Layer. A code Vial saved as hex is read in QMK's
+   * spelling, so its Label is keyed as `LM(1,MOD_LSFT)`, not `0x5022`.
+   * `relabel` in `chavi-viz/importers/shared` does the same to a Keymap
+   * already imported.
    */
   labels?: Labels;
-  /**
-   * Splits the board into Halves by matrix row, as split firmware wires it:
-   * the first half of the matrix's rows is the left Half, the rest the
-   * right. The rows must also part the board, with every Key on the left
-   * rows wholly left of every Key on the right rows once turned; otherwise
-   * the import stops with a `split-rows-overlap` error. Without this a
-   * board is one piece, as Halves are never guessed.
-   */
-  split?: boolean;
 }
 
 /**
- * Imports a board from its Vial definition and a layout saved from Vial: a
- * Layout of the build the saved layout chose, with any options passed in
+ * Imports a board from its Vial definition and a keymap saved from Vial: a
+ * Layout of the build the saved keymap chose, with any options passed in
  * its place, and a Keymap of every Layer that does something or that a Key
  * turns on, with ids `layer-0`, `layer-1`, …. A tap dance shows its tap and
  * hold; combos, key overrides and encoders are left out, with a warning
@@ -71,18 +67,17 @@ export function importVial(input: VialInput, options: VialOptions = {}): ImportR
   // throws, so options that aren't objects are none.
   const { options: layoutOptions, id, labels, split } = isFields(options) ? options : {};
   const issues = new Issues();
-  const read = readVial(
+  const board = readVial(
     input,
     isFields(layoutOptions) ? (layoutOptions as LayoutOptions) : undefined,
     issues,
   );
-  return importBoard(read?.board, issues.list, {
+  return importBoard(board, issues.list, {
     placement: vialPlacement,
     keycodes,
     ids: isFields(id) ? id : undefined,
     labels: isFields(labels) ? (labels as Labels) : undefined,
     split: split === true,
-    tapDances: read?.tapDances,
   });
 }
 
@@ -90,26 +85,26 @@ export function importVial(input: VialInput, options: VialOptions = {}): ImportR
 const decodedProtocol = 6;
 
 /**
- * Vial's reader: the source board of a definition and a saved layout, with
- * the saved tap dances, or undefined when either file can't be read.
+ * Vial's reader: the source board of a definition and a saved keymap, or
+ * undefined when either file can't be read.
  */
 function readVial(
   input: VialInput,
   given: LayoutOptions | undefined,
   issues: Issues,
-): { board: SourceBoard; tapDances: TapDance[] } | undefined {
+): SourceBoard | undefined {
   if (!isFields(input)) {
     issues.error("invalid-type", "", "Pass the two files as { definition, keymap }.");
     return undefined;
   }
   const definition = readDefinition(input.definition, "Vial", issues);
   if (!isFields(input.keymap)) {
-    issues.error("invalid-type", "/keymap", "A layout saved from Vial must be an object.");
+    issues.error("invalid-type", "/keymap", "A keymap saved from Vial must be an object.");
     return undefined;
   }
   const saved = input.keymap;
-  const decode = saved.vial_protocol === decodedProtocol;
-  const layers = readLayers(saved.layout, definition?.matrix, decode, issues);
+  const spellHex = saved.vial_protocol === decodedProtocol;
+  const layers = readLayers(saved.layout, definition?.matrix, spellHex, issues);
   if (definition === undefined || layers === undefined) return undefined;
 
   const labelsAt = "/definition/layouts/labels";
@@ -120,16 +115,14 @@ function readVial(
   issues.list.push(...chosen.issues);
   warnIgnored(saved, issues);
   return {
-    board: {
-      name: definition.name,
-      rows: definition.rows,
-      rowsPath: "/definition/layouts/keymap",
-      matrix: definition.matrix,
-      choices: chosen.choices,
-      layers,
-      custom: customKeycodes(definition.fields.customKeycodes),
-    },
-    tapDances: readTapDances(saved.tap_dance, decode),
+    name: definition.name,
+    rows: definition.rows,
+    rowsPath: "/definition/layouts/keymap",
+    matrix: definition.matrix,
+    choices: chosen.choices,
+    layers,
+    custom: customKeycodes(definition.fields.customKeycodes),
+    tapDances: readTapDances(saved.tap_dance, spellHex),
   };
 }
 
@@ -142,20 +135,20 @@ function readVial(
 function readLayers(
   layout: unknown,
   matrix: Matrix | undefined,
-  decode: boolean,
+  spellHex: boolean,
   issues: Issues,
 ): SourceLayer[] | undefined {
   const at = "/keymap/layout";
   if (layout === undefined) {
-    issues.error("missing-field", at, 'A layout saved from Vial needs its "layout".');
+    issues.error("missing-field", at, 'A keymap saved from Vial needs its "layout".');
     return undefined;
   }
   if (!Array.isArray(layout)) {
-    issues.error("invalid-type", at, 'A saved layout\'s "layout" must be a list of Layers.');
+    issues.error("invalid-type", at, 'A saved keymap\'s "layout" must be a list of Layers.');
     return undefined;
   }
   if (layout.length === 0) {
-    issues.error("empty-list", at, "A saved layout needs at least one Layer.");
+    issues.error("empty-list", at, "A saved keymap needs at least one Layer.");
     return undefined;
   }
   let readable = true;
@@ -179,7 +172,7 @@ function readLayers(
     }
     const codes = (layer as unknown[][]).map((row, r) =>
       row.map((code, c): SourceCode => ({
-        code: spelled(code, decode),
+        code: spelled(code, spellHex),
         path: `${layerAt}/${r}/${c}`,
       })),
     );
@@ -188,16 +181,16 @@ function readLayers(
   return readable && matrix !== undefined ? read : undefined;
 }
 
-/** A saved code, spelled out from hex when `decode` is set and it can be. */
-const spelled = (code: unknown, decode: boolean): unknown =>
-  decode && typeof code === "string" ? (decodeVialHex(code) ?? code) : code;
+/** A saved code, spelled out from hex when `spellHex` is set and it can be. */
+const spelled = (code: unknown, spellHex: boolean): unknown =>
+  spellHex && typeof code === "string" ? (decodeVialHex(code) ?? code) : code;
 
 /**
- * The layout options a saved layout chose, named as a caller would name
+ * The layout options a saved keymap chose, named as a caller would name
  * them. Vial packs them into one number, the first option in its highest
  * bits: a toggle takes one bit, and a list as many as its last choice's
- * place needs. A list's choice it lacks is an error, unless the caller names
- * that option too. A saved layout with no choices, when the definition has
+ * place needs, at least one. A list's choice it lacks is an error, unless the caller names
+ * that option too. A saved keymap with no choices, when the definition has
  * options and the caller names none, takes each first choice with a
  * `layout-options-defaulted` warning.
  */
@@ -214,7 +207,7 @@ function readSavedOptions(
       issues.warning(
         "layout-options-defaulted",
         at,
-        "The saved layout doesn't say which layout options are fitted, and none were named, so each takes its first choice.",
+        "The saved keymap doesn't say which layout options are fitted, and none were named, so each takes its first choice.",
       );
     }
     return {};
@@ -233,8 +226,9 @@ function readSavedOptions(
     if (typeof name !== "string" || !choices.every((choice) => typeof choice === "string")) {
       continue;
     }
-    // As many bits as the last choice's place needs: none for one choice.
-    const size = 2 ** (32 - Math.clz32(choices.length - 1));
+    // As many bits as the last choice's place needs, and at least one:
+    // Vial writes choice 0 as "0" even when it is the only choice.
+    const size = 2 ** Math.max(1, 32 - Math.clz32(choices.length - 1));
     const choice = rest % size;
     rest = Math.floor(rest / size);
     if (choice < choices.length) {
@@ -243,7 +237,7 @@ function readSavedOptions(
       issues.error(
         "unknown-layout-option",
         at,
-        `The saved layout chose ${JSON.stringify(name)}'s choice ${choice}, but it has only ${count(choices.length, "choice")}.`,
+        `The saved keymap chose ${JSON.stringify(name)}'s choice ${choice}, but it has only ${count(choices.length, "choice")}.`,
       );
     }
   }
@@ -255,21 +249,21 @@ function readSavedOptions(
  * out from hex as the Layers are. An entry that isn't a list of slots is
  * none.
  */
-function readTapDances(list: unknown, decode: boolean): TapDance[] {
+function readTapDances(list: unknown, spellHex: boolean): TapDance[] {
   if (!Array.isArray(list)) return [];
   return list.map((entry: unknown) => {
     const [tap, hold, doubleTap, tapHold] = Array.isArray(entry) ? entry : [];
     return {
-      tap: spelled(tap, decode),
-      hold: spelled(hold, decode),
-      doubleTap: spelled(doubleTap, decode),
-      tapHold: spelled(tapHold, decode),
+      tap: spelled(tap, spellHex),
+      hold: spelled(hold, spellHex),
+      doubleTap: spelled(doubleTap, spellHex),
+      tapHold: spelled(tapHold, spellHex),
     };
   });
 }
 
 /**
- * Warns once for each kind of thing a saved layout sets that chavi-viz
+ * Warns once for each kind of thing a saved keymap sets that chavi-viz
  * leaves out: combos, key overrides and encoders. Vial saves every slot
  * the firmware has, set or not, so only a slot with a keycode in it counts.
  */
@@ -279,17 +273,23 @@ function warnIgnored(saved: Fields, issues: Issues): void {
     issues.warning(
       "combos-ignored",
       "/keymap/combo",
-      "The saved layout sets combos, which chavi-viz doesn't show.",
+      "The saved keymap sets combos, which chavi-viz doesn't show.",
     );
   }
   const overrides = Array.isArray(saved.key_override) ? saved.key_override : [];
-  if (
-    overrides.some((entry) => isFields(entry) && (sends(entry.trigger) || sends(entry.replacement)))
-  ) {
+  // Bit 7 of a key override's options turns it on.
+  const overriding = overrides.some(
+    (entry) =>
+      isFields(entry) &&
+      typeof entry.options === "number" &&
+      (entry.options & 0x80) !== 0 &&
+      (sends(entry.trigger) || sends(entry.replacement)),
+  );
+  if (overriding) {
     issues.warning(
       "key-overrides-ignored",
       "/keymap/key_override",
-      "The saved layout sets key overrides, which chavi-viz doesn't show.",
+      "The saved keymap sets key overrides, which chavi-viz doesn't show.",
     );
   }
   const encoders = Array.isArray(saved.encoder_layout) ? saved.encoder_layout : [];
@@ -302,12 +302,7 @@ function warnIgnored(saved: Fields, issues: Issues): void {
     issues.warning(
       "encoders-ignored",
       "/keymap/encoder_layout",
-      "The saved layout sets encoders, which chavi-viz doesn't show.",
+      "The saved keymap sets encoders, which chavi-viz doesn't show.",
     );
   }
 }
-
-/** Whether a saved slot sends a keycode: set, and neither none nor transparent. */
-const sends = (code: unknown): boolean =>
-  typeof code === "string" &&
-  !["", "KC_NO", "XXXXXXX", "KC_TRNS", "KC_TRANSPARENT", "_______"].includes(code);
