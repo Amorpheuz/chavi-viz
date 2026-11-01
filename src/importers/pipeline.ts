@@ -3,7 +3,7 @@
 // then writing the documents and Validate.
 import type { Issue } from "../issues.ts";
 import type { KeymapInput, LayoutInput } from "../types.ts";
-import { layerId, readBindings, type SourceLayer } from "./bindings.ts";
+import { layerId, readBindings, type SourceLayer, type TapDance } from "./bindings.ts";
 import { buildKeys, type PlacementRule } from "./build.ts";
 import { validateDocuments, writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
@@ -41,6 +41,8 @@ export interface ImporterRules {
   labels?: Labels | undefined;
   /** Whether to split the board into Halves by matrix row. */
   split?: boolean | undefined;
+  /** Vial's tap dances, `TD(n)` by n. */
+  tapDances?: readonly TapDance[] | undefined;
 }
 
 /**
@@ -81,6 +83,7 @@ export function importBoard(
   const bindings = readBindings(keys, board.layers, rules.keycodes, {
     custom: board.custom,
     labels: rules.labels,
+    tapDances: rules.tapDances,
   });
   issues.push(...bindings.issues);
   const layers = prune(

@@ -22,12 +22,25 @@ export type ImportedBinding = TapHoldBinding | NoneBinding | null;
 /** The id an Importer gives the Layer at a place in the saved keymap. */
 export const layerId = (place: number): string => `layer-${place}`;
 
+/**
+ * One of Vial's tap dances, as a saved layout holds it: the keycode each
+ * slot sends.
+ */
+export interface TapDance {
+  tap: unknown;
+  hold: unknown;
+  doubleTap: unknown;
+  tapHold: unknown;
+}
+
 /** The names the Bindings stage reads beside the firmware's table. */
 export interface KeycodeNames {
   /** Custom keycodes, `CUSTOM(n)` or `USERnn`, by n: the definition's names for them. */
   custom?: readonly (KeyLabel | undefined)[] | undefined;
   /** The owner's Labels by source spelling, read before the table. */
   labels?: Labels | undefined;
+  /** Vial's tap dances, `TD(n)` by n; one the saved layout lacks is undefined. */
+  tapDances?: readonly (TapDance | undefined)[] | undefined;
 }
 
 /**
@@ -47,7 +60,7 @@ export function readBindings(
   keys: readonly { row: number; col: number }[],
   layers: readonly SourceLayer[],
   table: KeycodeTable,
-  { custom = [], labels = {} }: KeycodeNames = {},
+  { custom = [], labels = {}, tapDances = [] }: KeycodeNames = {},
 ): { layers: ImportedBinding[][]; issues: Issue[] } {
   const issues = new Issues();
   const own: Lookup = (spelling) => ownLabel(labels, spelling);
@@ -55,15 +68,16 @@ export function readBindings(
     keys.map(({ row, col }) => {
       const source = codes[row]?.[col];
       if (source === undefined) return { none: true } as const;
-      const at = { place, layerCount: layers.length, table, own, custom };
+      const at = { place, layerCount: layers.length, table, own, custom, tapDances };
       const reading = translate(source.code, at);
       if ("unknown" in reading) {
         const code = String(source.code);
         issues.warning("unknown-keycode", source.path, reading.unknown);
         return { tap: code, code };
       }
-      const { lost } = reading;
-      if (lost !== undefined) issues.warning(lost.code, source.path, lost.message);
+      for (const { code, message } of reading.lost ?? []) {
+        issues.warning(code, source.path, message);
+      }
       return reading.binding;
     }),
   );
@@ -88,7 +102,8 @@ export function readLabel(label: unknown): KeyLabel | undefined {
 
 /**
  * Where a keycode is read: its Layer's place, how many Layers there are,
- * the firmware's table, the owner's Labels, and the custom keycodes' names.
+ * the firmware's table, the owner's Labels, the custom keycodes' names, and
+ * the tap dances.
  */
 export interface Context {
   place: number;
@@ -96,15 +111,20 @@ export interface Context {
   table: KeycodeTable;
   own: Lookup;
   custom: readonly (KeyLabel | undefined)[];
+  tapDances?: readonly (TapDance | undefined)[];
+}
+
+/** Something a Binding can't show, warned about with its issue code. */
+export interface Lost {
+  code: IssueCode;
+  message: string;
 }
 
 /**
  * A keycode read: its Binding, with what was lost when something was, or
  * why it can't be read at all.
  */
-export type Reading =
-  | { binding: ImportedBinding; lost?: { code: IssueCode; message: string } }
-  | { unknown: string };
+export type Reading = { binding: ImportedBinding; lost?: Lost[] } | { unknown: string };
 
 /**
  * The Binding for a code, or why it can't be read. The owner's Label for
@@ -169,14 +189,17 @@ function readCode(code: unknown, at: Context): Reading {
   const number = args.length === 1 && /^\d+$/.test(args[0]!) ? Number(args[0]) : undefined;
 
   if (fn === "MACRO" && number !== undefined) return tap({ label: `M${number}` });
+  if (fn === "TD" && number !== undefined) return tapDance(code, number, at);
   if (fn === "CUSTOM" && number !== undefined) return custom(number);
   if (fn === "DF" && number !== undefined) {
     return {
       binding: { tap: `DF ${number}`, code },
-      lost: {
-        code: "default-layer-unsupported",
-        message: `${code} sets the default Layer, which chavi-viz can't show, so the Key reads DF ${number}.`,
-      },
+      lost: [
+        {
+          code: "default-layer-unsupported",
+          message: `${code} sets the default Layer, which chavi-viz can't show, so the Key reads DF ${number}.`,
+        },
+      ],
     };
   }
   if (args.length === 1 && fn in layerKeys) {
@@ -194,10 +217,12 @@ function readCode(code: unknown, at: Context): Reading {
     if (readMask(args[1]!) === undefined) return unknown;
     return {
       binding: { hold: target, code },
-      lost: {
-        code: "layer-mod-dropped",
-        message: `${code} holds a Layer with a modifier on, and chavi-viz shows only the Layer.`,
-      },
+      lost: [
+        {
+          code: "layer-mod-dropped",
+          message: `${code} holds a Layer with a modifier on, and chavi-viz shows only the Layer.`,
+        },
+      ],
     };
   }
   if (fn === "OSM" && args.length === 1) {
@@ -209,14 +234,16 @@ function readCode(code: unknown, at: Context): Reading {
     return key === undefined ? unknown : tap(key);
   }
 
-  // A tap and a hold: a layer-tap or a mod-tap, in QMK's long or short form.
-  const short = fn in modTaps;
+  // A tap and a hold: a layer-tap or a mod-tap, in QMK's long or short
+  // form, or a layer-tap as Vial spells it, its Layer in the name: `LT1(kc)`.
+  const vialLayerTap = fn.match(/^LT(\d+)$/);
+  const short = fn in modTaps || vialLayerTap !== null;
   if (args.length !== (short ? 1 : 2)) return unknown;
-  const [holdArg, tapArg] = short ? [undefined, args[0]] : args;
+  const [holdArg, tapArg] = short ? [vialLayerTap?.[1], args[0]] : args;
   const tapped = lookup(tapArg!);
   if (tapped === undefined) return unknown;
   const shown = { tap: tapped.label, ...spoken(tapped) };
-  if (fn === "LT") {
+  if (fn === "LT" || vialLayerTap !== null) {
     const target = layer(holdArg!);
     return "unknown" in target ? target : { binding: { ...shown, hold: target, code } };
   }
@@ -224,6 +251,76 @@ function readCode(code: unknown, at: Context): Reading {
   if (mask === undefined) return unknown;
   return { binding: { ...shown, hold: modifierLabel(mask, lookup).label, code } };
 }
+
+/**
+ * A Vial tap dance, `TD(n)`: its tap slot as the tap and its hold slot as
+ * the hold, each read as a code on its own would be. A double tap or a tap
+ * and hold, or a hold slot that does more than hold, is left out with a
+ * `tap-dance-partial` warning; with no tap or hold left, the Key shows the
+ * code. A tap dance with no slot set does nothing.
+ */
+function tapDance(code: string, n: number, at: Context): Reading {
+  const entry = at.tapDances?.[n];
+  if (entry === undefined) {
+    return {
+      unknown: `The saved layout has no tap dance ${n}, so the Key shows ${code} as written.`,
+    };
+  }
+  // A tap dance in a slot is never read, so one can't reach itself.
+  const inner = { ...at, tapDances: [] };
+  const lost: Lost[] = [];
+  const partial = (what: string) =>
+    lost.push({
+      code: "tap-dance-partial",
+      message: `${code} ${what}, which chavi-viz doesn't show.`,
+    });
+  /** A slot's Binding, undefined when unset, or why it can't be read. */
+  const slot = (
+    name: string,
+    slotCode: unknown,
+  ): TapHoldBinding | undefined | { unknown: string } => {
+    if (!sends(slotCode)) return undefined;
+    const reading = translate(slotCode, inner);
+    if ("unknown" in reading) {
+      return {
+        unknown: `${code}'s ${name} slot holds ${JSON.stringify(slotCode)}, which chavi-viz can't name, so the Key shows ${code} as written.`,
+      };
+    }
+    lost.push(...(reading.lost ?? []));
+    const { binding } = reading;
+    return binding === null || "none" in binding ? undefined : binding;
+  };
+
+  const tapped = slot("tap", entry.tap);
+  if (tapped !== undefined && "unknown" in tapped) return tapped;
+  const held = slot("hold", entry.hold);
+  if (held !== undefined && "unknown" in held) return held;
+  const binding: TapHoldBinding = {};
+  if (tapped?.tap !== undefined) {
+    binding.tap = tapped.tap;
+    if (tapped.name !== undefined) binding.name = tapped.name;
+  } else if (tapped !== undefined) {
+    partial("sends a hold on a tap");
+  }
+  if (held !== undefined) {
+    if (held.tap === undefined && held.hold !== undefined) binding.hold = held.hold;
+    else if (typeof held.tap === "string" && held.hold === undefined) binding.hold = held.tap;
+    else partial("does more than hold on a hold");
+  }
+  if (sends(entry.doubleTap) || sends(entry.tapHold)) {
+    partial("also does something on a double tap or a tap and hold");
+  }
+  if (binding.tap === undefined && binding.hold === undefined) {
+    const set = [entry.tap, entry.hold, entry.doubleTap, entry.tapHold].some(sends);
+    if (!set) return { binding: { none: true } };
+    binding.tap = code;
+  }
+  return { binding: { ...binding, code }, lost };
+}
+
+/** Whether a tap dance's slot sends anything: set, and to neither none nor transparent. */
+const sends = (code: unknown): boolean =>
+  typeof code === "string" && code !== "" && !none.has(code) && !transparent.has(code);
 
 const spoken = ({ name }: { name?: string }): { name?: string } =>
   name === undefined ? {} : { name };
@@ -363,6 +460,6 @@ const modTaps = masksByName(
     "LGUI_T=G GUI_T=G LCMD_T=G CMD_T=G LWIN_T=G WIN_T=G " +
     "RCTL_T=RC RSFT_T=RS RALT_T=RA ROPT_T=RA ALGR_T=RA RGUI_T=RG RCMD_T=RG RWIN_T=RG " +
     "C_S_T=CS LCS_T=CS LCA_T=CA LSA_T=SA LSG_T=SG SGUI_T=SG SCMD_T=SG SWIN_T=SG LAG_T=AG " +
-    "LCAG_T=CAG LSAG_T=SAG MEH_T=CSA HYPR_T=CSAG ALL_T=CSAG " +
-    "RCS_T=RCS RSA_T=RSA RSG_T=RSG RAG_T=RAG RCAG_T=RCAG",
+    "LCG_T=CG LCAG_T=CAG LSAG_T=SAG MEH_T=CSA HYPR_T=CSAG ALL_T=CSAG " +
+    "RCS_T=RCS RCG_T=RCG RSA_T=RSA RSG_T=RSG RAG_T=RAG RCAG_T=RCAG",
 );

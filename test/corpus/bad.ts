@@ -3,6 +3,7 @@
 // produce every stable code. The schema agreement tests run over the same
 // documents.
 
+import type { VialInput, VialOptions } from "../../src/importers/vial.ts";
 import type { ViaInput, ViaOptions } from "../../src/importers/via.ts";
 import type { DocumentKind, IssueCode } from "../../src/index.ts";
 import type { Step } from "../../src/migrate.ts";
@@ -862,5 +863,94 @@ export const badImports: BadImport[] = [
       keymap: saved,
     },
     issues: [["invalid-kle-row", "/definition/layouts/keymap/0/1"]],
+  },
+];
+
+/**
+ * A Vial definition and saved layout that import with issues, written as
+ * {@link BadImport} is.
+ */
+export interface BadVialImport {
+  name: string;
+  input: VialInput;
+  options?: VialOptions;
+  issues: [code: IssueCode, path: string][];
+  /** True when every issue is a warning, so the board still imports. */
+  imports?: true;
+}
+
+const vialSaved = {
+  version: 1,
+  uid: 1,
+  layout: [[["KC_A", "KC_B"]]],
+  encoder_layout: [[]],
+  layout_options: 1,
+  vial_protocol: 6,
+  via_protocol: 9,
+  tap_dance: [],
+  combo: [],
+  key_override: [],
+};
+
+export const badVialImports: BadVialImport[] = [
+  {
+    name: "a tap dance with a double tap",
+    input: {
+      definition,
+      keymap: {
+        ...vialSaved,
+        layout: [[["KC_A", "TD(0)"]]],
+        tap_dance: [["KC_A", "KC_NO", "KC_B", "KC_NO", 200]],
+      },
+    },
+    issues: [["tap-dance-partial", "/keymap/layout/0/0/1"]],
+    imports: true,
+  },
+  {
+    name: "a combo",
+    input: {
+      definition,
+      keymap: { ...vialSaved, combo: [["KC_A", "KC_B", "KC_NO", "KC_NO", "KC_C"]] },
+    },
+    issues: [["combos-ignored", "/keymap/combo"]],
+    imports: true,
+  },
+  {
+    name: "a key override",
+    input: {
+      definition,
+      keymap: {
+        ...vialSaved,
+        key_override: [{ trigger: "KC_A", replacement: "KC_B", options: 7 }],
+      },
+    },
+    issues: [["key-overrides-ignored", "/keymap/key_override"]],
+    imports: true,
+  },
+  {
+    name: "an encoder",
+    input: { definition, keymap: { ...vialSaved, encoder_layout: [[["KC_VOLU", "KC_VOLD"]]] } },
+    issues: [["encoders-ignored", "/keymap/encoder_layout"]],
+    imports: true,
+  },
+  {
+    name: "a saved layout without its layout options",
+    input: { definition, keymap: { ...vialSaved, layout_options: undefined } },
+    issues: [["layout-options-defaulted", "/keymap/layout_options"]],
+    imports: true,
+  },
+  {
+    name: "hex from an older vial_protocol",
+    input: {
+      definition,
+      keymap: { ...vialSaved, vial_protocol: 5, layout: [[["KC_A", "0x5022"]]] },
+    },
+    issues: [["unknown-keycode", "/keymap/layout/0/0/1"]],
+    imports: true,
+  },
+  {
+    name: "a Layer that doesn't fit the matrix",
+    input: { definition, keymap: { ...vialSaved, layout: [[["KC_A"]]] } },
+    issues: [["keymap-matrix-mismatch", "/keymap/layout/0"]],
   },
 ];

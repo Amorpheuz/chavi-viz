@@ -21,7 +21,7 @@ suite=$(realpath "$(dirname "$0")/../test/packed")
 
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-cp "$suite"/*.test.mjs "$suite"/*.json "$dir"
+cp "$suite"/*.test.mjs "$suite"/*.json "$suite"/*.vil "$dir"
 cd "$dir"
 printf '{ "private": true, "type": "module" }\n' > package.json
 npm install --no-audit --no-fund --ignore-scripts "$tarball"

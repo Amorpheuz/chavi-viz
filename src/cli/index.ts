@@ -22,6 +22,7 @@ import {
 import { isFields } from "../fields.ts";
 import { readLabel } from "../importers/bindings.ts";
 import { numberHalf, readLines, type HalfLines, type HalfName } from "../lines.ts";
+import { importVial } from "../importers/vial.ts";
 import { importVia, type Labels, type LayoutOptions } from "../importers/via.ts";
 
 type HeadingLevel = NonNullable<RenderOptions["headingLevel"]>;
@@ -313,17 +314,19 @@ function importCommand(args: string[]): number {
   });
   const [format, definitionFile, savedFile, ...rest] = positionals;
   if (format === undefined) {
-    throw new UsageError("import needs a format: via.", "chavi import");
+    throw new UsageError("import needs a format: via or vial.", "chavi import");
   }
-  if (format !== "via") {
+  if (format !== "via" && format !== "vial") {
     throw new UsageError(
-      `import can't read ${JSON.stringify(format)}; it reads via.`,
+      `import can't read ${JSON.stringify(format)}; it reads via or vial.`,
       "chavi import",
     );
   }
   if (definitionFile === undefined || savedFile === undefined || rest.length > 0) {
     throw new UsageError(
-      "import via needs a definition file and a saved keymap, in that order.",
+      format === "via"
+        ? "import via needs a definition file and a saved keymap, in that order."
+        : "import vial needs a vial.json and a saved .vil, in that order.",
       "chavi import",
     );
   }
@@ -334,7 +337,8 @@ function importCommand(args: string[]): number {
     else options[option.slice(0, equals)] = option.slice(equals + 1);
   }
   const labels = values.labels === undefined ? undefined : readLabels(values.labels);
-  const result = importVia(
+  const importer = format === "via" ? importVia : importVial;
+  const result = importer(
     { definition: read(definitionFile), keymap: read(savedFile) },
     { options, ...(labels === undefined ? {} : { labels }), split: values.split === true },
   );
@@ -406,6 +410,9 @@ Commands:
   import via <definition> <saved>
                                Import a VIA board's definition and a keymap
                                saved from VIA as a Layout and a Keymap
+  import vial <vial.json> <saved.vil>
+                               Import a Vial board's definition and a layout
+                               saved from Vial as a Layout and a Keymap
 
 Run chavi <command> --help for a command's options.
 
@@ -496,12 +503,19 @@ ${exitStatus}`,
   },
   import: {
     help: `Usage: chavi import via [options] <definition> <saved>
+       chavi import vial [options] <vial.json> <saved.vil>
 
 Imports a board from its VIA definition and a keymap saved from VIA's Save +
-Load pane (a .layout.json) as a chavi-viz Layout and Keymap, and writes them
-to stdout as { "layout": …, "keymap": … }. Nothing is written when an error,
-or with --strict a warning, stops it. Each issue names the file it points
-into, or the document written ("layout" or "keymap").
+Load pane (a .layout.json), or from its Vial definition and a layout saved
+from Vial's File menu (a .vil), as a chavi-viz Layout and Keymap, and writes
+them to stdout as { "layout": …, "keymap": … }. Nothing is written when an
+error, or with --strict a warning, stops it. Each issue names the file it
+points into, or the document written ("layout" or "keymap").
+
+A Vial board's vial.json is built into its firmware. If you don't have it,
+scripts/extract-vial-definition.py in chavi-viz's repository recovers it
+from a firmware file:
+https://github.com/Amorpheuz/chavi-viz/tree/main/scripts
 
 Options:
   --option <name[=choice]>
@@ -510,8 +524,9 @@ Options:
                          yes|no, on|off, 1|0, as git -c takes; an empty
                          value is false), a list by name=choice, as in
                          --option "ISO Enter" --option "Bottom Row=6.25U".
-                         Repeat it for each; any left out takes its first
-                         choice
+                         Repeat it for each. VIA doesn't save them, so any
+                         left out takes its first choice; Vial does, so any
+                         left out keeps the choice the .vil saved
   --labels <file>        A JSON file of your own Labels by keycode, as the
                          saved keymap spells it, read before chavi-viz's:
                          { "KC_LGUI": "⌘", "MACRO(0)": "Sign off" }, or with

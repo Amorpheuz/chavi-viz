@@ -8,10 +8,11 @@ import {
   type KeymapInput,
   type LayoutInput,
 } from "../../src/index.ts";
+import { importVial } from "../../src/importers/vial.ts";
 import { importVia } from "../../src/importers/via.ts";
 import { issueCodes } from "../../src/issues.ts";
 import { validateWith } from "../../src/validate.ts";
-import { badDocuments, badImports, badPairs } from "../corpus/bad.ts";
+import { badDocuments, badImports, badPairs, badVialImports } from "../corpus/bad.ts";
 
 const pairs = (issues: { code: string; path: string }[]) =>
   issues.map(({ code, path }): [string, string] => [code, path]);
@@ -48,11 +49,19 @@ describe("each known-bad document produces exactly its issues", () => {
     expect(result.ok).toBe(imports ?? false);
     expect(pairs(result.issues)).toEqual(issues);
   });
+
+  test.each(badVialImports)("Vial: $name", ({ input, options, issues, imports }) => {
+    const result = importVial(input, options);
+    expect(result.ok).toBe(imports ?? false);
+    expect(pairs(result.issues)).toEqual(issues);
+  });
 });
 
 test("every stable code is produced by at least one known-bad document", () => {
   const produced = new Set(
-    [...badDocuments, ...badPairs, ...badImports].flatMap((c) => c.issues.map(([code]) => code)),
+    [...badDocuments, ...badPairs, ...badImports, ...badVialImports].flatMap((c) =>
+      c.issues.map(([code]) => code),
+    ),
   );
   expect(issueCodes.filter((code) => !produced.has(code))).toEqual([]);
 });
@@ -66,12 +75,12 @@ const lossyCases: { source: string; pending?: string }[] = [
   { source: "Unknown name, or any VIA hex" },
   { source: "MACRO(n) / Mn" },
   { source: "CUSTOM(n) / USERnn" },
-  { source: "Vial TD(n)", pending: "the Vial Importer" },
+  { source: "Vial TD(n)" },
   { source: "LM(layer, mod)" },
   { source: "DF(n)" },
   { source: "OSM(mod)" },
   { source: "TT(n)" },
-  { source: "Combos, key overrides, encoders present", pending: "the Vial Importer" },
+  { source: "Combos, key overrides, encoders present" },
   { source: "VIA's doubled right-hand mod names" },
 ];
 

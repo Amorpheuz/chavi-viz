@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "uid": 1,
+  "layout": [
+    [
+      [
+        "KC_A",
+        "MO(1)"
+      ]
+    ],
+    [
+      [
+        "KC_B",
+        "KC_TRNS"
+      ]
+    ]
+  ],
+  "encoder_layout": [
+    [],
+    []
+  ],
+  "layout_options": -1,
+  "macro": [],
+  "vial_protocol": 6,
+  "via_protocol": 9,
+  "tap_dance": [],
+  "combo": [],
+  "key_override": [],
+  "alt_repeat_key": [],
+  "settings": {}
+}

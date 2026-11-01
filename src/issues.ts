@@ -35,6 +35,10 @@ export const issueCodes = [
   "unknown-keycode",
   "layer-mod-dropped",
   "default-layer-unsupported",
+  "tap-dance-partial",
+  "combos-ignored",
+  "key-overrides-ignored",
+  "encoders-ignored",
 ] as const;
 
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */

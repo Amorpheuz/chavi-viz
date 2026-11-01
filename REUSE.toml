@@ -48,3 +48,16 @@ path = "test/golden/dilemma-max.html"
 precedence = "override"
 SPDX-FileCopyrightText = "The VIA keyboards contributors <https://github.com/the-via/keyboards>"
 SPDX-License-Identifier = "GPL-3.0-only"
+
+# Vial keyboard definitions, copied unchanged from vial-kb/vial-qmk at
+# dd43959ae5c08d8a28d38a1acf7b04e86b14a344, QMK's fork, whose keyboards are
+# GPL-2.0-or-later:
+#
+#   lumberjack.json  keyboards/peej/lumberjack/keymaps/vial/vial.json
+#
+# Like the VIA definitions, they are test input only and never ship.
+[[annotations]]
+path = "test/fixtures/vial/*.json"
+precedence = "override"
+SPDX-FileCopyrightText = "The Vial and QMK Firmware contributors <https://github.com/vial-kb/vial-qmk>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
