@@ -623,9 +623,9 @@ describe("reading order on a column-staggered Layout", () => {
     ).toBe("QWERTYASDFGHZXCVBN");
   });
 
-  // Like one Half of a Dilemma: the two outer columns sit most of a row below the
-  // rest, so a row starting new beside them, and every Key below slipping
-  // up one, once cost less than following their stagger.
+  // Like one Half of a Dilemma: the two outer columns sit most of a row
+  // below the rest, so a row starting new beside them, and every Key below
+  // slipping up one, once cost less than following their stagger.
   test("follows a stagger of most of a key that every Key of a tall column shares", () => {
     expect(
       order(staggered([0.9, 0.9, 0.3, 0, 0.2, 0.3], ["`12345", "QWERTY", "ASDFGH", "ZXCVBN"])),

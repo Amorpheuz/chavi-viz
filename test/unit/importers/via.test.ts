@@ -444,6 +444,9 @@ describe("report what stops an import as an error, never a throw", () => {
     expect(found(result).filter(([severity]) => severity === "error")).toEqual([
       ["error", "split-rows-overlap", expect.stringMatching(/^\/definition\/layouts\/keymap\//)],
     ]);
+    expect(result.issues.find(({ code }) => code === "split-rows-overlap")!.message).toContain(
+      "The Key wired to 0,7 reaches right of the Key wired to 6,0",
+    );
   });
 
   test("documents the format rejects, such as an id with a space", () => {

@@ -189,20 +189,12 @@ export function turnedBox(key: KleGeometry): {
   const top = Math.min(key.y, key.y + key.y2);
   const right = Math.max(key.x + key.w, key.x + key.x2 + key.w2);
   const bottom = Math.max(key.y + key.h, key.y + key.y2 + key.h2);
-  const angle = (key.r * Math.PI) / 180;
   const corners = [
     [left, top],
     [right, top],
     [left, bottom],
     [right, bottom],
-  ].map(([x, y]) => {
-    const dx = x! - key.rx;
-    const dy = y! - key.ry;
-    return {
-      x: key.rx + dx * Math.cos(angle) - dy * Math.sin(angle),
-      y: key.ry + dx * Math.sin(angle) + dy * Math.cos(angle),
-    };
-  });
+  ].map(([x, y]) => turnPoint(key, x!, y!));
   const xs = corners.map(({ x }) => x);
   const ys = corners.map(({ y }) => y);
   return {
@@ -210,5 +202,16 @@ export function turnedBox(key: KleGeometry): {
     top: Math.min(...ys),
     right: Math.max(...xs),
     bottom: Math.max(...ys),
+  };
+}
+
+/** A point beside a Key, turned with it by `r` degrees clockwise about (`rx`, `ry`). */
+export function turnPoint(key: KleGeometry, x: number, y: number): Point {
+  const angle = (key.r * Math.PI) / 180;
+  const dx = x - key.rx;
+  const dy = y - key.ry;
+  return {
+    x: key.rx + dx * Math.cos(angle) - dy * Math.sin(angle),
+    y: key.ry + dx * Math.sin(angle) + dy * Math.cos(angle),
   };
 }
