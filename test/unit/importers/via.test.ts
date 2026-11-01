@@ -153,6 +153,28 @@ describe("import Dilemma Max split by matrix row", () => {
     );
   });
 
+  // The right Half's two lower outer columns still read a row late, as
+  // geometry reads them, and the golden page records that.
+  test("whose left Half reads its number row first, the two lower outer columns included", () => {
+    const html = render(result.layout, result.keymap);
+    const left = html.slice(html.indexOf('data-half="left"'), html.indexOf('data-half="right"'));
+    const taps = [...left.matchAll(/<span class="chavi-tap">(.*?)<\/span>/g)].map((m) => m[1]);
+    expect(taps.slice(0, 12)).toEqual([
+      "`",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "Tab",
+      "Q",
+      "W",
+      "E",
+      "R",
+      "T",
+    ]);
+  });
+
   test("but never split without the option", () => {
     const whole = importAndRender(dilemma, dilemmaSaved, { options });
     expect(whole.layout.keys.filter((key) => "half" in key)).toEqual([]);

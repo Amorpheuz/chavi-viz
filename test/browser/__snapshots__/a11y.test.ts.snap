@@ -54,6 +54,113 @@ exports[`the ISO block's golden page, on its base Layer > its accessibility tree
       - listitem: End"
 `;
 
+exports[`the imported split board's golden page, on its layer-0 Layer > its accessibility tree 1`] = `
+"- region "Dilemma Max dilemma-max-keymap":
+  - heading "Dilemma Max dilemma-max-keymap" [level=2]
+  - radio "layer-0" [checked]
+  - text: layer-0
+  - region "layer-0 layer":
+    - heading "layer-0 layer" [level=3]
+    - list "Left half":
+      - listitem: "\`"
+      - listitem: "1"
+      - listitem: "2"
+      - listitem: "3"
+      - listitem: "4"
+      - listitem: "5"
+      - listitem: Tab
+      - listitem: Q
+      - listitem: W
+      - listitem: E
+      - listitem: R
+      - listitem: T
+      - listitem: Esc
+      - listitem: A
+      - listitem: S
+      - listitem: D
+      - listitem: F
+      - listitem: G
+      - listitem: Shift
+      - listitem: Z
+      - listitem: X
+      - listitem: C
+      - listitem: V
+      - listitem: B
+      - listitem: Mute
+      - listitem: Alt
+      - listitem: GUI
+      - listitem: "hold: layer-1"
+    - list "Right half":
+      - listitem: "6"
+      - listitem: "7"
+      - listitem: "8"
+      - listitem: "9"
+      - listitem: "Y"
+      - listitem: U
+      - listitem: I
+      - listitem: O
+      - listitem: "0"
+      - listitem: "-"
+      - listitem: H
+      - listitem: J
+      - listitem: K
+      - listitem: L
+      - listitem: P
+      - listitem: \\
+      - listitem: "N"
+      - listitem: M
+      - listitem: ","
+      - listitem: .
+      - listitem: ;
+      - listitem: "'"
+      - listitem: Space
+      - listitem: Enter
+      - listitem: Bksp
+      - listitem: Play/Pause
+      - listitem: /
+      - listitem: Shift
+  - radio "layer-1"
+  - text: layer-1"
+`;
+
+exports[`the imported split board's golden page, on its layer-1 Layer > its accessibility tree 1`] = `
+"- region "Dilemma Max dilemma-max-keymap":
+  - heading "Dilemma Max dilemma-max-keymap" [level=2]
+  - radio "layer-0"
+  - text: layer-0
+  - radio "layer-1" [checked]
+  - text: layer-1
+  - region "layer-1 layer":
+    - heading "layer-1 layer" [level=3]
+    - list "Left half":
+      - listitem: F1 , on 1
+      - listitem: F2 , on 2
+      - listitem: F3 , on 3
+      - listitem: F4 , on 4
+      - listitem: F5 , on 5
+      - listitem: Ctrl , on A
+      - listitem: Alt , on S
+      - listitem: GUI , on D
+      - listitem: Shift , on F
+      - listitem: Sniping Mode , on V
+    - list "Right half":
+      - listitem: F6 , on 6
+      - listitem: F7 , on 7
+      - listitem: F8 , on 8
+      - listitem: F9 , on 9
+      - listitem: Home , on Y
+      - listitem: PgDn , on U
+      - listitem: PgUp , on I
+      - listitem: End , on O
+      - listitem: F10 , on 0
+      - listitem: F11 , on -
+      - listitem: Left , on H
+      - listitem: Down , on J
+      - listitem: Up , on K
+      - listitem: Right , on L
+      - listitem: Del , on Bksp"
+`;
+
 exports[`the numpad > its accessibility tree 1`] = `
 "- region "Numpad Numbers":
   - heading "Numpad Numbers" [level=2]
