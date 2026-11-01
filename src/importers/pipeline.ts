@@ -1,12 +1,13 @@
 // The stages every Importer shares, run over the source board a reader
-// makes of its files: Geometry, Build, Bindings, Prune, then writing the
-// documents and Validate.
+// makes of its files: Geometry, Build, Halves when asked, Bindings, Prune,
+// then writing the documents and Validate.
 import type { Issue } from "../issues.ts";
 import type { KeymapInput, LayoutInput } from "../types.ts";
 import { layerId, readBindings, type SourceLayer } from "./bindings.ts";
 import { buildKeys, type PlacementRule } from "./build.ts";
 import { validateDocuments, writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
+import { splitHalves } from "./halves.ts";
 import type { KeycodeTable, KeyLabel, Labels } from "./keycodes.ts";
 import { prune } from "./prune.ts";
 
@@ -38,6 +39,8 @@ export interface ImporterRules {
   ids?: ImportIds | undefined;
   /** The owner's Labels by source spelling, read before the table. */
   labels?: Labels | undefined;
+  /** Whether to split the board into Halves by matrix row. */
+  split?: boolean | undefined;
 }
 
 /**
@@ -69,7 +72,12 @@ export function importBoard(
   issues.push(...geometry.issues);
   if (failed()) return { ok: false, issues };
 
-  const keys = buildKeys(geometry.keys, board.choices, rules.placement);
+  let keys = buildKeys(geometry.keys, board.choices, rules.placement);
+  if (rules.split === true) {
+    const halves = splitHalves(keys, board.matrix);
+    keys = halves.keys;
+    issues.push(...halves.issues);
+  }
   const bindings = readBindings(keys, board.layers, rules.keycodes, {
     custom: board.custom,
     labels: rules.labels,

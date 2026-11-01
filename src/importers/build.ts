@@ -2,6 +2,7 @@
 // A definition draws each option's choices apart from the board, and every
 // app moves the chosen one into place by a rule of its own.
 import { Issues, type Issue } from "../issues.ts";
+import type { Half } from "../types.ts";
 import type { KleGeometry } from "./kle.ts";
 import type { SourceKey } from "./geometry.ts";
 
@@ -31,6 +32,8 @@ export interface BuiltKey extends KleGeometry {
   col: number;
   /** A JSON Pointer to the Key's string in the input. */
   path: string;
+  /** The Half the Key sits on, once the Halves stage has split the board. */
+  half?: Half;
 }
 
 /**

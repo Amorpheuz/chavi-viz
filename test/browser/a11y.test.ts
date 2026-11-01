@@ -6,6 +6,7 @@ import { userEvent, utils } from "vite-plus/test/browser";
 
 import { render } from "../../src/index.ts";
 import { numpad } from "../fixtures/index.ts";
+import goldenDilemmaMax from "../golden/dilemma-max.html?raw";
 import goldenIso from "../golden/iso.html?raw";
 import goldenNumpadHolds from "../golden/numpad-holds.html?raw";
 import goldenNumpadNav from "../golden/numpad-nav.html?raw";
@@ -92,3 +93,8 @@ describe.each(["base", "nav"].map((layer) => ({ golden: goldenTwin, layer })))(
 
 describe("the ISO block's golden page, on its base Layer", () =>
   goldenChecks({ golden: goldenIso, layer: "base" }));
+
+describe.each(["layer-0", "layer-1"].map((layer) => ({ golden: goldenDilemmaMax, layer })))(
+  "the imported split board's golden page, on its $layer Layer",
+  goldenChecks,
+);

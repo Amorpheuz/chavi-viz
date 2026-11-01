@@ -5,8 +5,11 @@ import { describe, expect, test } from "vite-plus/test";
 import { importVia, type ViaOptions } from "../../../src/importers/via.ts";
 import { check, render, validate } from "../../../src/index.ts";
 import type { TapHoldBinding } from "../../../src/types.ts";
+import { goldenPage } from "../../golden/page.ts";
+import dilemmaSaved from "../../fixtures/saved/dilemma_4x6_4.layout.json" with { type: "json" };
 import kohakuSaved from "../../fixtures/saved/kohaku_solder_rgb.layout.json" with { type: "json" };
 import hiroSaved from "../../fixtures/saved/mnk65.layout.json" with { type: "json" };
+import dilemma from "../../fixtures/via/dilemma_4x6_4.json" with { type: "json" };
 import kohaku from "../../fixtures/via/kohaku_solder_rgb.json" with { type: "json" };
 import hiro from "../../fixtures/via/mnk65.json" with { type: "json" };
 
@@ -115,6 +118,66 @@ describe("import Kohaku Solder RGB, with the owner's options", () => {
     const enter = result.layout.keys.find((key) => key.x2 !== undefined);
     // Tab (1.5u), twelve 1u Keys, and the ISO Enter's upper part from there.
     expect(enter).toMatchObject({ x: 13.75, y: 1 });
+  });
+});
+
+describe("import Dilemma Max split by matrix row", () => {
+  // Both encoder sockets hold a switch instead.
+  const options = { "Left Encoder": false, "Right Encoder": false };
+  const result = importAndRender(dilemma, dilemmaSaved, { options, split: true });
+
+  test("silently", () => {
+    expect(found(result)).toEqual([]);
+  });
+
+  test("with the Keys wired to its first five rows on the left Half, the rest on the right", () => {
+    // Each Half is four rows of six Keys and a thumb cluster of four.
+    const { keys } = result.layout;
+    expect(keys).toHaveLength(56);
+    expect(keys.filter(({ half }) => half === "left")).toHaveLength(28);
+    expect(keys.filter(({ half }) => half === "right")).toHaveLength(28);
+    // The definition writes rows 0 and 5 side by side, Key by Key.
+    expect(keys.slice(0, 3).map(({ half }) => half)).toEqual(["left", "right", "left"]);
+  });
+
+  test("whose golden page renders two Halves", async () => {
+    const html = render(result.layout, result.keymap);
+    expect(html.match(/data-half="\w+"/g)).toEqual([
+      'data-half="left"',
+      'data-half="right"',
+      'data-half="left"',
+      'data-half="right"',
+    ]);
+    await expect(goldenPage("Dilemma Max", html)).toMatchFileSnapshot(
+      "../../golden/dilemma-max.html",
+    );
+  });
+
+  // The right Half's two lower outer columns still read a row late, as
+  // geometry reads them, and the golden page records that.
+  test("whose left Half reads its number row first, the two lower outer columns included", () => {
+    const html = render(result.layout, result.keymap);
+    const left = html.slice(html.indexOf('data-half="left"'), html.indexOf('data-half="right"'));
+    const taps = [...left.matchAll(/<span class="chavi-tap">(.*?)<\/span>/g)].map((m) => m[1]);
+    expect(taps.slice(0, 12)).toEqual([
+      "`",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "Tab",
+      "Q",
+      "W",
+      "E",
+      "R",
+      "T",
+    ]);
+  });
+
+  test("but never split without the option", () => {
+    const whole = importAndRender(dilemma, dilemmaSaved, { options });
+    expect(whole.layout.keys.filter((key) => "half" in key)).toEqual([]);
   });
 });
 
@@ -372,6 +435,14 @@ describe("report what stops an import as an error, never a throw", () => {
     expect([result.ok, found(result)]).toEqual([
       false,
       [["error", "unknown-layout-option", "/definition/layouts/labels"]],
+    ]);
+  });
+
+  test("split rows that don't part the board, as on the one-piece 10-row Kohaku", () => {
+    const result = importVia({ definition: kohaku, keymap: kohakuSaved }, { split: true });
+    expect(result.ok).toBe(false);
+    expect(found(result).filter(([severity]) => severity === "error")).toEqual([
+      ["error", "split-rows-overlap", expect.stringMatching(/^\/definition\/layouts\/keymap\//)],
     ]);
   });
 

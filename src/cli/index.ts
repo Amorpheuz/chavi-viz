@@ -222,6 +222,7 @@ function importCommand(args: string[]): number {
     ...reporting,
     option: { type: "string", multiple: true },
     labels: { type: "string" },
+    split: { type: "boolean" },
     out: { type: "string" },
   });
   const [format, definitionFile, savedFile, ...rest] = positionals;
@@ -249,7 +250,7 @@ function importCommand(args: string[]): number {
   const labels = values.labels === undefined ? undefined : readLabels(values.labels);
   const result = importVia(
     { definition: read(definitionFile), keymap: read(savedFile) },
-    labels === undefined ? { options } : { options, labels },
+    { options, ...(labels === undefined ? {} : { labels }), split: values.split === true },
   );
   // An issue about an input file points into that file; one about a
   // document written is named by its kind.
@@ -397,6 +398,9 @@ Options:
                          a spoken name, { "KC_LALT": { "label": "⌥",
                          "name": "Option" } }. A keycode's Label reaches it
                          inside other codes too, as in LGUI(KC_C)
+  --split                Split the board into Halves by matrix row: the first
+                         half of the rows is the left Half. It fails when
+                         those rows don't sit wholly left of the rest
   --out <dir>            Write <layout-id>.layout.json and
                          <keymap-id>.keymap.json into the folder instead
 ${reportingHelp}

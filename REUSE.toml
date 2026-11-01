@@ -24,3 +24,12 @@ path = "test/fixtures/via/*.json"
 precedence = "override"
 SPDX-FileCopyrightText = "The VIA keyboards contributors <https://github.com/the-via/keyboards>"
 SPDX-License-Identifier = "GPL-3.0-only"
+
+# The Dilemma Max's golden page is rendered from its VIA definition above, so
+# it carries that definition's geometry and licence. Like the definitions, it
+# is test output only and never ships.
+[[annotations]]
+path = "test/golden/dilemma-max.html"
+precedence = "override"
+SPDX-FileCopyrightText = "The VIA keyboards contributors <https://github.com/the-via/keyboards>"
+SPDX-License-Identifier = "GPL-3.0-only"

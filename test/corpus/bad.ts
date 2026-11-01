@@ -754,6 +754,19 @@ export const badImports: BadImport[] = [
     issues: [["keymap-matrix-mismatch", "/keymap/layers/0"]],
   },
   {
+    name: "split rows whose Keys don't sit left of the rest",
+    input: {
+      definition: {
+        ...definition,
+        matrix: { rows: 2, cols: 1 },
+        layouts: { keymap: [["1,0", "0,0"]] },
+      },
+      keymap: { ...saved, layers: [["KC_A", "KC_B"]] },
+    },
+    options: { split: true },
+    issues: [["split-rows-overlap", "/definition/layouts/keymap/0/1"]],
+  },
+  {
     name: "a KLE row with rotation after its first Key",
     input: {
       definition: { ...definition, layouts: { keymap: [["0,0", { r: 15 }, "0,1"]] } },
