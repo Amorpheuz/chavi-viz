@@ -623,6 +623,15 @@ describe("reading order on a column-staggered Layout", () => {
     ).toBe("QWERTYASDFGHZXCVBN");
   });
 
+  // Like one Half of a Dilemma: the two outer columns sit most of a row below the
+  // rest, so a row starting new beside them, and every Key below slipping
+  // up one, once cost less than following their stagger.
+  test("follows a stagger of most of a key that every Key of a tall column shares", () => {
+    expect(
+      order(staggered([0.9, 0.9, 0.3, 0, 0.2, 0.3], ["`12345", "QWERTY", "ASDFGH", "ZXCVBN"])),
+    ).toBe("`12345QWERTYASDFGHZXCVBN");
+  });
+
   test("of two Keys equally near one row, gives it to the upper", () => {
     const layout: LayoutInput = {
       ...one,
@@ -645,6 +654,118 @@ describe("reading order on a column-staggered Layout", () => {
       expect(order([{ ...numpad.layout, keys }, numpad.keymap])).toBe("Num/*-789+456123Enter0.");
     },
   );
+
+  // Without the top row, + and Enter each sit half a row from the rows
+  // beside them, so a stagger of half a row up or down fits the column
+  // equally well, and only the tie decides.
+  test("puts a tall Key in the upper row it spans, with no Key above it in its column", () => {
+    const keys = numpad.layout.keys.slice(4).map((key) => ({ ...key, y: key.y - 1 }));
+    const [base] = numpad.keymap.layers;
+    const keymap = {
+      ...numpad.keymap,
+      layers: [{ ...base!, bindings: (base!.bindings as BindingInput[]).slice(4) }],
+    };
+    expect(order([{ ...numpad.layout, keys }, keymap])).toBe("789+456123Enter0.");
+  });
+
+  // - raised a quarter key would set a stagger that + and Enter, each half a
+  // row from two rows, could follow down a row. A tall Key sets no stagger
+  // and follows none, and one raised Key alone is no staggered column.
+  test("keeps tall Keys in their upper rows under one raised Key above them", () => {
+    const keys = numpad.layout.keys.map((key) => (key.id === "minus" ? { ...key, y: -0.25 } : key));
+    expect(order([{ ...numpad.layout, keys }, numpad.keymap])).toBe("Num/*-789+456123Enter0.");
+  });
+
+  // b and c follow B and C 0.2 and 0.6 lower, a stagger under which a, 0.7
+  // above A, is too far to join A's row. a still reaches A's row, so it
+  // doesn't start a row of its own.
+  test("never starts a row for a Key that a row the column leaves free reaches", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0.7 },
+        { x: 0, y: 1.7 },
+        { x: 0, y: 2.7 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1.9 },
+        { x: 1, y: 3.3 },
+      ],
+    };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: ["A", "B", "C", "a", "b", "c"] }],
+    };
+    expect(order([layout, keymap])).toBe("AaBbCc");
+  });
+
+  // x and y sit 0.5 and 0.6 above A and B, and y and z sit 0.6 and 0.4
+  // below them. Following either stagger costs the same, so the upper Key,
+  // x, takes A's row.
+  test("of two Keys equally near one row in a staggered column, gives it to the upper", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0.5 },
+        { x: 0, y: 1.7 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1.1 },
+        { x: 1, y: 2.1 },
+      ],
+    };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: ["A", "B", "x", "y", "z"] }],
+    };
+    expect(order([layout, keymap])).toBe("AxByz");
+  });
+
+  // a sits 0.6 below A and 0.4 above B, and b 0.4 below C and 0.6 above D.
+  // A stagger 0.4 down puts them in A's and C's rows, and one 0.4 up in B's
+  // and D's, for the same cost, so the upper Key, a, takes the upper row.
+  test("of two staggers that cost the same, follows the one that gives the upper Key the upper row", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 0, y: 1 },
+        { x: 0, y: 2 },
+        { x: 0, y: 3 },
+        { x: 1, y: 0.6 },
+        { x: 1, y: 2.4 },
+      ],
+    };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: ["A", "B", "C", "D", "a", "b"] }],
+    };
+    expect(order([layout, keymap])).toBe("AaBCbD");
+  });
+
+  // a sits 0.375 above A, b level with B, c halfway between C and D, and the
+  // 1.5-unit d 0.125 above E. The stagger d would set, 0.125 up, would cost
+  // least and tip c into D's row. A tall Key sets no stagger, so the column
+  // follows none and c joins the upper row.
+  test("lets no tall Key set a stagger that tips a halfway Key down a row", () => {
+    const layout: LayoutInput = {
+      ...one,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 0, y: 1 },
+        { x: 0, y: 2 },
+        { x: 0, y: 3 },
+        { x: 0, y: 4 },
+        { x: 1, y: -0.375 },
+        { x: 1, y: 1 },
+        { x: 1, y: 2.5 },
+        { x: 1, y: 3.625, h: 1.5 },
+      ],
+    };
+    const keymap = {
+      ...oneKeymap("A"),
+      layers: [{ id: "base", bindings: ["A", "B", "C", "D", "E", "a", "b", "c", "d"] }],
+    };
+    expect(order([layout, keymap])).toBe("AaBbCcDEd");
+  });
 });
 
 describe("reading order with Keys turned together", () => {
