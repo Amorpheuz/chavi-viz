@@ -361,7 +361,7 @@ function checkSplit(keys: unknown[], issues: Issues): void {
   });
 }
 
-/** A Key's Line: the reading row it is heard in, a whole number from 0. */
+/** A Key's Line: the one it is heard in, a whole number from 0. */
 function asLine(value: unknown, at: string, _field: string, issues: Issues): number | undefined {
   if (typeof value !== "number") {
     issues.error("invalid-type", at, '"line" must be a whole number from 0.');

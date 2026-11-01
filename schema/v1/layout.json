@@ -32,7 +32,7 @@
           "then": { "items": { "type": "object", "required": ["half"] } }
         },
         {
-          "description": "Once one Key of the left Half names a line, every Key of the left Half does.",
+          "description": "Once one Key of the left Half names a Line, every Key of the left Half does.",
           "if": {
             "contains": {
               "type": "object",
@@ -52,7 +52,7 @@
           }
         },
         {
-          "description": "Once one Key of the right Half names a line, every Key of the right Half does.",
+          "description": "Once one Key of the right Half names a Line, every Key of the right Half does.",
           "if": {
             "contains": {
               "type": "object",
@@ -72,7 +72,7 @@
           }
         },
         {
-          "description": "Once one Key of a one-piece Layout names a line, every Key does.",
+          "description": "Once one Key of a one-piece Layout names a Line, every Key does.",
           "if": {
             "contains": {
               "type": "object",
@@ -147,7 +147,7 @@
           "enum": ["left", "right"]
         },
         "line": {
-          "description": "The line the Key is read in. A Half whose Keys name lines is read line by line, the lowest first, each line left to right by the Keys' centres as turned. Once one Key of a Half (or of a one-piece Layout) names a line, every Key of it does. It never changes the Key order.",
+          "description": "The Line the Key is read in. A Half whose Keys name Lines is read Line by Line, the lowest first, each Line left to right by the Keys' centres as turned. Once one Key of a Half (or of a one-piece Layout) names a Line, every Key of it does. It never changes the Key order.",
           "type": "integer",
           "minimum": 0
         },

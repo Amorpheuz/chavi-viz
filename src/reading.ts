@@ -122,11 +122,11 @@ interface Run {
  * validate makes sure a Half's Keys all name a Line, or none does.
  */
 export function readingOrder(keys: readonly Key[], members: number[]): number[] {
-  return numbered(keys, members) ? byLines(keys, members) : byGeometry(keys, members);
+  return readByLines(keys, members) ? byLines(keys, members) : byGeometry(keys, members);
 }
 
-/** Whether a Half is read by its Lines. */
-const numbered = (keys: readonly Key[], members: number[]): boolean =>
+/** Whether a Half is read by its Lines: whether its Keys name them. */
+const readByLines = (keys: readonly Key[], members: number[]): boolean =>
   members.some((k) => keys[k]!.line !== undefined);
 
 /** Whether every Key of a Half is turned together, as on a Layout turned as a whole. */
@@ -181,6 +181,13 @@ function byLines(keys: readonly Key[], members: number[]): number[] {
 const lineAboveLimit = 1000;
 
 /**
+ * How far apart across, in thousandths, two Keys of one Line may stand
+ * before they warn as a column. It is its own limit, not the column width
+ * geometry reads by, so tuning one never moves the other.
+ */
+const lineColumnWidth = 500;
+
+/**
  * Warns of Lines that look misnumbered, in each numbered Half, measured in
  * the frame the Half is read in:
  *
@@ -193,7 +200,7 @@ const lineAboveLimit = 1000;
  */
 export function checkLines(keys: readonly Key[], issues: Issues): void {
   for (const { half, members } of halvesOf(keys)) {
-    if (!numbered(keys, members)) continue;
+    if (!readByLines(keys, members)) continue;
     const which = half === undefined ? "" : ` of the ${half} Half`;
     const lines = linesOf(keys, members);
     lines.forEach(({ line, centres }, i) => {
@@ -212,7 +219,7 @@ export function checkLines(keys: readonly Key[], issues: Issues): void {
         const upper = centres.find(
           (other, o) =>
             o !== j &&
-            Math.abs(other.x - point.x) < columnWidth &&
+            Math.abs(other.x - point.x) < lineColumnWidth &&
             (other.y < point.y || (other.y === point.y && o < j)),
         );
         if (upper === undefined) return;
@@ -226,6 +233,7 @@ export function checkLines(keys: readonly Key[], issues: Issues): void {
   }
 }
 
+/** Where a Line warning sits: the `line` of the Key it names. */
 const linePath = (k: number): string => `/keys/${k}/line`;
 
 /** Thousandths as key units, for a message: "1 unit", "0.499 units". */
@@ -243,9 +251,11 @@ const units = (thousandths: number): string => count(Math.round(thousandths) / 1
 function byGeometry(keys: readonly Key[], members: number[]): number[] {
   const turned = (ks: number[]) => ks.map((k) => keyCentre(k, keys[k]!));
   const asWritten = (ks: number[]) => ks.map((k) => keyCentre(k, { ...keys[k]!, r: 0 }));
-  if (turnedAsWhole(keys, members)) return keysIn(inRows(asWritten(members)));
-
   const groups = turnedTogether(keys, members);
+  if (groups.length === 1 && groups[0]!.length === members.length) {
+    return keysIn(inRows(asWritten(members)));
+  }
+
   const grouped = new Set(groups.flat());
   const runs: Run[] = members.filter((k) => !grouped.has(k)).map((k) => ({ keys: [k] }));
   groups.forEach((group, g) => {

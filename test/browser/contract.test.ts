@@ -1091,6 +1091,18 @@ describe("reading order by Line", () => {
     expect(lists(mountLined(keys))).toEqual(["Q W E t1 t2 t3"]);
   });
 
+  // Without Lines, a row turned 180° together keeps the order it was written
+  // in, "a b"; in a Line, only where each Key sits once turned counts.
+  test("reads Keys turned together by where each sits as turned, not as written", () => {
+    const keys: Lined[] = [
+      ["Q", { x: -3, y: 0 }],
+      ["a", { x: 0, y: 0, r: 180, rx: 1, ry: 0.5 }],
+      ["b", { x: 1, y: 0, r: 180, rx: 1, ry: 0.5 }],
+    ];
+    expect(lists(mountLined(numberRows(keys, 3, [0])))).toEqual(["Q b a"]);
+    expect(lists(mountLined(keys))).toEqual(["Q a b"]);
+  });
+
   test("reads each Line of an Alice-style one-piece Layout across both hands", () => {
     const hand = (rows: string[], r: number, rx: number, dx: number) =>
       numberRows(grid(rows, { r, rx, ry: 1.5 }, dx), 5, [0, 1, 2]);
@@ -1106,7 +1118,7 @@ describe("reading order by Line", () => {
   describe("on the Twin", () => {
     /** Each Half's Keys, as written: rows of six, then three thumbs. */
     const lineOf = (k: number) => Math.floor((k % 15) / 6);
-    const numbered = (half?: "left" | "right"): LayoutInput => ({
+    const withLines = (half?: "left" | "right"): LayoutInput => ({
       ...twin.layout,
       keys: twin.layout.keys.map((key, k) =>
         half === undefined || key.half === half ? { ...key, line: lineOf(k) } : key,
@@ -1115,7 +1127,7 @@ describe("reading order by Line", () => {
     const bindings = twin.keymap.layers[0]!.bindings as BindingInput[];
 
     test('written in KLE order with Lines, reads as numbered, never "2 3 4 5 6 7 8 9 Esc 1"', () => {
-      const layout = numbered();
+      const layout = withLines();
       const order = layout.keys
         .map((key, k) => ({ key, k }))
         .toSorted((a, b) => a.key.y - b.key.y || a.key.x - b.key.x)
@@ -1137,7 +1149,7 @@ describe("reading order by Line", () => {
     });
 
     test("numbers each Half on its own, the other read by geometry", () => {
-      const layout = numbered("left");
+      const layout = withLines("left");
       const reversed: LayoutInput = {
         ...layout,
         keys: layout.keys.map((key) =>
@@ -1151,7 +1163,7 @@ describe("reading order by Line", () => {
     });
 
     test("an upper Layer reads in the numbered order too", () => {
-      const right = mount(render(numbered("right"), twin.keymap)).querySelector(
+      const right = mount(render(withLines("right"), twin.keymap)).querySelector(
         "[data-layer=nav] [data-half=right]",
       )!;
       expect(
