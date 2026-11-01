@@ -1,7 +1,7 @@
 import { isFields, type Fields } from "./fields.ts";
 import { Issues, pointerToken, type Result } from "./issues.ts";
 import { currentVersion, steps, upgrade, type Step } from "./migrate.ts";
-import { checkLines } from "./reading.ts";
+import { checkLines, checkReadingOrder } from "./reading.ts";
 import { matchedRole } from "./roles.ts";
 import type {
   BindingInput,
@@ -189,8 +189,10 @@ function readLayout(doc: Fields, issues: Issues): Layout | undefined {
   }
   if (!read.ok || issues.failed) return undefined;
   const { id, name, keys } = read.values;
-  // Lines are measured against where their Keys sit, so only on a Layout read whole.
+  // Lines, and how surely geometry reads a Half without them, are measured
+  // against where its Keys sit, so only on a Layout read whole.
   checkLines(keys, issues);
+  checkReadingOrder(keys, issues);
   return { kind: "layout", version: 1, id, ...(name === undefined ? {} : { name }), keys };
 }
 

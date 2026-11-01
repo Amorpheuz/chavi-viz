@@ -126,8 +126,12 @@ describe("import Dilemma Max split by matrix row", () => {
   const options = { "Left Encoder": false, "Right Encoder": false };
   const result = importAndRender(dilemma, dilemmaSaved, { options, split: true });
 
-  test("silently", () => {
-    expect(found(result)).toEqual([]);
+  test("warned only that each Half's reading order is a close call, until it has Lines", () => {
+    // Each Half's outer columns are staggered, so geometry could read them either way.
+    expect(found(result)).toEqual([
+      ["warning", "reading-order-unsure", "/keys/8"],
+      ["warning", "reading-order-unsure", "/keys/7"],
+    ]);
   });
 
   test("with the Keys wired to its first five rows on the left Half, the rest on the right", () => {

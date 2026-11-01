@@ -13,6 +13,7 @@ import {
   render,
   validate,
   type Issue,
+  type IssueCode,
   type KeymapInput,
   type LayoutInput,
   type RenderOptions,
@@ -59,8 +60,17 @@ function report(
   { json, strict }: ReturnType<typeof reportingFrom>,
 ): boolean {
   process.stderr.write(json ? `${JSON.stringify(issues, null, 2)}\n` : issues.map(line).join(""));
-  return issues.some((issue) => strict || issue.severity === "error");
+  return issues.some(
+    (issue) => issue.severity === "error" || (strict && !notStrict.has(issue.code)),
+  );
 }
+
+/**
+ * Warnings `--strict` lets through. `reading-order-unsure` says geometry's
+ * reading is a close call, not that it is wrong, and numbering the Half
+ * settles it, so failing on it would fail many a column-staggered split.
+ */
+const notStrict = new Set<IssueCode>(["reading-order-unsure"]);
 
 /** The options every command that reports issues takes. */
 const reporting = { json: { type: "boolean" }, strict: { type: "boolean" } } as const;
@@ -296,13 +306,14 @@ function readLabels(file: string): Labels {
 
 const exitStatus = `Exit status:
   0  no issues, or warnings alone
-  1  any error, or any warning with --strict
+  1  any error, or with --strict any warning but reading-order-unsure
   2  chavi couldn't run: a bad option, or a file it can't read or that isn't JSON
 `;
 
 const reportingHelp = `  --json                 Print the issues to stderr as one JSON array instead,
                          each issue with the file it was found in
-  --strict               Fail on warnings too
+  --strict               Fail on warnings too, except reading-order-unsure,
+                         which numbering the Half settles
   -h, --help             Show this help`;
 
 const help = `Usage: chavi <command> [options]

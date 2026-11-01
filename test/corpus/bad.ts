@@ -380,6 +380,18 @@ export const badDocuments: BadDocument[] = [
     valid: true,
   },
   {
+    name: "a Key exactly 0.75 units from its row, where a new row starts",
+    doc: {
+      ...layout,
+      keys: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0.75 },
+      ],
+    },
+    issues: [["reading-order-unsure", "/keys/1"]],
+    valid: true,
+  },
+  {
     name: "a transparent Binding on the base Layer, in a list",
     doc: { ...keymap, layers: [{ id: "base", bindings: ["A", null] }] },
     issues: [["transparent-on-base", "/layers/0/bindings/1"]],
