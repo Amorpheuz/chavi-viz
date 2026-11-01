@@ -81,6 +81,10 @@ const empty = `#/keys  error  empty-list  ${validateMessage(emptyLayout)}\n`;
 const colourLayout = { ...layout, colour: "red" };
 const misspelt = `#/colour  warning  unknown-field  ${validateMessage(colourLayout)}\n`;
 
+/** A Layout whose only issue is reading-order-unsure: its last Key 0.75 from the row. */
+const unsureLayout = { ...layout, keys: [...layout.keys, { x: 2, y: 0.75 }] };
+const unsureLine = `#/keys/2  warning  reading-order-unsure  ${validateMessage(unsureLayout)}\n`;
+
 describe("chavi validate", () => {
   test("a valid Layout passes silently", () => {
     expect(chavi("validate", numpadLayout)).toEqual({ status: 0, stdout: "", stderr: "" });
@@ -107,6 +111,17 @@ describe("chavi validate", () => {
       stdout: "",
       stderr: `${path}${misspelt}`,
     });
+  });
+
+  test("--strict doesn't fail on reading-order-unsure, which numbering the Half settles", () => {
+    const path = writeDocument("unsure.layout.json", unsureLayout);
+    expect(chavi("validate", "--strict", path)).toEqual({
+      status: 0,
+      stdout: "",
+      stderr: `${path}${unsureLine}`,
+    });
+    const both = writeDocument("unsure-colour.layout.json", { ...unsureLayout, colour: "red" });
+    expect(chavi("validate", "--strict", both).status).toBe(1);
   });
 
   test("--json prints the issues array instead, each issue naming its file", () => {
@@ -398,10 +413,15 @@ describe("chavi import via", () => {
     );
     if (!split.ok) throw new Error("expected the Dilemma Max to import split");
     const args = asArgs("Left Encoder=false", "Right Encoder=false");
+    // Its Halves come without Lines, so each is warned of as a close call.
+    const warned = split.issues.map(
+      ({ document, path, severity, code, message }) =>
+        `${document}#${path}  ${severity}  ${code}  ${message}\n`,
+    );
     expect(chavi("import", "via", ...args, "--split", dilemma, dilemmaSaved)).toEqual({
       status: 0,
       stdout: stdoutOf(split),
-      stderr: "",
+      stderr: warned.join(""),
     });
   });
 

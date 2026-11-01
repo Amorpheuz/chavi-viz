@@ -1,7 +1,8 @@
 // Reading order: the order a reader meets a Half's Keys in, which is the
 // order of each Half's list in the markup. A Half whose Keys name Lines is
 // read by them; any other Half is read by where its Keys sit. The renderer
-// lays out that order, and validate checks a Half's Lines against it.
+// lays out that order, and validate checks a Half's Lines against it, or
+// warns when geometry's reading of a Half without them is a close call.
 import { count, type Issues } from "./issues.ts";
 import type { Half, Key } from "./types.ts";
 
@@ -78,11 +79,30 @@ const milli = (n: number): number => Math.round(n * 1000);
 const columnWidth = 500;
 
 /**
- * What it costs, in thousandths, to start a new row for a Key, against
- * moving a row that far from one column to the next. A stagger is local, so
- * a row may climb or fall by most of a key between neighbouring columns.
+ * The rule geometry reads a Half by, as the numbers {@link closeCall} nudges
+ * to ask whether a slightly different rule would read the Half differently.
  */
-const newRowCost = 750;
+interface Rule {
+  /**
+   * What it costs, in thousandths, to start a new row for a Key, against
+   * moving a row that far from one column to the next. A stagger is local,
+   * so a row may climb or fall by most of a key between neighbouring columns.
+   */
+  newRowCost: number;
+  /**
+   * Whether a tie goes to the lower row and the lower Key: a Key equally
+   * near two rows, two Keys equally near one row, and two staggers that cost
+   * the same.
+   */
+  tiesLower: boolean;
+  /** What a column's shared stagger is charged, as a share of its size. */
+  staggerWeight: number;
+  /** Whether a column may share a stagger at all. */
+  sharedStagger: boolean;
+}
+
+/** The rule reading order is: a new row at 0.75 units, ties to the upper, a stagger at its size. */
+const shipped: Rule = { newRowCost: 750, tiesLower: false, staggerWeight: 1, sharedStagger: true };
 
 /** How tall, in thousandths, a Key stands as drawn to sit between rows and set no stagger. */
 const tallHeight = 1500;
@@ -99,8 +119,8 @@ function keyCentre(k: number, key: Key): KeyCentre {
   return { k, x: milli(x), y: milli(y), tall: isTall(key) };
 }
 
-/** The average height of some Keys' centres. */
-const meanY = (points: KeyCentre[]): number =>
+/** The average height of some Keys' centres, or of some places. */
+const meanY = (points: readonly { y: number }[]): number =>
   points.reduce((sum, point) => sum + point.y, 0) / points.length;
 
 /** The Keys in some rows, as indexes into the Layout's Keys, row by row. */
@@ -122,7 +142,9 @@ interface Run {
  * validate makes sure a Half's Keys all name a Line, or none does.
  */
 export function readingOrder(keys: readonly Key[], members: number[]): number[] {
-  return readByLines(keys, members) ? byLines(keys, members) : byGeometry(keys, members);
+  return readByLines(keys, members)
+    ? byLines(keys, members)
+    : byGeometry(keys, members, shipped).order;
 }
 
 /** Whether a Half is read by its Lines: whether its Keys name them. */
@@ -241,6 +263,29 @@ const linePath = (k: number): string => `/keys/${k}/line`;
 const units = (thousandths: number): string => count(Math.round(thousandths) / 1000, "unit");
 
 /**
+ * A Key, or a run of Keys read one after another, where geometry read it:
+ * its Keys, as indexes into the Layout's, and the centre it was read at.
+ */
+interface Place {
+  keys: number[];
+  x: number;
+  y: number;
+  tall: boolean;
+}
+
+/** A Half read by geometry, and what was seen on the way, for {@link closeCall} to judge. */
+interface Reading {
+  /** The Half's Keys in reading order. */
+  order: number[];
+  /** The rows the last pass built, top first, each left to right. */
+  rows: Place[][];
+  /** The columns the last pass built them from, left first, each top first. */
+  columns: Place[][];
+  /** Keys, none of them tall, that stood exactly a new row's cost from their nearest row. */
+  boundary: number[];
+}
+
+/**
  * A Half's Keys by geometry: in rows by their centres as turned, then left
  * to right. Keys turned together are first put in the rows they were
  * written in. Each of those rows then joins the rest whole, at its leftmost
@@ -249,16 +294,28 @@ const units = (thousandths: number): string => count(Math.round(thousandths) / 1
  * together, as on a Layout turned as a whole, the rows as written are the
  * reading order.
  */
-function byGeometry(keys: readonly Key[], members: number[]): number[] {
+function byGeometry(keys: readonly Key[], members: number[], rule: Rule): Reading {
   const turned = (ks: number[]) => ks.map((k) => keyCentre(k, keys[k]!));
   const asWritten = (ks: number[]) => ks.map((k) => keyCentre(k, { ...keys[k]!, r: 0 }));
   const groups = turnedTogether(keys, members);
-  if (turnedAsWhole(groups, members)) return keysIn(inRows(asWritten(members)));
+  if (turnedAsWhole(groups, members)) {
+    const read = inRows(asWritten(members), rule);
+    const place = ({ k, x, y, tall }: KeyCentre): Place => ({ keys: [k], x, y, tall });
+    return {
+      order: keysIn(read.rows),
+      rows: read.rows.map((row) => row.map(place)),
+      columns: read.columns.map((column) => column.map(place)),
+      boundary: read.boundary.map((point) => point.k),
+    };
+  }
 
+  const boundary: number[] = [];
   const grouped = new Set(groups.flat());
   const runs: Run[] = members.filter((k) => !grouped.has(k)).map((k) => ({ keys: [k] }));
   groups.forEach((group, g) => {
-    inRows(asWritten(group)).forEach((row, r) => {
+    const written = inRows(asWritten(group), rule);
+    boundary.push(...written.boundary.map((point) => point.k));
+    written.rows.forEach((row, r) => {
       runs.push({ keys: row.map((point) => point.k), written: { group: g, row: r } });
     });
   });
@@ -272,9 +329,17 @@ function byGeometry(keys: readonly Key[], members: number[]): number[] {
       tall: centres.length === 1 && centres[0]!.tall,
     };
   });
-  return inRows(points)
-    .flatMap((row) => inWrittenOrder(row.map((point) => runs[point.k]!)))
-    .flatMap((run) => run.keys);
+  const read = inRows(points, rule);
+  const place = ({ k, x, y, tall }: KeyCentre): Place => ({ keys: runs[k]!.keys, x, y, tall });
+  boundary.push(...read.boundary.flatMap((point) => runs[point.k]!.keys));
+  return {
+    order: read.rows
+      .flatMap((row) => inWrittenOrder(row.map((point) => runs[point.k]!)))
+      .flatMap((run) => run.keys),
+    rows: read.rows.map((row) => row.map(place)),
+    columns: read.columns.map((column) => column.map(place)),
+    boundary,
+  };
 }
 
 /** A row's runs, left to right, except that rows from one group keep the order they were written in. */
@@ -312,6 +377,16 @@ function turnedTogether(keys: readonly Key[], members: number[]): number[][] {
   return [...groups.values()].filter((group) => group.length > 1);
 }
 
+/** Points in rows, and the columns they were built from; see {@link inRows}. */
+interface Rows {
+  /** The rows, top first, each left to right. */
+  rows: KeyCentre[][];
+  /** The columns, left first, each top first. */
+  columns: KeyCentre[][];
+  /** Points, none of them tall, that stood exactly a new row's cost from their nearest row. */
+  boundary: KeyCentre[];
+}
+
 /**
  * Keys in rows, top first, each left to right. Rows are built a column at
  * a time: each column's Keys are matched, in order from the top, to the rows
@@ -321,7 +396,7 @@ function turnedTogether(keys: readonly Key[], members: number[]): number[][] {
  * stand for a Key or for a whole run of Keys; `k` says which, and this only
  * orders the points.
  */
-function inRows(points: KeyCentre[]): KeyCentre[][] {
+function inRows(points: KeyCentre[], rule: Rule): Rows {
   const columns: KeyCentre[][] = [];
   for (const point of points.toSorted((a, b) => a.x - b.x || a.y - b.y)) {
     const column = columns.at(-1);
@@ -330,11 +405,16 @@ function inRows(points: KeyCentre[]): KeyCentre[][] {
   }
 
   const rows: Row[] = [];
-  for (const column of columns) {
-    const topFirst = column.toSorted((a, b) => a.y - b.y);
+  const boundary: KeyCentre[] = [];
+  const topFirst = columns.map((column) => column.toSorted((a, b) => a.y - b.y));
+  for (const column of topFirst) {
     const open = rows.toSorted((a, b) => a.lastY - b.lastY);
-    matchToRows(topFirst, open).forEach((row, i) => {
-      const point = topFirst[i]!;
+    for (const point of column) {
+      const nearest = Math.min(...open.map((row) => Math.abs(moveTo(point, row))));
+      if (!point.tall && nearest === rule.newRowCost) boundary.push(point);
+    }
+    matchToRows(column, open, rule).forEach((row, i) => {
+      const point = column[i]!;
       if (row === undefined) {
         rows.push({ centres: [point], lastY: point.y });
       } else {
@@ -345,16 +425,20 @@ function inRows(points: KeyCentre[]): KeyCentre[][] {
   }
 
   // Columns join left to right, so a row's first Key is its leftmost.
-  return rows
-    .toSorted((a, b) => meanY(a.centres) - meanY(b.centres) || a.centres[0]!.x - b.centres[0]!.x)
-    .map((row) => row.centres.toSorted((a, b) => a.x - b.x));
+  return {
+    rows: rows
+      .toSorted((a, b) => meanY(a.centres) - meanY(b.centres) || a.centres[0]!.x - b.centres[0]!.x)
+      .map((row) => row.centres.toSorted((a, b) => a.x - b.x)),
+    columns: topFirst,
+    boundary,
+  };
 }
 
 /** How far a row climbs (below 0) or falls to reach a Key. */
 const moveTo = (point: KeyCentre, row: Row): number => point.y - row.lastY;
 
-/** Whether a row can reach a Key: a Key `newRowCost` or more away starts a new row. */
-const reaches = (move: number): boolean => Math.abs(move) < newRowCost;
+/** Whether a row can reach a Key: a Key a new row's cost or more away starts a new row. */
+const reaches = (move: number, rule: Rule): boolean => Math.abs(move) < rule.newRowCost;
 
 /** A column's Keys matched to rows: each Key's row, or undefined for a new one, and the cost. */
 interface Match {
@@ -365,24 +449,25 @@ interface Match {
 /**
  * Matches a column's Keys, top first, to rows, top first, keeping both in
  * order: a Key joins a row that reaches it, or starts a new one for
- * `newRowCost`. A column may be staggered up or down as a whole, so it pays
- * once for a stagger it shares, and each Key that joins a row pays how far
- * that row's climb or fall differs from the stagger. For any one match, the
- * cheapest stagger is a median of its climbs and falls together with 0, and
- * a median is one of those values, so only 0 and the climbs and falls Keys
- * that aren't tall can make are tried. No stagger, 0, is tried first and
- * kept on a tie, which makes this each Key paying its own climb or fall
- * unless a stagger costs strictly less. Of staggers that tie, the match
+ * the rule's new-row cost. A column may be staggered up or down as a whole,
+ * so it pays once for a stagger it shares, and each Key that joins a row pays
+ * how far that row's climb or fall differs from the stagger. For any one
+ * match, the cheapest stagger is a median of its climbs and falls together
+ * with 0, and a median is one of those values, so only 0 and the climbs and
+ * falls Keys that aren't tall can make are tried. No stagger, 0, is tried
+ * first and kept on a tie, which makes this each Key paying its own climb or
+ * fall unless a stagger costs strictly less. Of staggers that tie, the match
  * that gives each Key in turn, from the top, the upper row wins, a new row
- * counting below every row, as {@link matchWithStagger} breaks its own ties.
- * The loop passes over the staggers no column shares.
+ * counting below every row, as {@link matchWithStagger} breaks its own ties;
+ * a rule whose ties go lower gives it the lower. The loop passes over the
+ * staggers no column shares.
  */
-function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
+function matchToRows(column: KeyCentre[], rows: Row[], rule: Rule): (Row | undefined)[] {
   // A tall Key sits between rows, so its climb or fall says nothing of the
   // column's stagger: it neither sets one nor counts as following one,
   // though it still pays how far it strays from one.
   const moves = column.flatMap((point) =>
-    point.tall ? [] : rows.map((row) => moveTo(point, row)).filter(reaches),
+    point.tall ? [] : rows.map((row) => moveTo(point, row)).filter((move) => reaches(move, rule)),
   );
   const place = (row: Row | undefined) => (row === undefined ? rows.length : rows.indexOf(row));
   const upper = (a: Match, b: Match): boolean => {
@@ -391,16 +476,16 @@ function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
   };
   let cheapest: (Match & { stagger: number }) | undefined;
   // A Set keeps the order things were added, so 0 comes first.
-  for (const stagger of new Set([0, ...moves])) {
-    const match = matchWithStagger(column, rows, stagger);
-    const cost = Math.abs(stagger) + match.cost;
+  for (const stagger of new Set([0, ...(rule.sharedStagger ? moves : [])])) {
+    const match = matchWithStagger(column, rows, stagger, rule);
+    const cost = Math.round(Math.abs(stagger) * rule.staggerWeight) + match.cost;
     // A stagger may not start a row for a Key that a row it leaves free
     // reaches: only no stagger at all starts a row where a row could serve.
     const used = new Set(match.matched);
     const strands = column.some(
       (point, i) =>
         match.matched[i] === undefined &&
-        rows.some((row) => !used.has(row) && reaches(moveTo(point, row))),
+        rows.some((row) => !used.has(row) && reaches(moveTo(point, row), rule)),
     );
     if (stagger !== 0 && strands) continue;
     // A stagger is shared: at least two Keys that join rows, none of them
@@ -413,10 +498,11 @@ function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
       return Math.abs(move - stagger) < Math.abs(move);
     }).length;
     if (stagger !== 0 && following < 2) continue;
+    const wins = rule.tiesLower ? upper(cheapest ?? match, match) : upper(match, cheapest ?? match);
     if (
       cheapest === undefined ||
       cost < cheapest.cost ||
-      (cost === cheapest.cost && cheapest.stagger !== 0 && upper(match, cheapest))
+      (cost === cheapest.cost && cheapest.stagger !== 0 && wins)
     ) {
       cheapest = { ...match, cost, stagger };
     }
@@ -430,16 +516,18 @@ function matchToRows(column: KeyCentre[], rows: Row[]): (Row | undefined)[] {
  * when the column is staggered by `stagger`: each Key that joins a row pays
  * how far that row's climb or fall to it differs from the stagger. Where two
  * rows are equally near, as for a Key two units tall, the Key joins the upper
- * one; where two Keys are equally near one row, the upper Key joins it.
+ * one; where two Keys are equally near one row, the upper Key joins it. A
+ * rule whose ties go lower turns both around.
  */
-function matchWithStagger(column: KeyCentre[], rows: Row[], stagger: number): Match {
+function matchWithStagger(column: KeyCentre[], rows: Row[], stagger: number, rule: Rule): Match {
+  const { newRowCost } = rule;
   // best[i][j]: the cheapest way to place the first i Keys among the first j rows.
   const best = column.map(() => rows.map(() => 0));
   const costOf = (i: number, j: number): number =>
     i === 0 ? 0 : j === 0 ? i * newRowCost : best[i - 1]![j - 1]!;
   const joined = (i: number, j: number) => {
     const move = moveTo(column[i - 1]!, rows[j - 1]!);
-    return reaches(move) ? costOf(i - 1, j - 1) + Math.abs(move - stagger) : Infinity;
+    return reaches(move, rule) ? costOf(i - 1, j - 1) + Math.abs(move - stagger) : Infinity;
   };
   for (let i = 1; i <= column.length; i++) {
     for (let j = 1; j <= rows.length; j++) {
@@ -448,11 +536,15 @@ function matchWithStagger(column: KeyCentre[], rows: Row[], stagger: number): Ma
   }
   // Walk back from the last Key and row. Leaving a row unused first, when it
   // costs nothing more, hands the Key to an upper row; starting a new row
-  // next hands the row to an upper Key.
+  // next hands the row to an upper Key. Ties that go lower join first.
   const matched: (Row | undefined)[] = column.map(() => undefined);
   let [i, j] = [column.length, rows.length];
   while (i > 0) {
-    if (j > 0 && costOf(i, j - 1) === costOf(i, j)) {
+    if (rule.tiesLower && j > 0 && joined(i, j) === costOf(i, j)) {
+      matched[i - 1] = rows[j - 1];
+      i -= 1;
+      j -= 1;
+    } else if (j > 0 && costOf(i, j - 1) === costOf(i, j)) {
       j -= 1;
     } else if (costOf(i - 1, j) + newRowCost === costOf(i, j)) {
       i -= 1;
@@ -465,4 +557,296 @@ function matchWithStagger(column: KeyCentre[], rows: Row[], stagger: number): Ma
     }
   }
   return { cost: costOf(column.length, rows.length), matched };
+}
+
+/** What a nudge to the rule doubts: where a new row starts, which way a tie goes, or a stagger. */
+type Nudged = "distance" | "tie" | "stagger";
+const nudged: readonly Nudged[] = ["distance", "tie", "stagger"];
+
+/**
+ * The small changes to the rule that a close call reads differently under:
+ * a new row nearer or farther, ties to the lower row, and a shared stagger
+ * charged at half or one and a half times its size, or not followed at all.
+ */
+const nudges: { doubt: Nudged; rule: Rule }[] = [
+  { doubt: "distance", rule: { ...shipped, newRowCost: 650 } },
+  { doubt: "distance", rule: { ...shipped, newRowCost: 850 } },
+  { doubt: "tie", rule: { ...shipped, tiesLower: true } },
+  { doubt: "stagger", rule: { ...shipped, staggerWeight: 0.5 } },
+  { doubt: "stagger", rule: { ...shipped, staggerWeight: 1.5 } },
+  { doubt: "stagger", rule: { ...shipped, sharedStagger: false } },
+];
+
+/** How close, in thousandths, two rows' average heights may be before either could be read first. */
+const rowsApart = 400;
+
+/** How far apart across, in thousandths, two columns may stand and still split a rank. */
+const rankApart = 1500;
+/** How many Keys, none of them tall, each column of a rank split holds at least. */
+const rankKeys = 3;
+/** How far, in thousandths, each pair's offset may stray from the pairs' median and stay one offset. */
+const rankStray = 100;
+/** The offsets, in thousandths, at which two columns with as many Keys each split a rank. */
+const rankOffset = { least: 250, most: 1100 };
+/** How far, in thousandths, a column one Key longer may be offset either way and still line up. */
+const rankEitherWay = 700;
+/**
+ * How far across, in thousandths, a rank split's column may stray: under a
+ * quarter unit, the smallest row stagger, so its Keys stand one above
+ * another. A row-staggered board's columns stray further, and read by row.
+ */
+const rankStraight = 250;
+
+/**
+ * Whether a Key, not tall, has no row partner: no other Key that isn't tall
+ * stands less than {@link partnerAcross} across from it and less than a unit
+ * up or down. An encoder set apart or a 2u Key is lone, so a tie that moves
+ * it says nothing about its rows.
+ */
+function isLone(point: KeyCentre, centres: KeyCentre[]): boolean {
+  return (
+    !point.tall &&
+    !centres.some(
+      (other) =>
+        other !== point &&
+        !other.tall &&
+        Math.abs(other.x - point.x) < partnerAcross &&
+        Math.abs(other.y - point.y) < 1000,
+    )
+  );
+}
+
+/** How far across, in thousandths, a row partner stands at most: a 2u Key's neighbour stands 1.5 away. */
+const partnerAcross = 1500;
+
+/** Why a Half's reading is a close call, with the Keys that make it one. */
+type Doubt = { keys: number[] } & (
+  | { kind: Nudged | "boundary" }
+  | { kind: "rows-close"; gap: number }
+  | { kind: "rank-split"; columns: [x: number, x: number]; offset?: number }
+);
+
+/** A Half geometry can't read with confidence: the Keys a Line would settle, and why. */
+interface CloseCall {
+  /** The Keys, as indexes into the Layout's, in reading order. */
+  keys: number[];
+  doubts: Doubt[];
+}
+
+/**
+ * Whether a Half read by geometry is a close call: whether a slightly
+ * different rule reads it differently, or its shape has another reading a
+ * person might give it. Tall Keys are left out, since the rule fixes the row
+ * they join. Its verdict and Keys stay the same under any written order.
+ */
+export function closeCall(keys: readonly Key[], members: number[]): CloseCall | undefined {
+  const base = byGeometry(keys, members, shipped);
+  const centres = frameCentres(keys, members);
+  const tall = new Set(centres.filter((point) => point.tall).map((point) => point.k));
+  const short = (order: number[]) => order.filter((k) => !tall.has(k));
+  const doubts: Doubt[] = [];
+  const doubt = (found: Doubt) => {
+    if (found.keys.length > 0) doubts.push(found);
+  };
+
+  // A lone Key's tie is no evidence either way, so the tie leaves it out.
+  const lone = new Set(centres.filter((point) => isLone(point, centres)).map((point) => point.k));
+  for (const kind of nudged) {
+    const moved = new Set(
+      nudges
+        .filter((nudge) => nudge.doubt === kind)
+        .flatMap(({ rule }) =>
+          movedBetween(short(base.order), short(byGeometry(keys, members, rule).order)),
+        ),
+    );
+    doubt({ kind, keys: [...moved].filter((k) => kind !== "tie" || !lone.has(k)) });
+  }
+
+  base.rows.forEach((row, r) => {
+    const above = base.rows[r - 1];
+    if (above === undefined) return;
+    // Rounded, so the gap is in whole thousandths like every distance.
+    const gap = Math.round(meanY(row) - meanY(above));
+    if (gap >= rowsApart) return;
+    const smaller = above.length <= row.length ? above : row;
+    doubt({
+      kind: "rows-close",
+      gap,
+      keys: smaller.filter((place) => !place.tall).flatMap((place) => place.keys),
+    });
+  });
+
+  for (const split of rankSplits(base)) doubt(split);
+  doubt({ kind: "boundary", keys: base.boundary });
+
+  if (doubts.length === 0) return undefined;
+  const named = new Set(doubts.flatMap((found) => found.keys));
+  return { keys: base.order.filter((k) => named.has(k)), doubts };
+}
+
+/** The median of some numbers: the upper of the middle two, for an even count. */
+const median = (ns: number[]): number => ns.toSorted((a, b) => a - b)[ns.length >> 1]!;
+
+/**
+ * Rank splits in a Half's reading: neighbouring columns staggered against
+ * each other by one offset, whose Keys geometry pairs by height where a
+ * person might pair them by place in the column. With as many Keys each, the
+ * columns split a rank when some pair lands in different rows. With one Key
+ * more in one, they split it when they line up from the top and from the
+ * bottom alike.
+ */
+function rankSplits({ rows, columns }: Reading): Doubt[] {
+  const rowOf = new Map<number, number>();
+  rows.forEach((row, r) => row.forEach((place) => place.keys.forEach((k) => rowOf.set(k, r))));
+  const ofOneKey = (column: Place[]) =>
+    column.filter((place) => !place.tall && place.keys.length === 1);
+  const splits: Doubt[] = [];
+  columns.forEach((column, c) => {
+    const before = columns[c - 1];
+    if (before === undefined) return;
+    const xs: [number, number] = [
+      Math.min(...before.map((p) => p.x)),
+      Math.min(...column.map((p) => p.x)),
+    ];
+    if (xs[1] - xs[0] > rankApart) return;
+    const [a, b] = [ofOneKey(before), ofOneKey(column)];
+    if (Math.min(a.length, b.length) < rankKeys) return;
+    const straight = (places: Place[]) =>
+      Math.max(...places.map((p) => p.x)) - Math.min(...places.map((p) => p.x)) < rankStraight;
+    if (!straight(a) || !straight(b)) return;
+    const keys = [...a, ...b].map((place) => place.keys[0]!);
+    /** The offset the shorter column's Keys pair at with the longer's from `shift` down, if one. */
+    const offset = (short: Place[], long: Place[], shift: number): number | undefined => {
+      const offsets = short.map((place, i) => long[i + shift]!.y - place.y);
+      const middle = median(offsets);
+      return offsets.every((o) => Math.abs(o - middle) <= rankStray) ? middle : undefined;
+    };
+    if (a.length === b.length) {
+      const by = offset(a, b, 0);
+      if (by === undefined || Math.abs(by) < rankOffset.least || Math.abs(by) > rankOffset.most)
+        return;
+      if (a.every((place, i) => rowOf.get(place.keys[0]!) === rowOf.get(b[i]!.keys[0]!))) return;
+      splits.push({ kind: "rank-split", columns: xs, offset: by, keys });
+    } else if (Math.abs(a.length - b.length) === 1) {
+      const [short, long] = a.length < b.length ? [a, b] : [b, a];
+      const ways = [offset(short, long, 0), offset(short, long, 1)];
+      if (ways.some((by) => by === undefined || Math.abs(by) >= rankEitherWay)) return;
+      splits.push({ kind: "rank-split", columns: xs, keys });
+    }
+  });
+  return splits;
+}
+
+/**
+ * The Keys that move between two orders of the same Keys: those of either
+ * left out of a longest run the two share in order.
+ */
+function movedBetween(a: number[], b: number[]): number[] {
+  if (a.length === b.length && a.every((k, i) => k === b[i])) return [];
+  return [...new Set([...outsideShared(a, b), ...outsideShared(b, a)])];
+}
+
+/** The Keys of `a` left out of a longest common subsequence of `a` and `b`. */
+function outsideShared(a: number[], b: number[]): number[] {
+  // longest[i][j]: the longest common subsequence of a from i and b from j.
+  const longest = Array.from({ length: a.length + 1 }, () =>
+    Array.from({ length: b.length + 1 }, () => 0),
+  );
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      longest[i]![j] =
+        a[i] === b[j]
+          ? longest[i + 1]![j + 1]! + 1
+          : Math.max(longest[i + 1]![j]!, longest[i]![j + 1]!);
+    }
+  }
+  const kept = new Set<number>();
+  let [i, j] = [0, 0];
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      kept.add(a[i]!);
+      i += 1;
+      j += 1;
+    } else if (longest[i + 1]![j]! >= longest[i]![j + 1]!) i += 1;
+    else j += 1;
+  }
+  return a.filter((k) => !kept.has(k));
+}
+
+/**
+ * Warns of each Half without Lines whose reading by geometry is a close
+ * call, with `reading-order-unsure` at the first Key it names in reading
+ * order. It is never an error: geometry still reads the Half, and Lines
+ * settle it.
+ */
+export function checkReadingOrder(keys: readonly Key[], issues: Issues): void {
+  for (const { half, members } of halvesOf(keys)) {
+    if (readByLines(keys, members)) continue;
+    const call = closeCall(keys, members);
+    if (call === undefined) continue;
+    const [whose, fix] =
+      half === undefined
+        ? ["The Layout's", "every Key"]
+        : [`The ${half} Half's`, `the ${half} Half's Keys`];
+    const one = call.keys.length === 1;
+    const reasons = call.doubts.map((found) => reason(found, call.keys));
+    issues.warning(
+      "reading-order-unsure",
+      `/keys/${call.keys[0]!}`,
+      `${whose} reading order is a close call: ${named(call.keys)} could read in ${one ? "another row" : "other rows"}, and ${one ? "its position" : "their positions"} alone can't settle it, since ${reasons.join("; ")}. Give ${fix} a \`line\` to fix the order.`,
+    );
+  }
+}
+
+/** "Key 3", "Keys 0 and 10", "Keys 0, 10 and 20". */
+function named(keys: number[]): string {
+  if (keys.length === 1) return `Key ${keys[0]!}`;
+  return `Keys ${keys.slice(0, -1).join(", ")} and ${keys.at(-1)!}`;
+}
+
+/**
+ * What the nudges of one kind set a number of the rule to, for a message:
+ * "0.65 or 0.85". Nudges that leave it as shipped are left out.
+ */
+function nudgedTo(doubt: Nudged, value: (rule: Rule) => number): string {
+  const values = nudges
+    .filter((nudge) => nudge.doubt === doubt && value(nudge.rule) !== value(shipped))
+    .map((nudge) => value(nudge.rule));
+  return values.length === 1
+    ? String(values[0]!)
+    : `${values.slice(0, -1).join(", ")} or ${values.at(-1)!}`;
+}
+
+/** Thousandths as a position, for a message: "x 0.5". */
+const at = (thousandths: number): string => `x ${thousandths / 1000}`;
+
+/**
+ * Why a doubt makes a Half a close call, in a clause. Its Keys are "it" or
+ * "they" when they are every Key named, and named themselves otherwise.
+ */
+function reason(found: Doubt, all: number[]): string {
+  const keys = all.filter((k) => found.keys.includes(k));
+  const one = keys.length === 1;
+  const who = keys.length === all.length ? (one ? "it" : "they") : named(keys);
+  const [sits, reads, rows] = one
+    ? ["sits", "reads", "another row"]
+    : ["sit", "read", "other rows"];
+  switch (found.kind) {
+    case "boundary":
+      return `${who} ${sits} exactly ${units(shipped.newRowCost)} from the nearest row, where a new row starts`;
+    case "distance":
+      return `${who} ${reads} in ${rows} if a new row started at ${nudgedTo("distance", (rule) => rule.newRowCost / 1000)} units instead of ${units(shipped.newRowCost)}`;
+    case "tie":
+      return `${who} ${reads} in ${rows} if a tie between two rows went to the lower`;
+    case "stagger":
+      return `${who} ${reads} in ${rows} if a column's shared stagger counted ${nudgedTo("stagger", (rule) => rule.staggerWeight)} times as much, or not at all`;
+    case "rows-close":
+      return `two rows sit ${units(found.gap)} apart, so either could be read first`;
+    case "rank-split": {
+      const [left, right] = found.columns;
+      return found.offset === undefined
+        ? `the columns at ${at(left)} and ${at(right)} could line up from the top or from the bottom`
+        : `the columns at ${at(left)} and ${at(right)} are staggered ${units(Math.abs(found.offset))} against each other, so their Keys could pair up by height or by place in the column`;
+    }
+  }
 }

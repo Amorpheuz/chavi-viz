@@ -25,6 +25,7 @@ export const issueCodes = [
   "unreachable-layer",
   "lines-out-of-order",
   "column-in-line",
+  "reading-order-unsure",
   "invalid-kle-row",
   "unknown-layout-option",
   "layout-options-defaulted",
