@@ -66,13 +66,24 @@ const goldens = [
  * every mark shows on both shapes. Two upper Layers draw every Key
  * transparent, then none.
  */
-function marks(): [LayoutInput, KeymapInput] {
+function marks(perBlock = 8): [LayoutInput, KeymapInput] {
   const slots = [1, 2, 3, 4, 5, 6, 7, 8];
+  // Slots wrap into blocks of `perBlock`, one under another, for a narrow window.
+  const across = (i: number) => (i % perBlock) * 2.5;
+  const down = (i: number) => Math.floor(i / perBlock) * 6.75;
   const keys = [
-    ...slots.map((_, i) => ({ x: i * 2.5 + 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, w2: 1.5, h2: 1 })),
     ...slots.map((_, i) => ({
-      x: i * 2.5 + 0.75,
-      y: 2.25,
+      x: across(i) + 0.25,
+      y: down(i),
+      w: 1.25,
+      h: 2,
+      x2: -0.25,
+      w2: 1.5,
+      h2: 1,
+    })),
+    ...slots.map((_, i) => ({
+      x: across(i) + 0.75,
+      y: down(i) + 2.25,
       w: 1.5,
       h: 2,
       x2: -0.75,
@@ -80,7 +91,7 @@ function marks(): [LayoutInput, KeymapInput] {
       w2: 2.25,
       h2: 1,
     })),
-    ...slots.map((_, i) => ({ x: i * 2.5, y: 4.5 })),
+    ...slots.map((_, i) => ({ x: across(i), y: down(i) + 4.5 })),
   ];
   return [
     { kind: "layout", version: 1, id: "marks", keys },
@@ -145,15 +156,18 @@ describe.each(Object.entries(schemes))("on a %s page", (scheme, style) => {
   });
 
   // Edges land between device pixels at these scales, where a seam between two drawn pieces shows.
-  test.each([1.25, 1.5])("every Role mark on Keys of two rectangles at %sx", async (scale) => {
-    const html = `<!doctype html><meta charset="utf-8"><style>${baseCss}</style><style>${themeCss}</style><main style="display: flow-root; padding: 24px; font: 16px system-ui; ${style}">${render(...marks())}</main>`;
-    await commands.screenshotAtScale(
-      html,
-      scale,
-      "main",
-      `.vitest/theme-screenshots/${server.browser}/marks-${scale}x-${scheme}.png`,
-    );
-  });
+  test.each([1.25, 1.5, 1.75])(
+    "every Role mark on Keys of two rectangles at %sx",
+    async (scale) => {
+      const html = `<!doctype html><meta charset="utf-8"><style>${baseCss}</style><style>${themeCss}</style><main style="display: flow-root; padding: 24px; font: 16px system-ui; ${style}">${render(...marks(4))}</main>`;
+      await commands.screenshotAtScale(
+        html,
+        scale,
+        "main",
+        `.vitest/theme-screenshots/${server.browser}/marks-${scale}x-${scheme}.png`,
+      );
+    },
+  );
 
   test.each(["transparent", "none"])(
     "transparent and none Keys of two rectangles: %s",

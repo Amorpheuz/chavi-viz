@@ -154,8 +154,8 @@ export const colorsAt: BrowserCommand<
  * `from` to `to` CSS px down it.
  */
 export const columnAtScale: BrowserCommand<
-  [html: string, scale: number, selector: string, x: number, from: number, to: number]
-> = async (_context, html, scale, selector, x, from, to) => {
+  [html: string, scale: number, selector: string, column: { x: number; from: number; to: number }]
+> = async (_context, html, scale, selector, { x, from, to }) => {
   const { browser, page } = await launchAtScale("chromium", scale);
   try {
     await page.setContent(html);

@@ -13,9 +13,7 @@ declare module "vite-plus/test/browser" {
       html: string,
       scale: number,
       selector: string,
-      x: number,
-      from: number,
-      to: number,
+      column: { x: number; from: number; to: number },
     ): Promise<number[]>;
     emulateForcedColors(active: boolean): Promise<void>;
     screenshotAtScale(html: string, scale: number, selector: string, path: string): Promise<void>;

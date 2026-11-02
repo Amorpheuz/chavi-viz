@@ -402,16 +402,17 @@ describe("an ISO Enter", () => {
       pattern: pattern(fill),
       ink: value(edge.backgroundColor),
     }).toEqual(expected);
-    // The edge is a ring inset by the mark's own width, snapped as a border is: down to whole
-    // device pixels, and at least one.
-    const mark = { 4: 2.5, 5: 1.5 }[slot as 4 | 5] ?? 1;
-    const dpr = window.devicePixelRatio;
-    const snapped = Math.max(1, Math.floor(mark * dpr)) / dpr;
+    // The edge is a ring inset by the mark's own width, which the test page, at 1x, snaps as it
+    // snaps a border: slot 4's 2.5px edge to 2px, slot 5's 1.5px to 1px.
+    const width = { 4: 2, 5: 1 }[slot as 4 | 5] ?? 1;
     const probe = document.createElement("div");
-    probe.style.width = edge.getPropertyValue("--_chavi-inset-1");
-    document.body.append(probe);
-    expect(Number.parseFloat(getComputedStyle(probe).width)).toBeCloseTo(snapped, 3);
-    probe.remove();
+    try {
+      probe.style.width = edge.getPropertyValue("--_chavi-inset-1");
+      document.body.append(probe);
+      expect(Number.parseFloat(getComputedStyle(probe).width)).toBeCloseTo(width, 3);
+    } finally {
+      probe.remove();
+    }
   });
 
   test("is one shape: one fill clipped to its outline, one ring for its edge, and nothing from the Key itself", () => {
@@ -562,12 +563,13 @@ describe("an ISO Enter", () => {
   });
 
   describe.runIf(server.browser === "chromium")("at a real display scale", () => {
-    // An ISO Enter beside two 1u Keys, one in each of its rows, so their bottom edges fall on
-    // the same rows of pixels; the board starts off the pixel grid, as a page may put it.
+    // An ISO Enter beside two 1u Keys, one level with each of its rectangles' bottoms, so their
+    // bottom edges fall on the same rows of pixels. The board starts off the pixel grid, as a
+    // page may put it.
     const layout: LayoutInput = {
       kind: "layout",
       version: 1,
-      id: "rows",
+      id: "beside",
       keys: [
         { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, w2: 1.5, h2: 1 },
         { x: 2, y: 0 },
@@ -577,8 +579,8 @@ describe("an ISO Enter", () => {
     const keymap: KeymapInput = {
       kind: "keymap",
       version: 1,
-      id: "rows-main",
-      layout: "rows",
+      id: "beside-main",
+      layout: "beside",
       layers: [{ id: "base", bindings: ["", "", ""] }],
     };
     const html = `<!doctype html><meta charset="utf-8"><style>${baseCss}</style><style>${themeCss}</style><main style="background: #fff; color: #000; padding: 20.3px 20px">${render(layout, keymap)}</main>`;
@@ -587,12 +589,19 @@ describe("an ISO Enter", () => {
     test.each([1.25, 1.5, 1.75])(
       "at %sx, its edges sit on the screen's pixels as a 1u Key's do",
       async (scale) => {
+        const [u, gap] = [48, 4];
+        // A column down to just past a bottom edge, `bottom` CSS px down the Key's own box.
         const column = (nth: number, x: number, bottom: number) =>
-          commands.columnAtScale(html, scale, key(nth), x, bottom - 4, bottom + 1);
+          commands.columnAtScale(html, scale, key(nth), { x, from: bottom - 4, to: bottom + 1 });
+        const oneKey = { middle: (u - gap) / 2, bottom: u - gap };
         // Its bottom, under the Key's own rectangle, against the lower 1u Key's.
-        expect(await column(0, 29, 92)).toEqual(await column(2, 22, 44));
-        // The upper part's bottom, under its overhang, against the upper 1u Key's.
-        expect(await column(0, -6, 44)).toEqual(await column(1, 22, 44));
+        expect(await column(0, 0.6 * u, 2 * u - gap)).toEqual(
+          await column(2, oneKey.middle, oneKey.bottom),
+        );
+        // The upper part's bottom, under its overhang left of the Key, against the upper 1u Key's.
+        expect(await column(0, -0.12 * u, u - gap)).toEqual(
+          await column(1, oneKey.middle, oneKey.bottom),
+        );
       },
     );
   });
