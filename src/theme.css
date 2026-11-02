@@ -9,8 +9,8 @@
  *
  * Settings, each a custom property a page may set on any ancestor:
  *   --chavi-paper     the page's ground (Canvas). A page whose ground isn't
- *                     Canvas sets it, or Labels on solid ink and two-rectangle
- *                     Keys draw in the wrong ground.
+ *                     Canvas sets it, or Labels on solid ink draw in the wrong
+ *                     ground.
  *   --chavi-line      the ink of Key and tab edges (55% of the page's ink)
  *   --chavi-font      the font stack (the platform's UI face, then the symbol
  *                     faces each OS ships)
@@ -181,8 +181,9 @@
  *   --_chavi-fill                                          a flat fill, as a share of ink
  *   --_chavi-hatch                                         a hatch, in 7px tiles
  *   --_chavi-notch                                         a corner notch, the Key's own
- * A Key's edge is drawn by its ::after, which takes no space, so it never
- * moves the ::before that base.css places a second rectangle with.
+ * A Key's edge is drawn by its ::after, which takes no space. A Key of two
+ * rectangles draws its fill on its ::before and its edge on its ::after, as
+ * the generated section below says.
  */
 .chavi-key {
   display: flex;
@@ -226,9 +227,8 @@
   --_chavi-notch-size: calc(var(--chavi-u) * 0.22);
 }
 
-/* A mark's edge, on a Key's ::after, a second rectangle and a Legend swatch. */
+/* A mark's edge, on a Key's ::after and a Legend swatch. */
 .chavi-key::after,
-.chavi-key[data-shape="two-rectangles"]::before,
 .chavi-swatch {
   border: var(--_chavi-edge, 1px) var(--_chavi-edge-style, solid)
     var(--_chavi-edge-ink, var(--chavi-line));
@@ -279,175 +279,1141 @@
   --_chavi-fill: 5%;
 }
 
+/* Two-rectangle Keys: written by scripts/gen-two-rectangles.mjs. Edit the script, not this. */
+
 /*
- * A Key with a second rectangle, such as an ISO Enter, reads as one shape.
- * The second rectangle draws whole, underneath. The Key's own rectangle,
- * its ::after, draws on top, over the page's ground, and leaves out only the
- * second rectangle's inside. So the second rectangle's edge is covered
- * wherever it crosses the Key, the Key's edge is left out wherever it
- * crosses the second rectangle, and no fill is laid twice. No two drawn
- * edges meet end to end, which at fractional device pixels leaves a seam:
- * every edge of the cut-out lies over the same paint underneath.
- *
- * Both layers are opaque, a mark's fill laid over --chavi-paper, so a page
- * whose ground isn't Canvas sets --chavi-paper, or its two-rectangle Keys
- * show that ground.
+ * A Key with a second rectangle, such as an ISO Enter, draws as one shape:
+ * the outline of the union of its two rectangles, worked out from its custom
+ * properties. Its ::before is the fill, clipped to the outline. Its ::after
+ * is the edge, clipped to the outline less a copy inset by the edge's width.
+ * No two drawn pieces meet end to end, which at fractional device pixels
+ * leaves a seam, and no fill is laid twice. Both are translucent like any
+ * other Key, so they need no paper behind them.
  */
 .chavi-key[data-shape="two-rectangles"] {
-  background: none;
+  /* The box that holds both rectangles, in key units from the Key's corner. */
+  --_chavi-left: min(0, var(--chavi-x2));
+  --_chavi-top: min(0, var(--chavi-y2));
+  --_chavi-right: max(var(--chavi-w), var(--chavi-x2) + var(--chavi-w2));
+  --_chavi-bottom: max(var(--chavi-h), var(--chavi-y2) + var(--chavi-h2));
   /*
-   * 1 where a corner of the Key's own rectangle (0 or w across, 0 or h down)
-   * sits strictly inside the second rectangle's span (in-), or within or on
-   * it (on-), in key units. A corner along the second rectangle's edge, not
-   * at its corner, is square, since the outline runs straight on there.
+   * How far each side of the second rectangle lies inside the Key's own, in
+   * key units: positive where the Key's own side is further out.
    */
-  --_chavi-in-x0: calc(
-    clamp(0, var(--chavi-x2) * -1000, 1) * clamp(0, (var(--chavi-x2) + var(--chavi-w2)) * 1000, 1)
+  --_chavi-in-left: var(--chavi-x2);
+  --_chavi-in-top: var(--chavi-y2);
+  --_chavi-in-right: calc(var(--chavi-w) - var(--chavi-x2) - var(--chavi-w2));
+  --_chavi-in-bottom: calc(var(--chavi-h) - var(--chavi-y2) - var(--chavi-h2));
+  /*
+   * Each quadrant of the outline is drawn by one rectangle's side across and
+   * one's side down. Each flag is 1 where the Key's own rectangle draws that
+   * side, and 0 where the second one does. Where both reach as far, the
+   * rectangle that also reaches furthest along the other side wins, so a
+   * quadrant whose two sides come from one rectangle collapses to one corner.
+   */
+  --_chavi-own-tl-top: clamp(
+    0,
+    var(--_chavi-in-top) * 10000 + clamp(0, var(--_chavi-in-left) * 10000 + 1, 1),
+    1
   );
-  --_chavi-on-x0: calc(
-    clamp(0, var(--chavi-x2) * -1000 + 1, 1) *
-      clamp(0, (var(--chavi-x2) + var(--chavi-w2)) * 1000 + 1, 1)
+  --_chavi-own-tl-left: clamp(
+    0,
+    var(--_chavi-in-left) * 10000 + clamp(0, var(--_chavi-in-top) * 10000 + 1, 1),
+    1
   );
-  --_chavi-in-xw: calc(
-    clamp(0, (var(--chavi-w) - var(--chavi-x2)) * 1000, 1) *
-      clamp(0, (var(--chavi-x2) + var(--chavi-w2) - var(--chavi-w)) * 1000, 1)
+  --_chavi-own-tr-top: clamp(
+    0,
+    var(--_chavi-in-top) * 10000 + clamp(0, var(--_chavi-in-right) * 10000 + 1, 1),
+    1
   );
-  --_chavi-on-xw: calc(
-    clamp(0, (var(--chavi-w) - var(--chavi-x2)) * 1000 + 1, 1) *
-      clamp(0, (var(--chavi-x2) + var(--chavi-w2) - var(--chavi-w)) * 1000 + 1, 1)
+  --_chavi-own-tr-right: clamp(
+    0,
+    var(--_chavi-in-right) * 10000 + clamp(0, var(--_chavi-in-top) * 10000 + 1, 1),
+    1
   );
-  --_chavi-in-y0: calc(
-    clamp(0, var(--chavi-y2) * -1000, 1) * clamp(0, (var(--chavi-y2) + var(--chavi-h2)) * 1000, 1)
+  --_chavi-own-br-right: clamp(
+    0,
+    var(--_chavi-in-right) * 10000 + clamp(0, var(--_chavi-in-bottom) * 10000 + 1, 1),
+    1
   );
-  --_chavi-on-y0: calc(
-    clamp(0, var(--chavi-y2) * -1000 + 1, 1) *
-      clamp(0, (var(--chavi-y2) + var(--chavi-h2)) * 1000 + 1, 1)
+  --_chavi-own-br-bottom: clamp(
+    0,
+    var(--_chavi-in-bottom) * 10000 + clamp(0, var(--_chavi-in-right) * 10000 + 1, 1),
+    1
   );
-  --_chavi-in-yh: calc(
-    clamp(0, (var(--chavi-h) - var(--chavi-y2)) * 1000, 1) *
-      clamp(0, (var(--chavi-y2) + var(--chavi-h2) - var(--chavi-h)) * 1000, 1)
+  --_chavi-own-bl-bottom: clamp(
+    0,
+    var(--_chavi-in-bottom) * 10000 + clamp(0, var(--_chavi-in-left) * 10000 + 1, 1),
+    1
   );
-  --_chavi-on-yh: calc(
-    clamp(0, (var(--chavi-h) - var(--chavi-y2)) * 1000 + 1, 1) *
-      clamp(0, (var(--chavi-y2) + var(--chavi-h2) - var(--chavi-h)) * 1000 + 1, 1)
+  --_chavi-own-bl-left: clamp(
+    0,
+    var(--_chavi-in-left) * 10000 + clamp(0, var(--_chavi-in-bottom) * 10000 + 1, 1),
+    1
   );
+  /* 1 where a quadrant steps: its two sides come from different rectangles. */
+  --_chavi-step-tl: calc(
+    var(--_chavi-own-tl-top) + var(--_chavi-own-tl-left) - 2 * var(--_chavi-own-tl-top) *
+      var(--_chavi-own-tl-left)
+  );
+  --_chavi-step-tr: calc(
+    var(--_chavi-own-tr-top) + var(--_chavi-own-tr-right) - 2 * var(--_chavi-own-tr-top) *
+      var(--_chavi-own-tr-right)
+  );
+  --_chavi-step-br: calc(
+    var(--_chavi-own-br-right) + var(--_chavi-own-br-bottom) - 2 * var(--_chavi-own-br-right) *
+      var(--_chavi-own-br-bottom)
+  );
+  --_chavi-step-bl: calc(
+    var(--_chavi-own-bl-bottom) + var(--_chavi-own-bl-left) - 2 * var(--_chavi-own-bl-bottom) *
+      var(--_chavi-own-bl-left)
+  );
+  /*
+   * The outline's coordinates in px, from the holding box's corner: its far
+   * sides, then where each quadrant's sides end. A right or bottom side stops
+   * a gap short, as a Key's box does.
+   */
+  --_chavi-X1: calc(
+    (var(--_chavi-right) - var(--_chavi-left)) * var(--chavi-u) - var(--chavi-gap, 0.25rem)
+  );
+  --_chavi-Y1: calc(
+    (var(--_chavi-bottom) - var(--_chavi-top)) * var(--chavi-u) - var(--chavi-gap, 0.25rem)
+  );
+  --_chavi-tl-x: calc(
+    ((1 - var(--_chavi-own-tl-top)) * var(--chavi-x2) - var(--_chavi-left)) * var(--chavi-u)
+  );
+  --_chavi-tl-y: calc(
+    ((1 - var(--_chavi-own-tl-left)) * var(--chavi-y2) - var(--_chavi-top)) * var(--chavi-u)
+  );
+  --_chavi-tr-x: calc(
+    (
+        var(--_chavi-own-tr-top) * var(--chavi-w) + (1 - var(--_chavi-own-tr-top)) *
+          (var(--chavi-x2) + var(--chavi-w2)) - var(--_chavi-left)
+      ) *
+      var(--chavi-u) - var(--chavi-gap, 0.25rem)
+  );
+  --_chavi-tr-y: calc(
+    ((1 - var(--_chavi-own-tr-right)) * var(--chavi-y2) - var(--_chavi-top)) * var(--chavi-u)
+  );
+  --_chavi-br-y: calc(
+    (
+        var(--_chavi-own-br-right) * var(--chavi-h) + (1 - var(--_chavi-own-br-right)) *
+          (var(--chavi-y2) + var(--chavi-h2)) - var(--_chavi-top)
+      ) *
+      var(--chavi-u) - var(--chavi-gap, 0.25rem)
+  );
+  --_chavi-br-x: calc(
+    (
+        var(--_chavi-own-br-bottom) * var(--chavi-w) + (1 - var(--_chavi-own-br-bottom)) *
+          (var(--chavi-x2) + var(--chavi-w2)) - var(--_chavi-left)
+      ) *
+      var(--chavi-u) - var(--chavi-gap, 0.25rem)
+  );
+  --_chavi-bl-x: calc(
+    ((1 - var(--_chavi-own-bl-bottom)) * var(--chavi-x2) - var(--_chavi-left)) * var(--chavi-u)
+  );
+  --_chavi-bl-y: calc(
+    (
+        var(--_chavi-own-bl-left) * var(--chavi-h) + (1 - var(--_chavi-own-bl-left)) *
+          (var(--chavi-y2) + var(--chavi-h2)) - var(--_chavi-top)
+      ) *
+      var(--chavi-u) - var(--chavi-gap, 0.25rem)
+  );
+  --_chavi-mid: calc((var(--_chavi-tl-y) + var(--_chavi-bl-y)) / 2);
+  /* Every corner is rounded alike, the inner ones too, as on a keycap. */
+  --_chavi-radius: calc(var(--chavi-u) * 0.1);
   overflow: visible;
-  border-radius: calc(
-      var(--chavi-u) * 0.1 *
-        (
-          1 -
-            min(
-              1,
-              var(--_chavi-in-x0) * var(--_chavi-on-y0) + var(--_chavi-on-x0) * var(--_chavi-in-y0)
-            )
-        )
-    )
-    calc(
-      var(--chavi-u) * 0.1 *
-        (
-          1 -
-            min(
-              1,
-              var(--_chavi-in-xw) * var(--_chavi-on-y0) + var(--_chavi-on-xw) * var(--_chavi-in-y0)
-            )
-        )
-    )
-    calc(
-      var(--chavi-u) * 0.1 *
-        (
-          1 -
-            min(
-              1,
-              var(--_chavi-in-xw) * var(--_chavi-on-yh) + var(--_chavi-on-xw) * var(--_chavi-in-yh)
-            )
-        )
-    )
-    calc(
-      var(--chavi-u) * 0.1 *
-        (
-          1 -
-            min(
-              1,
-              var(--_chavi-in-x0) * var(--_chavi-on-yh) + var(--_chavi-on-x0) * var(--_chavi-in-yh)
-            )
-        )
-    );
+  background: none;
 }
 
+/* Both pseudo-elements cover the holding box, and turn with the Key. */
 .chavi-key[data-shape="two-rectangles"]::before,
 .chavi-key[data-shape="two-rectangles"]::after {
-  background-color: color-mix(in srgb, currentColor var(--_chavi-fill, 0%), var(--chavi-paper));
+  content: "";
+  position: absolute;
+  inset: auto;
+  top: calc(var(--_chavi-top) * var(--chavi-u));
+  left: calc(var(--_chavi-left) * var(--chavi-u));
+  z-index: -1;
+  box-sizing: border-box;
+  width: var(--_chavi-X1);
+  height: var(--_chavi-Y1);
+  border: 0;
+  border-radius: 0;
+  pointer-events: none;
+  /* Outline 0 is the shape's own; outline 1 is inset by the edge's width. */
+  --_chavi-inset-0: 0px;
+  --_chavi-inset-1: var(--_chavi-edge, 1px);
+  --_chavi-round-0: max(0px, var(--_chavi-radius) - var(--_chavi-inset-0));
+  --_chavi-round-0-tl: calc(var(--_chavi-step-tl) * var(--_chavi-round-0));
+  --_chavi-hollow-0-tl: calc(
+    var(--_chavi-step-tl) * (var(--_chavi-radius) + var(--_chavi-inset-0))
+  );
+  --_chavi-round-0-tr: calc(var(--_chavi-step-tr) * var(--_chavi-round-0));
+  --_chavi-hollow-0-tr: calc(
+    var(--_chavi-step-tr) * (var(--_chavi-radius) + var(--_chavi-inset-0))
+  );
+  --_chavi-round-0-br: calc(var(--_chavi-step-br) * var(--_chavi-round-0));
+  --_chavi-hollow-0-br: calc(
+    var(--_chavi-step-br) * (var(--_chavi-radius) + var(--_chavi-inset-0))
+  );
+  --_chavi-round-0-bl: calc(var(--_chavi-step-bl) * var(--_chavi-round-0));
+  --_chavi-hollow-0-bl: calc(
+    var(--_chavi-step-bl) * (var(--_chavi-radius) + var(--_chavi-inset-0))
+  );
+  --_chavi-round-1: max(0px, var(--_chavi-radius) - var(--_chavi-inset-1));
+  --_chavi-round-1-tl: calc(var(--_chavi-step-tl) * var(--_chavi-round-1));
+  --_chavi-hollow-1-tl: calc(
+    var(--_chavi-step-tl) * (var(--_chavi-radius) + var(--_chavi-inset-1))
+  );
+  --_chavi-round-1-tr: calc(var(--_chavi-step-tr) * var(--_chavi-round-1));
+  --_chavi-hollow-1-tr: calc(
+    var(--_chavi-step-tr) * (var(--_chavi-radius) + var(--_chavi-inset-1))
+  );
+  --_chavi-round-1-br: calc(var(--_chavi-step-br) * var(--_chavi-round-1));
+  --_chavi-hollow-1-br: calc(
+    var(--_chavi-step-br) * (var(--_chavi-radius) + var(--_chavi-inset-1))
+  );
+  --_chavi-round-1-bl: calc(var(--_chavi-step-bl) * var(--_chavi-round-1));
+  --_chavi-hollow-1-bl: calc(
+    var(--_chavi-step-bl) * (var(--_chavi-radius) + var(--_chavi-inset-1))
+  );
+  --_chavi-outline-0:
+    var(--_chavi-inset-0) var(--_chavi-mid),
+    var(--_chavi-inset-0) calc(var(--_chavi-tl-y) + var(--_chavi-inset-0) + var(--_chavi-round-0)),
+    calc(var(--_chavi-inset-0) + var(--_chavi-round-0-tl) * 0.2929)
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-0) - var(--_chavi-round-0-tl) * 0.7071 +
+          var(--_chavi-round-0)
+      ),
+    calc(var(--_chavi-inset-0) + var(--_chavi-round-0-tl))
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-0) - var(--_chavi-round-0-tl) +
+          var(--_chavi-round-0)
+      ),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-tl))
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-0) + var(--_chavi-round-0) -
+          var(--_chavi-round-0-tl)
+      ),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-tl) * 0.2929)
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-tl) * 0.2929 +
+          var(--_chavi-round-0) - var(--_chavi-round-0-tl)
+      ),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-0))
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-tl) +
+          var(--_chavi-round-0) - var(--_chavi-round-0-tl)
+      ),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-0))
+      calc(var(--_chavi-inset-0) + var(--_chavi-round-0)),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-0) + var(--_chavi-round-0) * 0.2929)
+      calc(var(--_chavi-inset-0) + var(--_chavi-round-0) * 0.2929),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-0) + var(--_chavi-round-0)) var(--_chavi-inset-0),
+    calc(var(--_chavi-tr-x) - var(--_chavi-inset-0) - var(--_chavi-round-0)) var(--_chavi-inset-0),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-0) + var(--_chavi-round-0-tr) * 0.7071 -
+          var(--_chavi-round-0)
+      )
+      calc(var(--_chavi-inset-0) + var(--_chavi-round-0-tr) * 0.2929),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-0) + var(--_chavi-round-0-tr) -
+          var(--_chavi-round-0)
+      )
+      calc(var(--_chavi-inset-0) + var(--_chavi-round-0-tr)),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-0) - var(--_chavi-round-0) +
+          var(--_chavi-round-0-tr)
+      )
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-tr)),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-tr) * 0.2929 -
+          var(--_chavi-round-0) + var(--_chavi-round-0-tr)
+      )
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-tr) * 0.2929),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-tr) -
+          var(--_chavi-round-0) + var(--_chavi-round-0-tr)
+      )
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-0)),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-0) - var(--_chavi-round-0))
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-0)),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-0) - var(--_chavi-round-0) * 0.2929)
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-0) + var(--_chavi-round-0) * 0.2929),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-0))
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-0) + var(--_chavi-round-0)),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-0))
+      calc(var(--_chavi-br-y) - var(--_chavi-inset-0) - var(--_chavi-round-0)),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-0) - var(--_chavi-round-0-br) * 0.2929)
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-0) + var(--_chavi-round-0-br) * 0.7071 -
+          var(--_chavi-round-0)
+      ),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-0) - var(--_chavi-round-0-br))
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-0) + var(--_chavi-round-0-br) -
+          var(--_chavi-round-0)
+      ),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-br))
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-0) - var(--_chavi-round-0) +
+          var(--_chavi-round-0-br)
+      ),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-br) * 0.2929)
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-br) * 0.2929 -
+          var(--_chavi-round-0) + var(--_chavi-round-0-br)
+      ),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-0))
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-br) -
+          var(--_chavi-round-0) + var(--_chavi-round-0-br)
+      ),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-0))
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-0) - var(--_chavi-round-0)),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-0) - var(--_chavi-round-0) * 0.2929)
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-0) - var(--_chavi-round-0) * 0.2929),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-0) - var(--_chavi-round-0))
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-0)),
+    calc(var(--_chavi-bl-x) + var(--_chavi-inset-0) + var(--_chavi-round-0))
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-0)),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-0) - var(--_chavi-round-0-bl) * 0.7071 +
+          var(--_chavi-round-0)
+      )
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-0) - var(--_chavi-round-0-bl) * 0.2929),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-0) - var(--_chavi-round-0-bl) +
+          var(--_chavi-round-0)
+      )
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-0) - var(--_chavi-round-0-bl)),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-0) + var(--_chavi-round-0) -
+          var(--_chavi-round-0-bl)
+      )
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-bl)),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-bl) * 0.2929 +
+          var(--_chavi-round-0) - var(--_chavi-round-0-bl)
+      )
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-bl) * 0.2929),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-bl) +
+          var(--_chavi-round-0) - var(--_chavi-round-0-bl)
+      )
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-0)),
+    calc(var(--_chavi-inset-0) + var(--_chavi-round-0))
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-0)),
+    calc(var(--_chavi-inset-0) + var(--_chavi-round-0) * 0.2929)
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-0) - var(--_chavi-round-0) * 0.2929),
+    var(--_chavi-inset-0) calc(var(--_chavi-bl-y) - var(--_chavi-inset-0) - var(--_chavi-round-0)),
+    var(--_chavi-inset-0) var(--_chavi-mid);
+  --_chavi-outline-1:
+    var(--_chavi-inset-1) var(--_chavi-mid),
+    var(--_chavi-inset-1) calc(var(--_chavi-tl-y) + var(--_chavi-inset-1) + var(--_chavi-round-1)),
+    calc(var(--_chavi-inset-1) + var(--_chavi-round-1-tl) * 0.2929)
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-1) - var(--_chavi-round-1-tl) * 0.7071 +
+          var(--_chavi-round-1)
+      ),
+    calc(var(--_chavi-inset-1) + var(--_chavi-round-1-tl))
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-1) - var(--_chavi-round-1-tl) +
+          var(--_chavi-round-1)
+      ),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-tl))
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-1) + var(--_chavi-round-1) -
+          var(--_chavi-round-1-tl)
+      ),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-tl) * 0.2929)
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-tl) * 0.2929 +
+          var(--_chavi-round-1) - var(--_chavi-round-1-tl)
+      ),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-1))
+      calc(
+        var(--_chavi-tl-y) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-tl) +
+          var(--_chavi-round-1) - var(--_chavi-round-1-tl)
+      ),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-1))
+      calc(var(--_chavi-inset-1) + var(--_chavi-round-1)),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-1) + var(--_chavi-round-1) * 0.2929)
+      calc(var(--_chavi-inset-1) + var(--_chavi-round-1) * 0.2929),
+    calc(var(--_chavi-tl-x) + var(--_chavi-inset-1) + var(--_chavi-round-1)) var(--_chavi-inset-1),
+    calc(var(--_chavi-tr-x) - var(--_chavi-inset-1) - var(--_chavi-round-1)) var(--_chavi-inset-1),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-1) + var(--_chavi-round-1-tr) * 0.7071 -
+          var(--_chavi-round-1)
+      )
+      calc(var(--_chavi-inset-1) + var(--_chavi-round-1-tr) * 0.2929),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-1) + var(--_chavi-round-1-tr) -
+          var(--_chavi-round-1)
+      )
+      calc(var(--_chavi-inset-1) + var(--_chavi-round-1-tr)),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-1) - var(--_chavi-round-1) +
+          var(--_chavi-round-1-tr)
+      )
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-tr)),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-tr) * 0.2929 -
+          var(--_chavi-round-1) + var(--_chavi-round-1-tr)
+      )
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-tr) * 0.2929),
+    calc(
+        var(--_chavi-tr-x) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-tr) -
+          var(--_chavi-round-1) + var(--_chavi-round-1-tr)
+      )
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-1)),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-1) - var(--_chavi-round-1))
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-1)),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-1) - var(--_chavi-round-1) * 0.2929)
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-1) + var(--_chavi-round-1) * 0.2929),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-1))
+      calc(var(--_chavi-tr-y) + var(--_chavi-inset-1) + var(--_chavi-round-1)),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-1))
+      calc(var(--_chavi-br-y) - var(--_chavi-inset-1) - var(--_chavi-round-1)),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-1) - var(--_chavi-round-1-br) * 0.2929)
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-1) + var(--_chavi-round-1-br) * 0.7071 -
+          var(--_chavi-round-1)
+      ),
+    calc(var(--_chavi-X1) - var(--_chavi-inset-1) - var(--_chavi-round-1-br))
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-1) + var(--_chavi-round-1-br) -
+          var(--_chavi-round-1)
+      ),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-br))
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-1) - var(--_chavi-round-1) +
+          var(--_chavi-round-1-br)
+      ),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-br) * 0.2929)
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-br) * 0.2929 -
+          var(--_chavi-round-1) + var(--_chavi-round-1-br)
+      ),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-1))
+      calc(
+        var(--_chavi-br-y) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-br) -
+          var(--_chavi-round-1) + var(--_chavi-round-1-br)
+      ),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-1))
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-1) - var(--_chavi-round-1)),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-1) - var(--_chavi-round-1) * 0.2929)
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-1) - var(--_chavi-round-1) * 0.2929),
+    calc(var(--_chavi-br-x) - var(--_chavi-inset-1) - var(--_chavi-round-1))
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-1)),
+    calc(var(--_chavi-bl-x) + var(--_chavi-inset-1) + var(--_chavi-round-1))
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-1)),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-1) - var(--_chavi-round-1-bl) * 0.7071 +
+          var(--_chavi-round-1)
+      )
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-1) - var(--_chavi-round-1-bl) * 0.2929),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-1) - var(--_chavi-round-1-bl) +
+          var(--_chavi-round-1)
+      )
+      calc(var(--_chavi-Y1) - var(--_chavi-inset-1) - var(--_chavi-round-1-bl)),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-1) + var(--_chavi-round-1) -
+          var(--_chavi-round-1-bl)
+      )
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-bl)),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-bl) * 0.2929 +
+          var(--_chavi-round-1) - var(--_chavi-round-1-bl)
+      )
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-bl) * 0.2929),
+    calc(
+        var(--_chavi-bl-x) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-bl) +
+          var(--_chavi-round-1) - var(--_chavi-round-1-bl)
+      )
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-1)),
+    calc(var(--_chavi-inset-1) + var(--_chavi-round-1))
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-1)),
+    calc(var(--_chavi-inset-1) + var(--_chavi-round-1) * 0.2929)
+      calc(var(--_chavi-bl-y) - var(--_chavi-inset-1) - var(--_chavi-round-1) * 0.2929),
+    var(--_chavi-inset-1) calc(var(--_chavi-bl-y) - var(--_chavi-inset-1) - var(--_chavi-round-1)),
+    var(--_chavi-inset-1) var(--_chavi-mid);
+}
+
+/* The fill, its notch and its hatch placed from the Key's own corner, as on any Key. */
+.chavi-key[data-shape="two-rectangles"]::before {
+  background-color: color-mix(in srgb, currentColor var(--_chavi-fill, 0%), transparent);
   background-image: var(--_chavi-notch, none), var(--_chavi-hatch, none);
-  background-origin: border-box;
+  background-position:
+    calc(
+        (var(--chavi-w) - var(--_chavi-left)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) -
+          var(--_chavi-notch-size)
+      )
+      calc(var(--_chavi-top) * var(--chavi-u) * -1),
+    calc(var(--_chavi-left) * var(--chavi-u) * -1) calc(var(--_chavi-top) * var(--chavi-u) * -1);
   background-size:
     var(--_chavi-notch-size) var(--_chavi-notch-size),
     7px 7px;
   background-repeat: no-repeat, repeat;
+  clip-path: polygon(var(--_chavi-outline-0));
 }
 
-/*
- * The second rectangle places its notch and its hatch tiles from the Key's
- * own corner, as the Key does, so they line up across the two.
- */
-.chavi-key[data-shape="two-rectangles"]::before {
-  border-radius: calc(var(--chavi-u) * 0.1);
-  background-position:
-    calc(
-        (var(--chavi-w) - var(--chavi-x2)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) -
-          var(--_chavi-notch-size)
-      )
-      calc(var(--chavi-y2) * var(--chavi-u) * -1),
-    calc(var(--chavi-x2) * var(--chavi-u) * -1) calc(var(--chavi-y2) * var(--chavi-u) * -1);
-}
-
-/*
- * The Key's rectangle, less the second rectangle's inside: an even-odd
- * polygon, an outer ring and then the hole. The ring reaches a key unit past
- * the box, since a ring along the box's own edge leaves a faint line in
- * Chromium. The hole stops a pixel inside the second rectangle's edge, so
- * its border lies under the Key's cover, not along the cut: at fractional
- * device pixels a cut along it lets a faint line of that border through.
- * Less than a pixel still does at 1.5x. The cost is a pixel of the Key's
- * edge past the second rectangle's where the two edges meet. Its corners are
- * cut off by the corner's radius and a pixel, so where the two rectangles
- * share a rounded corner the Key still draws its curve, which bows into the
- * hole. Any deeper and a thick edge shows through where the Key meets the
- * second rectangle's side.
- */
+/* The edge: outline 0 less outline 1, even-odd. */
 .chavi-key[data-shape="two-rectangles"]::after {
-  --_chavi-inset: calc(var(--_chavi-edge, 1px) + 1px);
-  --_chavi-hole-left: calc(var(--chavi-x2) * var(--chavi-u) + var(--_chavi-inset));
-  --_chavi-hole-top: calc(var(--chavi-y2) * var(--chavi-u) + var(--_chavi-inset));
-  --_chavi-hole-right: calc(
-    (var(--chavi-x2) + var(--chavi-w2)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) -
-      var(--_chavi-inset)
-  );
-  --_chavi-hole-bottom: calc(
-    (var(--chavi-y2) + var(--chavi-h2)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) -
-      var(--_chavi-inset)
-  );
-  --_chavi-cut: calc(var(--chavi-u) * 0.1 + 1px);
-  background-position:
-    100% 0,
-    0 0;
+  background: var(--_chavi-edge-ink, var(--chavi-line));
   clip-path: polygon(
     evenodd,
-    calc(var(--chavi-u) * -1) calc(var(--chavi-u) * -1),
-    calc(100% + var(--chavi-u)) calc(var(--chavi-u) * -1),
-    calc(100% + var(--chavi-u)) calc(100% + var(--chavi-u)),
-    calc(var(--chavi-u) * -1) calc(100% + var(--chavi-u)),
-    calc(var(--chavi-u) * -1) calc(var(--chavi-u) * -1),
-    calc(var(--_chavi-hole-left) + var(--_chavi-cut)) var(--_chavi-hole-top),
-    calc(var(--_chavi-hole-right) - var(--_chavi-cut)) var(--_chavi-hole-top),
-    var(--_chavi-hole-right) calc(var(--_chavi-hole-top) + var(--_chavi-cut)),
-    var(--_chavi-hole-right) calc(var(--_chavi-hole-bottom) - var(--_chavi-cut)),
-    calc(var(--_chavi-hole-right) - var(--_chavi-cut)) var(--_chavi-hole-bottom),
-    calc(var(--_chavi-hole-left) + var(--_chavi-cut)) var(--_chavi-hole-bottom),
-    var(--_chavi-hole-left) calc(var(--_chavi-hole-bottom) - var(--_chavi-cut)),
-    var(--_chavi-hole-left) calc(var(--_chavi-hole-top) + var(--_chavi-cut)),
-    calc(var(--_chavi-hole-left) + var(--_chavi-cut)) var(--_chavi-hole-top)
+    var(--_chavi-outline-0),
+    var(--_chavi-outline-1),
+    var(--_chavi-inset-0) var(--_chavi-mid)
   );
 }
+
+/*
+ * shape() draws true arcs where polygon() draws chords. It is checked with
+ * @supports, not left to fall back: a declaration that uses var() is only
+ * found invalid once its value is computed, and then it is unset, not
+ * skipped.
+ */
+@supports (clip-path: shape(from 0 0, arc by 1px 1px of 1px cw, close)) {
+  .chavi-key[data-shape="two-rectangles"]::before,
+  .chavi-key[data-shape="two-rectangles"]::after {
+    --_chavi-path-0:
+      vline to calc(var(--_chavi-tl-y) + var(--_chavi-inset-0) + var(--_chavi-round-0)),
+      arc by var(--_chavi-round-0-tl) calc(var(--_chavi-round-0-tl) * -1) of
+        var(--_chavi-round-0-tl) cw,
+      hline to calc(var(--_chavi-tl-x) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-tl)),
+      arc by var(--_chavi-hollow-0-tl) calc(var(--_chavi-hollow-0-tl) * -1) of
+        var(--_chavi-hollow-0-tl) ccw,
+      vline to calc(var(--_chavi-inset-0) + var(--_chavi-round-0)),
+      arc by var(--_chavi-round-0) calc(var(--_chavi-round-0) * -1) of var(--_chavi-round-0) cw,
+      hline to calc(var(--_chavi-tr-x) - var(--_chavi-inset-0) - var(--_chavi-round-0)),
+      arc by var(--_chavi-round-0-tr) var(--_chavi-round-0-tr) of var(--_chavi-round-0-tr) cw,
+      vline to calc(var(--_chavi-tr-y) + var(--_chavi-inset-0) - var(--_chavi-hollow-0-tr)),
+      arc by var(--_chavi-hollow-0-tr) var(--_chavi-hollow-0-tr) of var(--_chavi-hollow-0-tr) ccw,
+      hline to calc(var(--_chavi-X1) - var(--_chavi-inset-0) - var(--_chavi-round-0)),
+      arc by var(--_chavi-round-0) var(--_chavi-round-0) of var(--_chavi-round-0) cw,
+      vline to calc(var(--_chavi-br-y) - var(--_chavi-inset-0) - var(--_chavi-round-0)),
+      arc by calc(var(--_chavi-round-0-br) * -1) var(--_chavi-round-0-br) of
+        var(--_chavi-round-0-br) cw,
+      hline to calc(var(--_chavi-br-x) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-br)),
+      arc by calc(var(--_chavi-hollow-0-br) * -1) var(--_chavi-hollow-0-br) of
+        var(--_chavi-hollow-0-br) ccw,
+      vline to calc(var(--_chavi-Y1) - var(--_chavi-inset-0) - var(--_chavi-round-0)),
+      arc by calc(var(--_chavi-round-0) * -1) var(--_chavi-round-0) of var(--_chavi-round-0) cw,
+      hline to calc(var(--_chavi-bl-x) + var(--_chavi-inset-0) + var(--_chavi-round-0)),
+      arc by calc(var(--_chavi-round-0-bl) * -1) calc(var(--_chavi-round-0-bl) * -1) of
+        var(--_chavi-round-0-bl) cw,
+      vline to calc(var(--_chavi-bl-y) - var(--_chavi-inset-0) + var(--_chavi-hollow-0-bl)),
+      arc by calc(var(--_chavi-hollow-0-bl) * -1) calc(var(--_chavi-hollow-0-bl) * -1) of
+        var(--_chavi-hollow-0-bl) ccw,
+      hline to calc(var(--_chavi-inset-0) + var(--_chavi-round-0)),
+      arc by calc(var(--_chavi-round-0) * -1) calc(var(--_chavi-round-0) * -1) of
+        var(--_chavi-round-0) cw,
+      vline to var(--_chavi-mid), close;
+    --_chavi-path-1:
+      vline to calc(var(--_chavi-tl-y) + var(--_chavi-inset-1) + var(--_chavi-round-1)),
+      arc by var(--_chavi-round-1-tl) calc(var(--_chavi-round-1-tl) * -1) of
+        var(--_chavi-round-1-tl) cw,
+      hline to calc(var(--_chavi-tl-x) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-tl)),
+      arc by var(--_chavi-hollow-1-tl) calc(var(--_chavi-hollow-1-tl) * -1) of
+        var(--_chavi-hollow-1-tl) ccw,
+      vline to calc(var(--_chavi-inset-1) + var(--_chavi-round-1)),
+      arc by var(--_chavi-round-1) calc(var(--_chavi-round-1) * -1) of var(--_chavi-round-1) cw,
+      hline to calc(var(--_chavi-tr-x) - var(--_chavi-inset-1) - var(--_chavi-round-1)),
+      arc by var(--_chavi-round-1-tr) var(--_chavi-round-1-tr) of var(--_chavi-round-1-tr) cw,
+      vline to calc(var(--_chavi-tr-y) + var(--_chavi-inset-1) - var(--_chavi-hollow-1-tr)),
+      arc by var(--_chavi-hollow-1-tr) var(--_chavi-hollow-1-tr) of var(--_chavi-hollow-1-tr) ccw,
+      hline to calc(var(--_chavi-X1) - var(--_chavi-inset-1) - var(--_chavi-round-1)),
+      arc by var(--_chavi-round-1) var(--_chavi-round-1) of var(--_chavi-round-1) cw,
+      vline to calc(var(--_chavi-br-y) - var(--_chavi-inset-1) - var(--_chavi-round-1)),
+      arc by calc(var(--_chavi-round-1-br) * -1) var(--_chavi-round-1-br) of
+        var(--_chavi-round-1-br) cw,
+      hline to calc(var(--_chavi-br-x) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-br)),
+      arc by calc(var(--_chavi-hollow-1-br) * -1) var(--_chavi-hollow-1-br) of
+        var(--_chavi-hollow-1-br) ccw,
+      vline to calc(var(--_chavi-Y1) - var(--_chavi-inset-1) - var(--_chavi-round-1)),
+      arc by calc(var(--_chavi-round-1) * -1) var(--_chavi-round-1) of var(--_chavi-round-1) cw,
+      hline to calc(var(--_chavi-bl-x) + var(--_chavi-inset-1) + var(--_chavi-round-1)),
+      arc by calc(var(--_chavi-round-1-bl) * -1) calc(var(--_chavi-round-1-bl) * -1) of
+        var(--_chavi-round-1-bl) cw,
+      vline to calc(var(--_chavi-bl-y) - var(--_chavi-inset-1) + var(--_chavi-hollow-1-bl)),
+      arc by calc(var(--_chavi-hollow-1-bl) * -1) calc(var(--_chavi-hollow-1-bl) * -1) of
+        var(--_chavi-hollow-1-bl) ccw,
+      hline to calc(var(--_chavi-inset-1) + var(--_chavi-round-1)),
+      arc by calc(var(--_chavi-round-1) * -1) calc(var(--_chavi-round-1) * -1) of
+        var(--_chavi-round-1) cw,
+      vline to var(--_chavi-mid), close;
+  }
+
+  .chavi-key[data-shape="two-rectangles"]::before {
+    clip-path: shape(nonzero from var(--_chavi-inset-0) var(--_chavi-mid), var(--_chavi-path-0));
+  }
+
+  .chavi-key[data-shape="two-rectangles"]::after {
+    clip-path: shape(
+      evenodd from var(--_chavi-inset-0) var(--_chavi-mid),
+      var(--_chavi-path-0),
+      move to var(--_chavi-inset-1) var(--_chavi-mid),
+      var(--_chavi-path-1)
+    );
+  }
+}
+
+/*
+ * A dashed or dotted edge is the edge masked: each corner solid, then each
+ * side a run of dashes that starts and ends on a gap beside its corners.
+ */
+.chavi-key[data-shape="two-rectangles"]:is(
+    [data-role-slot="5"],
+    [data-binding="transparent"]
+  )::after {
+  --_chavi-edge-w: var(--_chavi-edge, 1px);
+  --_chavi-corner-tl1: calc(var(--_chavi-radius) + var(--_chavi-edge-w));
+  --_chavi-corner-tl2: calc(var(--_chavi-step-tl) * (var(--_chavi-radius) + var(--_chavi-edge-w)));
+  --_chavi-corner-tl3: calc(var(--_chavi-radius) + var(--_chavi-edge-w));
+  --_chavi-corner-tr1: calc(var(--_chavi-radius) + var(--_chavi-edge-w));
+  --_chavi-corner-tr2: calc(var(--_chavi-step-tr) * (var(--_chavi-radius) + var(--_chavi-edge-w)));
+  --_chavi-corner-tr3: calc(var(--_chavi-radius) + var(--_chavi-edge-w));
+  --_chavi-corner-br1: calc(var(--_chavi-radius) + var(--_chavi-edge-w));
+  --_chavi-corner-br2: calc(var(--_chavi-step-br) * (var(--_chavi-radius) + var(--_chavi-edge-w)));
+  --_chavi-corner-br3: calc(var(--_chavi-radius) + var(--_chavi-edge-w));
+  --_chavi-corner-bl1: calc(var(--_chavi-radius) + var(--_chavi-edge-w));
+  --_chavi-corner-bl2: calc(var(--_chavi-step-bl) * (var(--_chavi-radius) + var(--_chavi-edge-w)));
+  --_chavi-corner-bl3: calc(var(--_chavi-radius) + var(--_chavi-edge-w));
+  --_chavi-tl1-x0: calc(0px - var(--_chavi-corner-tl1));
+  --_chavi-tl1-x1: calc(0px + var(--_chavi-corner-tl1));
+  --_chavi-tl1-y0: calc(var(--_chavi-tl-y) - var(--_chavi-corner-tl1));
+  --_chavi-tl1-y1: calc(var(--_chavi-tl-y) + var(--_chavi-corner-tl1));
+  --_chavi-tl2-x0: calc(var(--_chavi-tl-x) - var(--_chavi-corner-tl2));
+  --_chavi-tl2-x1: calc(var(--_chavi-tl-x) + var(--_chavi-corner-tl2));
+  --_chavi-tl2-y0: calc(var(--_chavi-tl-y) - var(--_chavi-corner-tl2));
+  --_chavi-tl2-y1: calc(var(--_chavi-tl-y) + var(--_chavi-corner-tl2));
+  --_chavi-tl3-x0: calc(var(--_chavi-tl-x) - var(--_chavi-corner-tl3));
+  --_chavi-tl3-x1: calc(var(--_chavi-tl-x) + var(--_chavi-corner-tl3));
+  --_chavi-tl3-y0: calc(0px - var(--_chavi-corner-tl3));
+  --_chavi-tl3-y1: calc(0px + var(--_chavi-corner-tl3));
+  --_chavi-tr1-x0: calc(var(--_chavi-tr-x) - var(--_chavi-corner-tr1));
+  --_chavi-tr1-x1: calc(var(--_chavi-tr-x) + var(--_chavi-corner-tr1));
+  --_chavi-tr1-y0: calc(0px - var(--_chavi-corner-tr1));
+  --_chavi-tr1-y1: calc(0px + var(--_chavi-corner-tr1));
+  --_chavi-tr2-x0: calc(var(--_chavi-tr-x) - var(--_chavi-corner-tr2));
+  --_chavi-tr2-x1: calc(var(--_chavi-tr-x) + var(--_chavi-corner-tr2));
+  --_chavi-tr2-y0: calc(var(--_chavi-tr-y) - var(--_chavi-corner-tr2));
+  --_chavi-tr2-y1: calc(var(--_chavi-tr-y) + var(--_chavi-corner-tr2));
+  --_chavi-tr3-x0: calc(var(--_chavi-X1) - var(--_chavi-corner-tr3));
+  --_chavi-tr3-x1: calc(var(--_chavi-X1) + var(--_chavi-corner-tr3));
+  --_chavi-tr3-y0: calc(var(--_chavi-tr-y) - var(--_chavi-corner-tr3));
+  --_chavi-tr3-y1: calc(var(--_chavi-tr-y) + var(--_chavi-corner-tr3));
+  --_chavi-br1-x0: calc(var(--_chavi-X1) - var(--_chavi-corner-br1));
+  --_chavi-br1-x1: calc(var(--_chavi-X1) + var(--_chavi-corner-br1));
+  --_chavi-br1-y0: calc(var(--_chavi-br-y) - var(--_chavi-corner-br1));
+  --_chavi-br1-y1: calc(var(--_chavi-br-y) + var(--_chavi-corner-br1));
+  --_chavi-br2-x0: calc(var(--_chavi-br-x) - var(--_chavi-corner-br2));
+  --_chavi-br2-x1: calc(var(--_chavi-br-x) + var(--_chavi-corner-br2));
+  --_chavi-br2-y0: calc(var(--_chavi-br-y) - var(--_chavi-corner-br2));
+  --_chavi-br2-y1: calc(var(--_chavi-br-y) + var(--_chavi-corner-br2));
+  --_chavi-br3-x0: calc(var(--_chavi-br-x) - var(--_chavi-corner-br3));
+  --_chavi-br3-x1: calc(var(--_chavi-br-x) + var(--_chavi-corner-br3));
+  --_chavi-br3-y0: calc(var(--_chavi-Y1) - var(--_chavi-corner-br3));
+  --_chavi-br3-y1: calc(var(--_chavi-Y1) + var(--_chavi-corner-br3));
+  --_chavi-bl1-x0: calc(var(--_chavi-bl-x) - var(--_chavi-corner-bl1));
+  --_chavi-bl1-x1: calc(var(--_chavi-bl-x) + var(--_chavi-corner-bl1));
+  --_chavi-bl1-y0: calc(var(--_chavi-Y1) - var(--_chavi-corner-bl1));
+  --_chavi-bl1-y1: calc(var(--_chavi-Y1) + var(--_chavi-corner-bl1));
+  --_chavi-bl2-x0: calc(var(--_chavi-bl-x) - var(--_chavi-corner-bl2));
+  --_chavi-bl2-x1: calc(var(--_chavi-bl-x) + var(--_chavi-corner-bl2));
+  --_chavi-bl2-y0: calc(var(--_chavi-bl-y) - var(--_chavi-corner-bl2));
+  --_chavi-bl2-y1: calc(var(--_chavi-bl-y) + var(--_chavi-corner-bl2));
+  --_chavi-bl3-x0: calc(0px - var(--_chavi-corner-bl3));
+  --_chavi-bl3-x1: calc(0px + var(--_chavi-corner-bl3));
+  --_chavi-bl3-y0: calc(var(--_chavi-bl-y) - var(--_chavi-corner-bl3));
+  --_chavi-bl3-y1: calc(var(--_chavi-bl-y) + var(--_chavi-corner-bl3));
+  --_chavi-band-1-0: calc(var(--_chavi-tl-y) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-1-1: calc(var(--_chavi-tl-y) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-2-0: calc(var(--_chavi-tl-x) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-2-1: calc(var(--_chavi-tl-x) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-3-0: calc(0px - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-3-1: calc(0px + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-4-0: calc(var(--_chavi-tr-x) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-4-1: calc(var(--_chavi-tr-x) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-5-0: calc(var(--_chavi-tr-y) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-5-1: calc(var(--_chavi-tr-y) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-6-0: calc(var(--_chavi-X1) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-6-1: calc(var(--_chavi-X1) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-7-0: calc(var(--_chavi-br-y) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-7-1: calc(var(--_chavi-br-y) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-8-0: calc(var(--_chavi-br-x) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-8-1: calc(var(--_chavi-br-x) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-9-0: calc(var(--_chavi-Y1) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-9-1: calc(var(--_chavi-Y1) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-10-0: calc(var(--_chavi-bl-x) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-10-1: calc(var(--_chavi-bl-x) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-11-0: calc(var(--_chavi-bl-y) - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-11-1: calc(var(--_chavi-bl-y) + var(--_chavi-edge-w) + 1px);
+  --_chavi-band-12-0: calc(0px - var(--_chavi-edge-w) - 1px);
+  --_chavi-band-12-1: calc(0px + var(--_chavi-edge-w) + 1px);
+  --_chavi-side-1: calc(var(--_chavi-tl2-x0) - var(--_chavi-tl1-x1));
+  --_chavi-side-2: calc(var(--_chavi-tl2-y0) - var(--_chavi-tl3-y1));
+  --_chavi-side-3: calc(var(--_chavi-tr1-x0) - var(--_chavi-tl3-x1));
+  --_chavi-side-4: calc(var(--_chavi-tr2-y0) - var(--_chavi-tr1-y1));
+  --_chavi-side-5: calc(var(--_chavi-tr3-x0) - var(--_chavi-tr2-x1));
+  --_chavi-side-6: calc(var(--_chavi-br1-y0) - var(--_chavi-tr3-y1));
+  --_chavi-side-7: calc(var(--_chavi-br1-x0) - var(--_chavi-br2-x1));
+  --_chavi-side-8: calc(var(--_chavi-br3-y0) - var(--_chavi-br2-y1));
+  --_chavi-side-9: calc(var(--_chavi-br3-x0) - var(--_chavi-bl1-x1));
+  --_chavi-side-10: calc(var(--_chavi-bl1-y0) - var(--_chavi-bl2-y1));
+  --_chavi-side-11: calc(var(--_chavi-bl2-x0) - var(--_chavi-bl3-x1));
+  --_chavi-side-12: calc(var(--_chavi-bl3-y0) - var(--_chavi-tl1-y1));
+  --_chavi-period-1: var(--_chavi-dash-period);
+  --_chavi-space-1: var(--_chavi-dash-gap);
+  --_chavi-period-2: var(--_chavi-dash-period);
+  --_chavi-space-2: var(--_chavi-dash-gap);
+  --_chavi-period-3: var(--_chavi-dash-period);
+  --_chavi-space-3: var(--_chavi-dash-gap);
+  --_chavi-period-4: var(--_chavi-dash-period);
+  --_chavi-space-4: var(--_chavi-dash-gap);
+  --_chavi-period-5: var(--_chavi-dash-period);
+  --_chavi-space-5: var(--_chavi-dash-gap);
+  --_chavi-period-6: var(--_chavi-dash-period);
+  --_chavi-space-6: var(--_chavi-dash-gap);
+  --_chavi-period-7: var(--_chavi-dash-period);
+  --_chavi-space-7: var(--_chavi-dash-gap);
+  --_chavi-period-8: var(--_chavi-dash-period);
+  --_chavi-space-8: var(--_chavi-dash-gap);
+  --_chavi-period-9: var(--_chavi-dash-period);
+  --_chavi-space-9: var(--_chavi-dash-gap);
+  --_chavi-period-10: var(--_chavi-dash-period);
+  --_chavi-space-10: var(--_chavi-dash-gap);
+  --_chavi-period-11: var(--_chavi-dash-period);
+  --_chavi-space-11: var(--_chavi-dash-gap);
+  --_chavi-period-12: var(--_chavi-dash-period);
+  --_chavi-space-12: var(--_chavi-dash-gap);
+  mask-image:
+    linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0),
+    linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0),
+    linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0),
+    linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 var(--_chavi-space-1),
+      #000 0 var(--_chavi-period-1)
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 var(--_chavi-space-2),
+      #000 0 var(--_chavi-period-2)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 var(--_chavi-space-3),
+      #000 0 var(--_chavi-period-3)
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 var(--_chavi-space-4),
+      #000 0 var(--_chavi-period-4)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 var(--_chavi-space-5),
+      #000 0 var(--_chavi-period-5)
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 var(--_chavi-space-6),
+      #000 0 var(--_chavi-period-6)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 var(--_chavi-space-7),
+      #000 0 var(--_chavi-period-7)
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 var(--_chavi-space-8),
+      #000 0 var(--_chavi-period-8)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 var(--_chavi-space-9),
+      #000 0 var(--_chavi-period-9)
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 var(--_chavi-space-10),
+      #000 0 var(--_chavi-period-10)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 var(--_chavi-space-11),
+      #000 0 var(--_chavi-period-11)
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 var(--_chavi-space-12),
+      #000 0 var(--_chavi-period-12)
+    );
+  mask-position:
+    var(--_chavi-tl1-x0) var(--_chavi-tl1-y0),
+    var(--_chavi-tl2-x0) var(--_chavi-tl2-y0),
+    var(--_chavi-tl3-x0) var(--_chavi-tl3-y0),
+    var(--_chavi-tr1-x0) var(--_chavi-tr1-y0),
+    var(--_chavi-tr2-x0) var(--_chavi-tr2-y0),
+    var(--_chavi-tr3-x0) var(--_chavi-tr3-y0),
+    var(--_chavi-br1-x0) var(--_chavi-br1-y0),
+    var(--_chavi-br2-x0) var(--_chavi-br2-y0),
+    var(--_chavi-br3-x0) var(--_chavi-br3-y0),
+    var(--_chavi-bl1-x0) var(--_chavi-bl1-y0),
+    var(--_chavi-bl2-x0) var(--_chavi-bl2-y0),
+    var(--_chavi-bl3-x0) var(--_chavi-bl3-y0),
+    var(--_chavi-tl1-x1) var(--_chavi-band-1-0),
+    var(--_chavi-band-2-0) var(--_chavi-tl3-y1),
+    var(--_chavi-tl3-x1) var(--_chavi-band-3-0),
+    var(--_chavi-band-4-0) var(--_chavi-tr1-y1),
+    var(--_chavi-tr2-x1) var(--_chavi-band-5-0),
+    var(--_chavi-band-6-0) var(--_chavi-tr3-y1),
+    var(--_chavi-br2-x1) var(--_chavi-band-7-0),
+    var(--_chavi-band-8-0) var(--_chavi-br2-y1),
+    var(--_chavi-bl1-x1) var(--_chavi-band-9-0),
+    var(--_chavi-band-10-0) var(--_chavi-bl2-y1),
+    var(--_chavi-bl3-x1) var(--_chavi-band-11-0),
+    var(--_chavi-band-12-0) var(--_chavi-tl1-y1);
+  mask-size:
+    calc(var(--_chavi-tl1-x1) - var(--_chavi-tl1-x0))
+      calc(var(--_chavi-tl1-y1) - var(--_chavi-tl1-y0)),
+    calc(var(--_chavi-tl2-x1) - var(--_chavi-tl2-x0))
+      calc(var(--_chavi-tl2-y1) - var(--_chavi-tl2-y0)),
+    calc(var(--_chavi-tl3-x1) - var(--_chavi-tl3-x0))
+      calc(var(--_chavi-tl3-y1) - var(--_chavi-tl3-y0)),
+    calc(var(--_chavi-tr1-x1) - var(--_chavi-tr1-x0))
+      calc(var(--_chavi-tr1-y1) - var(--_chavi-tr1-y0)),
+    calc(var(--_chavi-tr2-x1) - var(--_chavi-tr2-x0))
+      calc(var(--_chavi-tr2-y1) - var(--_chavi-tr2-y0)),
+    calc(var(--_chavi-tr3-x1) - var(--_chavi-tr3-x0))
+      calc(var(--_chavi-tr3-y1) - var(--_chavi-tr3-y0)),
+    calc(var(--_chavi-br1-x1) - var(--_chavi-br1-x0))
+      calc(var(--_chavi-br1-y1) - var(--_chavi-br1-y0)),
+    calc(var(--_chavi-br2-x1) - var(--_chavi-br2-x0))
+      calc(var(--_chavi-br2-y1) - var(--_chavi-br2-y0)),
+    calc(var(--_chavi-br3-x1) - var(--_chavi-br3-x0))
+      calc(var(--_chavi-br3-y1) - var(--_chavi-br3-y0)),
+    calc(var(--_chavi-bl1-x1) - var(--_chavi-bl1-x0))
+      calc(var(--_chavi-bl1-y1) - var(--_chavi-bl1-y0)),
+    calc(var(--_chavi-bl2-x1) - var(--_chavi-bl2-x0))
+      calc(var(--_chavi-bl2-y1) - var(--_chavi-bl2-y0)),
+    calc(var(--_chavi-bl3-x1) - var(--_chavi-bl3-x0))
+      calc(var(--_chavi-bl3-y1) - var(--_chavi-bl3-y0)),
+    max(0px, var(--_chavi-side-1)) calc(var(--_chavi-band-1-1) - var(--_chavi-band-1-0)),
+    calc(var(--_chavi-band-2-1) - var(--_chavi-band-2-0)) max(0px, var(--_chavi-side-2)),
+    max(0px, var(--_chavi-side-3)) calc(var(--_chavi-band-3-1) - var(--_chavi-band-3-0)),
+    calc(var(--_chavi-band-4-1) - var(--_chavi-band-4-0)) max(0px, var(--_chavi-side-4)),
+    max(0px, var(--_chavi-side-5)) calc(var(--_chavi-band-5-1) - var(--_chavi-band-5-0)),
+    calc(var(--_chavi-band-6-1) - var(--_chavi-band-6-0)) max(0px, var(--_chavi-side-6)),
+    max(0px, var(--_chavi-side-7)) calc(var(--_chavi-band-7-1) - var(--_chavi-band-7-0)),
+    calc(var(--_chavi-band-8-1) - var(--_chavi-band-8-0)) max(0px, var(--_chavi-side-8)),
+    max(0px, var(--_chavi-side-9)) calc(var(--_chavi-band-9-1) - var(--_chavi-band-9-0)),
+    calc(var(--_chavi-band-10-1) - var(--_chavi-band-10-0)) max(0px, var(--_chavi-side-10)),
+    max(0px, var(--_chavi-side-11)) calc(var(--_chavi-band-11-1) - var(--_chavi-band-11-0)),
+    calc(var(--_chavi-band-12-1) - var(--_chavi-band-12-0)) max(0px, var(--_chavi-side-12));
+  mask-repeat: no-repeat;
+}
+
+/* Dashes twice the edge's width, with gaps one and a half times it: between Chromium's and Firefox's own. */
+.chavi-key[data-shape="two-rectangles"][data-role-slot="5"]::after {
+  --_chavi-dash-period: calc(var(--_chavi-edge-w) * 3.5);
+  --_chavi-dash-gap: calc(var(--_chavi-edge-w) * 1.5);
+}
+
+/* Dots as long as the edge is wide, and as far apart. */
+.chavi-key[data-shape="two-rectangles"][data-binding="transparent"]:not(
+    [data-role-slot="5"]
+  )::after {
+  --_chavi-dash-period: calc(var(--_chavi-edge-w) * 2);
+  --_chavi-dash-gap: var(--_chavi-edge-w);
+}
+
+/*
+ * Each side fits a whole number of dashes, one gap more than dashes,
+ * stretching the dashes and gaps a little, so it ends on a gap as it starts.
+ * Chromium moves each mask layer to a whole CSS px, so the mask is laid out
+ * on whole px from the edge's box, and moves as one, by under half a px.
+ * A browser without round() keeps the plain spacing: each side still starts
+ * on a gap, but may end on part of a dash.
+ */
+@supports (width: round(1px, 1px)) {
+  .chavi-key[data-shape="two-rectangles"]:is(
+      [data-role-slot="5"],
+      [data-binding="transparent"]
+    )::after {
+    --_chavi-tl1-x0: round(0px - var(--_chavi-corner-tl1), 1px);
+    --_chavi-tl1-x1: round(0px + var(--_chavi-corner-tl1), 1px);
+    --_chavi-tl1-y0: round(var(--_chavi-tl-y) - var(--_chavi-corner-tl1), 1px);
+    --_chavi-tl1-y1: round(var(--_chavi-tl-y) + var(--_chavi-corner-tl1), 1px);
+    --_chavi-tl2-x0: round(var(--_chavi-tl-x) - var(--_chavi-corner-tl2), 1px);
+    --_chavi-tl2-x1: round(var(--_chavi-tl-x) + var(--_chavi-corner-tl2), 1px);
+    --_chavi-tl2-y0: round(var(--_chavi-tl-y) - var(--_chavi-corner-tl2), 1px);
+    --_chavi-tl2-y1: round(var(--_chavi-tl-y) + var(--_chavi-corner-tl2), 1px);
+    --_chavi-tl3-x0: round(var(--_chavi-tl-x) - var(--_chavi-corner-tl3), 1px);
+    --_chavi-tl3-x1: round(var(--_chavi-tl-x) + var(--_chavi-corner-tl3), 1px);
+    --_chavi-tl3-y0: round(0px - var(--_chavi-corner-tl3), 1px);
+    --_chavi-tl3-y1: round(0px + var(--_chavi-corner-tl3), 1px);
+    --_chavi-tr1-x0: round(var(--_chavi-tr-x) - var(--_chavi-corner-tr1), 1px);
+    --_chavi-tr1-x1: round(var(--_chavi-tr-x) + var(--_chavi-corner-tr1), 1px);
+    --_chavi-tr1-y0: round(0px - var(--_chavi-corner-tr1), 1px);
+    --_chavi-tr1-y1: round(0px + var(--_chavi-corner-tr1), 1px);
+    --_chavi-tr2-x0: round(var(--_chavi-tr-x) - var(--_chavi-corner-tr2), 1px);
+    --_chavi-tr2-x1: round(var(--_chavi-tr-x) + var(--_chavi-corner-tr2), 1px);
+    --_chavi-tr2-y0: round(var(--_chavi-tr-y) - var(--_chavi-corner-tr2), 1px);
+    --_chavi-tr2-y1: round(var(--_chavi-tr-y) + var(--_chavi-corner-tr2), 1px);
+    --_chavi-tr3-x0: round(var(--_chavi-X1) - var(--_chavi-corner-tr3), 1px);
+    --_chavi-tr3-x1: round(var(--_chavi-X1) + var(--_chavi-corner-tr3), 1px);
+    --_chavi-tr3-y0: round(var(--_chavi-tr-y) - var(--_chavi-corner-tr3), 1px);
+    --_chavi-tr3-y1: round(var(--_chavi-tr-y) + var(--_chavi-corner-tr3), 1px);
+    --_chavi-br1-x0: round(var(--_chavi-X1) - var(--_chavi-corner-br1), 1px);
+    --_chavi-br1-x1: round(var(--_chavi-X1) + var(--_chavi-corner-br1), 1px);
+    --_chavi-br1-y0: round(var(--_chavi-br-y) - var(--_chavi-corner-br1), 1px);
+    --_chavi-br1-y1: round(var(--_chavi-br-y) + var(--_chavi-corner-br1), 1px);
+    --_chavi-br2-x0: round(var(--_chavi-br-x) - var(--_chavi-corner-br2), 1px);
+    --_chavi-br2-x1: round(var(--_chavi-br-x) + var(--_chavi-corner-br2), 1px);
+    --_chavi-br2-y0: round(var(--_chavi-br-y) - var(--_chavi-corner-br2), 1px);
+    --_chavi-br2-y1: round(var(--_chavi-br-y) + var(--_chavi-corner-br2), 1px);
+    --_chavi-br3-x0: round(var(--_chavi-br-x) - var(--_chavi-corner-br3), 1px);
+    --_chavi-br3-x1: round(var(--_chavi-br-x) + var(--_chavi-corner-br3), 1px);
+    --_chavi-br3-y0: round(var(--_chavi-Y1) - var(--_chavi-corner-br3), 1px);
+    --_chavi-br3-y1: round(var(--_chavi-Y1) + var(--_chavi-corner-br3), 1px);
+    --_chavi-bl1-x0: round(var(--_chavi-bl-x) - var(--_chavi-corner-bl1), 1px);
+    --_chavi-bl1-x1: round(var(--_chavi-bl-x) + var(--_chavi-corner-bl1), 1px);
+    --_chavi-bl1-y0: round(var(--_chavi-Y1) - var(--_chavi-corner-bl1), 1px);
+    --_chavi-bl1-y1: round(var(--_chavi-Y1) + var(--_chavi-corner-bl1), 1px);
+    --_chavi-bl2-x0: round(var(--_chavi-bl-x) - var(--_chavi-corner-bl2), 1px);
+    --_chavi-bl2-x1: round(var(--_chavi-bl-x) + var(--_chavi-corner-bl2), 1px);
+    --_chavi-bl2-y0: round(var(--_chavi-bl-y) - var(--_chavi-corner-bl2), 1px);
+    --_chavi-bl2-y1: round(var(--_chavi-bl-y) + var(--_chavi-corner-bl2), 1px);
+    --_chavi-bl3-x0: round(0px - var(--_chavi-corner-bl3), 1px);
+    --_chavi-bl3-x1: round(0px + var(--_chavi-corner-bl3), 1px);
+    --_chavi-bl3-y0: round(var(--_chavi-bl-y) - var(--_chavi-corner-bl3), 1px);
+    --_chavi-bl3-y1: round(var(--_chavi-bl-y) + var(--_chavi-corner-bl3), 1px);
+    --_chavi-band-1-0: round(var(--_chavi-tl-y) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-1-1: round(var(--_chavi-tl-y) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-2-0: round(var(--_chavi-tl-x) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-2-1: round(var(--_chavi-tl-x) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-3-0: round(0px - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-3-1: round(0px + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-4-0: round(var(--_chavi-tr-x) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-4-1: round(var(--_chavi-tr-x) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-5-0: round(var(--_chavi-tr-y) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-5-1: round(var(--_chavi-tr-y) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-6-0: round(var(--_chavi-X1) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-6-1: round(var(--_chavi-X1) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-7-0: round(var(--_chavi-br-y) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-7-1: round(var(--_chavi-br-y) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-8-0: round(var(--_chavi-br-x) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-8-1: round(var(--_chavi-br-x) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-9-0: round(var(--_chavi-Y1) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-9-1: round(var(--_chavi-Y1) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-10-0: round(var(--_chavi-bl-x) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-10-1: round(var(--_chavi-bl-x) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-11-0: round(var(--_chavi-bl-y) - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-11-1: round(var(--_chavi-bl-y) + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-band-12-0: round(0px - var(--_chavi-edge-w) - 1px, 1px);
+    --_chavi-band-12-1: round(0px + var(--_chavi-edge-w) + 1px, 1px);
+    --_chavi-count-1: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-1) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-1: tan(
+      atan2(
+        max(0px, var(--_chavi-side-1)),
+        var(--_chavi-count-1) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-1: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-1));
+    --_chavi-space-1: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-1));
+    --_chavi-count-2: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-2) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-2: tan(
+      atan2(
+        max(0px, var(--_chavi-side-2)),
+        var(--_chavi-count-2) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-2: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-2));
+    --_chavi-space-2: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-2));
+    --_chavi-count-3: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-3) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-3: tan(
+      atan2(
+        max(0px, var(--_chavi-side-3)),
+        var(--_chavi-count-3) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-3: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-3));
+    --_chavi-space-3: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-3));
+    --_chavi-count-4: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-4) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-4: tan(
+      atan2(
+        max(0px, var(--_chavi-side-4)),
+        var(--_chavi-count-4) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-4: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-4));
+    --_chavi-space-4: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-4));
+    --_chavi-count-5: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-5) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-5: tan(
+      atan2(
+        max(0px, var(--_chavi-side-5)),
+        var(--_chavi-count-5) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-5: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-5));
+    --_chavi-space-5: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-5));
+    --_chavi-count-6: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-6) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-6: tan(
+      atan2(
+        max(0px, var(--_chavi-side-6)),
+        var(--_chavi-count-6) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-6: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-6));
+    --_chavi-space-6: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-6));
+    --_chavi-count-7: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-7) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-7: tan(
+      atan2(
+        max(0px, var(--_chavi-side-7)),
+        var(--_chavi-count-7) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-7: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-7));
+    --_chavi-space-7: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-7));
+    --_chavi-count-8: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-8) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-8: tan(
+      atan2(
+        max(0px, var(--_chavi-side-8)),
+        var(--_chavi-count-8) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-8: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-8));
+    --_chavi-space-8: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-8));
+    --_chavi-count-9: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-9) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-9: tan(
+      atan2(
+        max(0px, var(--_chavi-side-9)),
+        var(--_chavi-count-9) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-9: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-9));
+    --_chavi-space-9: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-9));
+    --_chavi-count-10: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-10) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-10: tan(
+      atan2(
+        max(0px, var(--_chavi-side-10)),
+        var(--_chavi-count-10) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-10: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-10));
+    --_chavi-space-10: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-10));
+    --_chavi-count-11: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-11) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-11: tan(
+      atan2(
+        max(0px, var(--_chavi-side-11)),
+        var(--_chavi-count-11) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-11: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-11));
+    --_chavi-space-11: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-11));
+    --_chavi-count-12: max(
+      0,
+      round(tan(atan2(var(--_chavi-side-12) - var(--_chavi-dash-gap), var(--_chavi-dash-period))))
+    );
+    --_chavi-stretch-12: tan(
+      atan2(
+        max(0px, var(--_chavi-side-12)),
+        var(--_chavi-count-12) * var(--_chavi-dash-period) + var(--_chavi-dash-gap)
+      )
+    );
+    --_chavi-period-12: calc(var(--_chavi-dash-period) * var(--_chavi-stretch-12));
+    --_chavi-space-12: calc(var(--_chavi-dash-gap) * var(--_chavi-stretch-12));
+  }
+}
+
+/*
+ * Forced colours would draw the edge's background in the ground, so the edge
+ * opts out and draws in the user's text colour. Slot 1's double edge is the
+ * edge's outer third, and its inner third drawn by the fill, which forced
+ * colours leave empty.
+ */
+@media (forced-colors: active) {
+  .chavi-key[data-shape="two-rectangles"]::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .chavi-key[data-shape="two-rectangles"][data-binding="none"]::after {
+    background: transparent;
+  }
+
+  .chavi-key[data-shape="two-rectangles"][data-role-slot="1"]::after {
+    --_chavi-inset-1: calc(var(--_chavi-edge) / 3);
+    mask: none;
+  }
+
+  .chavi-key[data-shape="two-rectangles"][data-role-slot="1"]::before {
+    --_chavi-inset-0: calc(var(--_chavi-edge) * 2 / 3);
+    --_chavi-inset-1: var(--_chavi-edge);
+    forced-color-adjust: none;
+    background: CanvasText;
+    clip-path: polygon(
+      evenodd,
+      var(--_chavi-outline-0),
+      var(--_chavi-outline-1),
+      var(--_chavi-inset-0) var(--_chavi-mid)
+    );
+  }
+
+  @supports (clip-path: shape(from 0 0, arc by 1px 1px of 1px cw, close)) {
+    .chavi-key[data-shape="two-rectangles"][data-role-slot="1"]::before {
+      clip-path: shape(
+        evenodd from var(--_chavi-inset-0) var(--_chavi-mid),
+        var(--_chavi-path-0),
+        move to var(--_chavi-inset-1) var(--_chavi-mid),
+        var(--_chavi-path-1)
+      );
+    }
+  }
+}
+
+/* End of two-rectangle Keys. */
 
 /* The Legend: each Role's swatch, then its label. */
 .chavi-legend {
@@ -565,8 +1531,6 @@
   .chavi-key:is([data-role-slot="2"], [data-role-slot="3"], [data-role-slot="6"]),
   :is([data-role-slot="2"], [data-role-slot="3"], [data-role-slot="6"]) > .chavi-swatch {
     --_chavi-edge-ink: CanvasText;
-    /* The ground a two-rectangle Key lays its mark over is the user's too. */
-    --chavi-paper: Canvas;
     forced-color-adjust: none;
     color: CanvasText;
   }

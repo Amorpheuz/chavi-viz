@@ -40,8 +40,8 @@ assertToolchainMatchesVitePlus();
 
 // The package runs in Workers and browsers as well as Node, so outside the
 // CLI, its test and the packed suite it may not reach for Node's modules or
-// globals. vite.config.ts is exempt too: it is build tooling and only runs in
-// Node.
+// globals. vite.config.ts and scripts/ are exempt too: they are build tooling
+// and only run in Node.
 const nodeOnlyMessage = "Node-only; the package must stay runtime-neutral.";
 const nodeModules = builtinModules.filter((name) => !name.startsWith("_"));
 const nodeGlobals = [
@@ -113,7 +113,14 @@ export default defineConfig({
     },
     overrides: [
       {
-        files: ["src/cli/**", "test/unit/cli.test.ts", "test/packed/**", "vite.config.ts"],
+        files: [
+          "src/cli/**",
+          "scripts/**",
+          "test/unit/cli.test.ts",
+          "test/unit/theme-section.test.ts",
+          "test/packed/**",
+          "vite.config.ts",
+        ],
         rules: {
           "no-restricted-imports": "off",
           "no-restricted-globals": "off",

@@ -1,8 +1,6 @@
-// base.css, asserted by the geometry the browser computes from it. theme.css
-// is linked too, so a theme's edges can't move a Key or its second rectangle
-// unnoticed.
+// base.css, asserted by the geometry the browser computes from it, with no
+// theme. test/browser/theme.test.ts checks that Ink keeps every Key there.
 import "../../src/base.css";
-import "../../src/theme.css";
 
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -10,6 +8,15 @@ import { page } from "vite-plus/test/browser";
 import baseCss from "../../src/base.css?raw";
 import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { iso, numpad, twin } from "../fixtures/index.ts";
+import {
+  box,
+  expectTurnedKeysAt,
+  hasSecondRectangle,
+  numbered,
+  onBoard,
+  secondRectangle,
+  turned,
+} from "./geometry.ts";
 
 function mount(html: string, style = ""): HTMLElement {
   document.body.innerHTML = `<div style="${style}">${html}</div>`;
@@ -30,8 +37,6 @@ function row(n: number): [LayoutInput, KeymapInput] {
     },
   ];
 }
-
-const box = (el: Element) => el.getBoundingClientRect();
 
 /** Each Key's box relative to its list, against the Layout times the unit, inset by half the gap. */
 function expectKeysAt(board: HTMLElement, layout: LayoutInput, unit: number, gap: number) {
@@ -126,102 +131,6 @@ describe("a board wider than its box", () => {
     expect(layer.scrollWidth).toBe(layer.clientWidth);
   });
 });
-
-/** A Keymap on `layout` whose base Layer Labels each Key with its place in the Layout. */
-function numbered(layout: LayoutInput): KeymapInput {
-  return {
-    kind: "keymap",
-    version: 1,
-    id: `${layout.id}-numbered`,
-    layout: layout.id,
-    layers: [{ id: "base", bindings: layout.keys.map((_, i) => String(i)) }],
-  };
-}
-
-/** A Key's corners as turned, in key units. Written apart from the renderer's, on purpose. */
-function turned(key: LayoutInput["keys"][number], inset = 0): [number, number][] {
-  const { x, y, w = 1, h = 1, r = 0, rx = 0, ry = 0 } = key;
-  const a = (r * Math.PI) / 180;
-  return [
-    [x + inset, y + inset],
-    [x + w - inset, y + inset],
-    [x + inset, y + h - inset],
-    [x + w - inset, y + h - inset],
-  ].map(([px, py]) => [
-    rx + (px! - rx) * Math.cos(a) - (py! - ry) * Math.sin(a),
-    ry + (px! - rx) * Math.sin(a) + (py! - ry) * Math.cos(a),
-  ]);
-}
-
-type WrittenKey = LayoutInput["keys"][number];
-
-/** A Key's second rectangle as a Key of its own, turning about the same point, as KLE defines it. */
-const secondRectangle = (key: WrittenKey): WrittenKey => ({
-  ...key,
-  x: key.x + (key.x2 ?? 0),
-  y: key.y + (key.y2 ?? 0),
-  w: key.w2 ?? key.w ?? 1,
-  h: key.h2 ?? key.h ?? 1,
-});
-
-const hasSecondRectangle = (key: WrittenKey) =>
-  [key.x2, key.y2, key.w2, key.h2].some((field) => field !== undefined);
-
-/** Every corner of every Key's rectangles as turned, in key units. */
-const allCorners = (layout: LayoutInput) =>
-  layout.keys.flatMap((key) => [
-    ...turned(key),
-    ...(hasSecondRectangle(key) ? turned(secondRectangle(key)) : []),
-  ]);
-
-/**
- * Checks drawn boxes against the Layout on one board, within half a pixel:
- * a box against some corners as turned, in key units, times the unit, from
- * the corner of the board that holds every Key's rectangles as turned. The
- * right Half's boxes sit `shift` pixels further right.
- */
-function onBoard(board: HTMLElement, layout: LayoutInput, unit: number) {
-  const all = allCorners(layout);
-  const left = Math.min(...all.map(([x]) => x));
-  const top = Math.min(...all.map(([, y]) => y));
-  const origin = box(board.querySelector(".chavi-board")!);
-  return (r: DOMRect, corners: [number, number][], at: string, shift = 0) => {
-    const xs = corners.map(([x]) => x);
-    const ys = corners.map(([, y]) => y);
-    expect(r.left - origin.left, at).toBeCloseTo((Math.min(...xs) - left) * unit + shift, 0);
-    expect(r.top - origin.top, at).toBeCloseTo((Math.min(...ys) - top) * unit, 0);
-    expect(r.right - origin.left, at).toBeCloseTo((Math.max(...xs) - left) * unit + shift, 0);
-    expect(r.bottom - origin.top, at).toBeCloseTo((Math.max(...ys) - top) * unit, 0);
-  };
-}
-
-/**
- * Each Key's box, as the browser draws it turned, against the Layout: its
- * corners turned about its origin, times the unit, from the board's
- * top-left corner. The right Half's Keys sit `splitGap` further right.
- */
-function expectTurnedKeysAt(
-  board: HTMLElement,
-  layout: LayoutInput,
-  unit: number,
-  gap: number,
-  splitGap = 0,
-) {
-  const expectBox = onBoard(board, layout, unit);
-  const keys = [...board.querySelectorAll<HTMLElement>(".chavi-key")];
-  expect(keys).toHaveLength(layout.keys.length);
-  for (const key of keys) {
-    const k = Number(key.textContent);
-    const written = layout.keys[k]!;
-    const corners = turned(written, gap / 2 / unit);
-    const shift = written.half === "right" ? splitGap : 0;
-    const r = box(key);
-    const at = `Key ${k}`;
-    expectBox(r, corners, at, shift);
-    const rotate = getComputedStyle(key).rotate;
-    expect(rotate === "none" ? 0 : Number.parseFloat(rotate), at).toBeCloseTo(written.r ?? 0, 3);
-  }
-}
 
 describe("rotated Keys and split Halves", () => {
   const twinNumbered = () => render(twin.layout, numbered(twin.layout));

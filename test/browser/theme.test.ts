@@ -10,6 +10,7 @@ import themeCss from "../../src/theme.css?raw";
 import { render, type BindingInput, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { iso, numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
 import { nextFrames } from "./frames.ts";
+import { box, expectTurnedKeysAt, numbered, onBoard, turned, type WrittenKey } from "./geometry.ts";
 
 /** The page's ink in these tests: the theme draws only with it. */
 const INK = "rgb(20, 30, 40)";
@@ -205,6 +206,8 @@ describe("colour", () => {
   test("theme.css names no colours of its own: its one is --chavi-paper: Canvas", () => {
     const named = declarations()
       .filter(({ media }) => !media.includes("forced-colors"))
+      // A mask only cuts what is drawn: its colours paint nothing.
+      .filter(({ property }) => !property.startsWith("mask"))
       .flatMap(({ property, value }) => namedColours(value).map((name) => `${property}: ${name}`));
     expect(named).toEqual(["--chavi-paper: Canvas"]);
   });
@@ -363,117 +366,127 @@ function isoWithEnterIn(slot: number | null): [LayoutInput, KeymapInput] {
 const enterIn = (board: Element) =>
   board.querySelector<HTMLElement>('.chavi-key[data-shape="two-rectangles"]')!;
 
+/** The box that holds both of a Key's rectangles, as a Key of its own turning about the same point. */
+function holdingBox(key: WrittenKey): WrittenKey {
+  const { x, y, w = 1, h = 1, x2 = 0, y2 = 0, w2 = w, h2 = h } = key;
+  const left = Math.min(0, x2);
+  const top = Math.min(0, y2);
+  return {
+    ...key,
+    x: x + left,
+    y: y + top,
+    w: Math.max(w, x2 + w2) - left,
+    h: Math.max(h, y2 + h2) - top,
+  };
+}
+
+/** The Key's fill, its ::before, and its edge, its ::after. */
+const drawn = (enter: HTMLElement) => ({
+  fill: getComputedStyle(enter, "::before"),
+  edge: edgeOf(enter),
+});
+
 describe("an ISO Enter", () => {
-  test.each([1, 2, 3, 4, 5, 6])("its two rectangles carry slot %i's mark alike", (slot) => {
-    const both = (enter: HTMLElement) => {
-      const first = edgeOf(enter);
-      const second = getComputedStyle(enter, "::before");
-      return [mark(first, first), mark(second, second)];
+  test.each([1, 2, 3, 4, 5, 6])("is filled and edged like a 1u Key in slot %i", (slot) => {
+    const key = keyIn(mount(render(...slotted())), slot);
+    const own = getComputedStyle(key);
+    const expected = {
+      fill: value(own.backgroundColor),
+      pattern: pattern(own),
+      ink: value(edgeOf(key).borderTopColor),
     };
-    const plain = both(enterIn(mount(render(...isoWithEnterIn(null)))));
-    const [first, second] = both(enterIn(mount(render(...isoWithEnterIn(slot)))));
-    expect(second).toEqual(first);
-    expect(first).not.toEqual(plain[0]);
+    const { fill, edge } = drawn(enterIn(mount(render(...isoWithEnterIn(slot)))));
+    expect({
+      fill: value(fill.backgroundColor),
+      pattern: pattern(fill),
+      ink: value(edge.backgroundColor),
+    }).toEqual(expected);
+    // The edge is a ring inset by the mark's own width.
+    const width = { 4: "2.5px", 5: "1.5px" }[slot as 4 | 5] ?? "1px";
+    expect(edge.getPropertyValue("--_chavi-inset-1").trim()).toBe(width);
   });
 
-  test("its two rectangles lay their fill over --chavi-paper, and the Key itself lays none", () => {
-    const enter = enterIn(mount(render(...isoWithEnterIn(1)), "--chavi-paper: rgb(250, 240, 230)"));
-    const over = computed(`color-mix(in srgb, ${INK} 14%, rgb(250, 240, 230))`);
-    expect(value(edgeOf(enter).backgroundColor)).toBe(over);
-    expect(value(getComputedStyle(enter, "::before").backgroundColor)).toBe(over);
-    const key = getComputedStyle(enter);
-    expect([value(key.backgroundColor), key.backgroundImage]).toEqual([TRANSPARENT, "none"]);
+  test("is one shape: one fill clipped to its outline, one ring for its edge, and nothing from the Key itself", () => {
+    const enter = enterIn(mount(render(...isoWithEnterIn(1))));
+    const { fill, edge } = drawn(enter);
+    expect(fill.clipPath).toMatch(/^(shape|polygon)\(/);
+    expect(edge.clipPath).toMatch(/^(shape|polygon)\(evenodd/);
+    const own = getComputedStyle(enter);
+    expect([value(own.backgroundColor), own.backgroundImage]).toEqual([TRANSPARENT, "none"]);
+    // Translucent, like any Key: nothing behind it depends on the page's ground.
+    expect(value(fill.backgroundColor)).toBe(ink(14));
   });
 
-  test("slot 6's notch is at the Key's top-right corner on both rectangles", () => {
-    const enter = enterIn(mount(render(...isoWithEnterIn(6))));
-    const unit = 48;
-    const first = edgeOf(enter);
-    const second = getComputedStyle(enter, "::before");
+  test("its drawing covers the box holding both its rectangles, turned with it", () => {
+    const layout: LayoutInput = {
+      kind: "layout",
+      version: 1,
+      id: "two",
+      keys: [
+        { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, w2: 1.5, h2: 1 },
+        { x: 2.75, y: 0, w: 1.5, h: 2, x2: -0.75, y2: 1, w2: 2.25, h2: 1 },
+        { x: 5.75, y: 0, w: 1.25, h: 2, x2: -0.25, w2: 1.5, h2: 1, r: 20, rx: 6, ry: 1 },
+      ],
+    };
+    const board = mount(render(layout, numbered(layout)));
+    const expectBox = onBoard(board, layout, 48);
+    for (const key of board.querySelectorAll<HTMLElement>(".chavi-key")) {
+      const k = Number(key.textContent);
+      for (const pseudo of ["::before", "::after"]) {
+        const style = getComputedStyle(key, pseudo);
+        // A pseudo-element has no box to measure, so a stand-in takes its place inside the Key.
+        const standIn = document.createElement("span");
+        standIn.style.cssText = `position: absolute; box-sizing: border-box; max-width: none; left: ${style.left}; top: ${style.top}; width: ${style.width}; height: ${style.height}`;
+        key.append(standIn);
+        const r = box(standIn);
+        standIn.remove();
+        expectBox(r, turned(holdingBox(layout.keys[k]!), 2 / 48), `Key ${k}${pseudo}`);
+      }
+    }
+  });
+
+  test("Ink leaves every Key where base.css puts it", () => {
+    const board = mount(render(iso.layout, numbered(iso.layout)));
+    expectTurnedKeysAt(board, iso.layout, 48, 4);
+    const split = mount(render(twin.layout, numbered(twin.layout)), "--chavi-split-gap: 0px");
+    expectTurnedKeysAt(split, twin.layout, 48, 4);
+  });
+
+  test("slot 6's notch is at the Key's own top-right corner", () => {
+    const { fill } = drawn(enterIn(mount(render(...isoWithEnterIn(6)))));
     const layer = (list: string) => splitAtTopLevel(list, ",")[0]!.trim();
-    expect(first.backgroundImage).toMatch(/^linear-gradient\(225deg/);
-    expect([layer(first.backgroundPositionX), layer(first.backgroundPositionY)]).toEqual([
-      "100%",
-      "0px",
-    ]);
-    // The Key's right edge, 1.5 units into the second rectangle less the gap, less the notch.
-    const x = Number.parseFloat(layer(second.backgroundPositionX));
-    expect(x).toBeCloseTo(1.5 * unit - 4 - 0.22 * unit, 1);
-    expect(layer(second.backgroundPositionY)).toBe("0px");
+    expect(fill.backgroundImage).toMatch(/^linear-gradient\(225deg/);
+    // The Key's right edge: 1.5 units across the holding box, less the gap and the notch.
+    expect(Number.parseFloat(layer(fill.backgroundPositionX))).toBeCloseTo(
+      1.5 * 48 - 4 - 0.22 * 48,
+      1,
+    );
+    expect(layer(fill.backgroundPositionY)).toBe("0px");
   });
 
-  test("its second rectangle's hatch lines up with the Key's own", () => {
-    const enter = enterIn(mount(render(...isoWithEnterIn(3))));
-    const unit = 48;
-    const first = edgeOf(enter);
-    const second = getComputedStyle(enter, "::before");
-    // The hatch is the second layer. A browser may write a list whose values all match as one,
-    // which CSS repeats for every layer.
+  test("its hatch tiles start at the Key's own corner, as a 1u Key's do", () => {
+    const { fill } = drawn(enterIn(mount(render(...isoWithEnterIn(3)))));
+    // The hatch is the second layer. A browser may write a list whose values all match as one.
     const hatch = (list: string) => {
       const layers = splitAtTopLevel(list, ",");
       return (layers[1] ?? layers[0]!).trim();
     };
-    expect(hatch(second.backgroundSize)).toBe(hatch(first.backgroundSize));
-    expect([hatch(first.backgroundOrigin), hatch(second.backgroundOrigin)]).toEqual([
-      "border-box",
-      "border-box",
-    ]);
-    expect([hatch(first.backgroundPositionX), hatch(first.backgroundPositionY)]).toEqual([
-      "0px",
-      "0px",
-    ]);
-    // The second rectangle's corner sits -0.25 units across, so its tiles start 0.25 units back.
-    expect([hatch(second.backgroundPositionX), hatch(second.backgroundPositionY)]).toEqual([
-      `${0.25 * unit}px`,
+    expect(hatch(fill.backgroundSize)).toBe("7px 7px");
+    // The holding box starts 0.25 units left of the Key, so its tiles start 0.25 units in.
+    expect([hatch(fill.backgroundPositionX), hatch(fill.backgroundPositionY)]).toEqual([
+      "12px",
       "0px",
     ]);
   });
 
-  test("the Key's own rectangle leaves out only the second's inside, which draws whole beneath", () => {
-    const enter = enterIn(mount(render(...isoWithEnterIn(null))));
-    expect(edgeOf(enter).clipPath).toMatch(/^polygon\(evenodd/);
-    expect(getComputedStyle(enter, "::before").clipPath).toBe("none");
-    expect(edgeOf(keyIn(enter.closest(".chavi")!, null)).clipPath).toBe("none");
+  test("a dashed edge, slot 5's, is the ring masked into dashes; a solid one isn't masked", () => {
+    expect(drawn(enterIn(mount(render(...isoWithEnterIn(5))))).edge.maskImage).toContain(
+      "repeating-linear-gradient",
+    );
+    expect(drawn(enterIn(mount(render(...isoWithEnterIn(4))))).edge.maskImage).toBe("none");
   });
 
-  test("its corner on the second rectangle's edge is square, and the rest round", () => {
-    const style = getComputedStyle(enterIn(mount(render(...isoWithEnterIn(null)))));
-    expect(Number.parseFloat(style.borderTopLeftRadius)).toBe(0);
-    for (const corner of [
-      style.borderTopRightRadius,
-      style.borderBottomRightRadius,
-      style.borderBottomLeftRadius,
-    ]) {
-      expect(Number.parseFloat(corner)).toBeCloseTo(4.8, 1);
-    }
-  });
-
-  test("a big-ass Enter squares the corner on its second rectangle's edge instead", () => {
-    const layout: LayoutInput = {
-      kind: "layout",
-      version: 1,
-      id: "bae",
-      keys: [{ x: 0.75, y: 0, w: 1.5, h: 2, x2: -0.75, y2: 1, w2: 2.25, h2: 1 }],
-    };
-    const keymap: KeymapInput = {
-      kind: "keymap",
-      version: 1,
-      id: "bae-main",
-      layout: "bae",
-      layers: [{ id: "base", bindings: ["Enter"] }],
-    };
-    const style = getComputedStyle(enterIn(mount(render(layout, keymap))));
-    expect(Number.parseFloat(style.borderBottomLeftRadius)).toBe(0);
-    for (const corner of [
-      style.borderTopLeftRadius,
-      style.borderTopRightRadius,
-      style.borderBottomRightRadius,
-    ]) {
-      expect(Number.parseFloat(corner)).toBeCloseTo(4.8, 1);
-    }
-  });
-
-  test("a transparent one is dotted and dimmed on both its rectangles", async () => {
+  test("a transparent one is dotted and dimmed", async () => {
     const [layout, keymap] = isoWithEnterIn(null);
     keymap.layers.push({ id: "up", bindings: layout.keys.map(() => null) });
     const board = mount(render(layout, keymap));
@@ -481,38 +494,27 @@ describe("an ISO Enter", () => {
     const enter = enterIn(board.querySelector('.chavi-layer[data-layer="up"]')!);
     expect(enter.dataset.binding).toBe("transparent");
     expect(getComputedStyle(enter).opacity).toBe("0.35");
-    for (const part of [edgeOf(enter), getComputedStyle(enter, "::before")]) {
-      expect(border(part)).toEqual(["1px", "dotted", ink(55)]);
-    }
+    const { edge } = drawn(enter);
+    expect(value(edge.backgroundColor)).toBe(ink(55));
+    expect(edge.maskImage).toContain("repeating-linear-gradient");
   });
 
-  test("a none one has no edge and one 5% fill across both its rectangles", async () => {
+  test("a none one has no edge and a 5% fill", async () => {
     const [layout, keymap] = isoWithEnterIn(null);
     keymap.layers.push({ id: "up", bindings: layout.keys.map(() => ({ none: true })) });
     const board = mount(render(layout, keymap));
     await choose(board, "up");
-    const enter = enterIn(board.querySelector('.chavi-layer[data-layer="up"]')!);
-    const second = getComputedStyle(enter, "::before");
-    const over = computed(`color-mix(in srgb, ${INK} 5%, Canvas)`);
-    expect([value(edgeOf(enter).backgroundColor), value(second.backgroundColor)]).toEqual([
-      over,
-      over,
-    ]);
-    expect([value(edgeOf(enter).borderTopColor), value(second.borderTopColor)]).toEqual([
-      TRANSPARENT,
-      TRANSPARENT,
-    ]);
-    // Laid once: the Key's own rectangle covers the second where they overlap, and the Key lays none.
-    expect(value(getComputedStyle(enter).backgroundColor)).toBe(TRANSPARENT);
+    const { fill, edge } = drawn(enterIn(board.querySelector('.chavi-layer[data-layer="up"]')!));
+    expect(value(fill.backgroundColor)).toBe(ink(5));
+    expect(value(edge.backgroundColor)).toBe(TRANSPARENT);
   });
 
-  test("it does not clip its second rectangle away", () => {
+  test("it does not clip its drawing away", () => {
     expect(getComputedStyle(enterIn(mount(render(...isoWithEnterIn(null))))).overflow).toBe(
       "visible",
     );
   });
 });
-
 /** Shows a Layer by clicking its tab. */
 async function choose(board: HTMLElement, layer: string): Promise<void> {
   await userEvent.click(board.querySelector<HTMLElement>(`.chavi-tab[for$="-layer-${layer}"]`)!);
@@ -861,8 +863,10 @@ function kept(style: CSSStyleDeclaration): string[] {
     (side) =>
       `${style.getPropertyValue(`border-${side.toLowerCase()}-width`)} ${style.getPropertyValue(`border-${side.toLowerCase()}-style`)}`,
   );
-  if (style.forcedColorAdjust !== "none") return edge;
-  return [...edge, style.backgroundColor, style.backgroundImage, style.color];
+  // A clip and a mask shape what is drawn, and forced colours keep both.
+  const shape = [style.clipPath, style.maskImage];
+  if (style.forcedColorAdjust !== "none") return [...edge, ...shape];
+  return [...edge, ...shape, style.backgroundColor, style.backgroundImage, style.color];
 }
 const keptOnKey = (key: HTMLElement) => [
   ...kept(getComputedStyle(key)),
@@ -904,19 +908,19 @@ describe("under forced colours", () => {
     );
   });
 
-  test("every Role mark stays visible on an ISO Enter's two rectangles", () => {
-    const plain = enterIn(mount(render(...isoWithEnterIn(null))));
-    const plainKept = keptOnKey(plain);
-    const plainSecond = kept(getComputedStyle(plain, "::before"));
+  test("every Role mark stays visible on an ISO Enter, each its own", () => {
+    const plain = keptOnKey(enterIn(mount(render(...isoWithEnterIn(null)))));
     const marks = new Map<string, string[]>();
     for (const slot of [1, 2, 3, 4, 5, 6]) {
-      const enter = enterIn(mount(render(...isoWithEnterIn(slot))));
-      marks.set(`slot ${slot}`, keptOnKey(enter));
-      // Slot 6's notch sits on the Key's own corner; every other mark reaches the second rectangle.
-      if (slot !== 6)
-        expect(kept(getComputedStyle(enter, "::before")), `slot ${slot}`).not.toEqual(plainSecond);
+      marks.set(`slot ${slot}`, keptOnKey(enterIn(mount(render(...isoWithEnterIn(slot))))));
     }
-    expectDistinct(marks, plainKept);
+    expectDistinct(marks, plain);
+  });
+
+  test("an ISO Enter's edge stays drawn, in the user's text colour", () => {
+    const edge = edgeOf(enterIn(mount(render(...isoWithEnterIn(null)))));
+    expect(edge.forcedColorAdjust).toBe("none");
+    expect(value(edge.backgroundColor)).toBe(computed("CanvasText"));
   });
 
   test("Labels on a solid-ink Key stay in the ground's colour", () => {
