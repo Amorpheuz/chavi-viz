@@ -7,7 +7,9 @@ import "../../src/theme.css";
 import { afterEach, describe, test } from "vite-plus/test";
 import { commands, page, server, userEvent } from "vite-plus/test/browser";
 
+import baseCss from "../../src/base.css?raw";
 import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
+import themeCss from "../../src/theme.css?raw";
 import goldenDilemmaMax from "../golden/dilemma-max.html?raw";
 import goldenIso from "../golden/iso.html?raw";
 import goldenNumpadHolds from "../golden/numpad-holds.html?raw";
@@ -132,6 +134,17 @@ describe.each(Object.entries(schemes))("on a %s page", (scheme, style) => {
   test("every Role mark on Keys of two rectangles", async () => {
     await page.viewport(1280, 800);
     await shoot(`marks-${scheme}`, render(...marks()), style);
+  });
+
+  // Edges land between device pixels at these scales, where a seam between two drawn pieces shows.
+  test.each([1.25, 1.5])("every Role mark on Keys of two rectangles at %sx", async (scale) => {
+    const html = `<!doctype html><meta charset="utf-8"><style>${baseCss}</style><style>${themeCss}</style><main style="display: flow-root; padding: 24px; font: 16px system-ui; ${style}">${render(...marks())}</main>`;
+    await commands.screenshotAtScale(
+      html,
+      scale,
+      "main",
+      `.vitest/theme-screenshots/${server.browser}/marks-${scale}x-${scheme}.png`,
+    );
   });
 
   test.each(["transparent", "none"])(

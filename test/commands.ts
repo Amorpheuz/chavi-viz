@@ -48,3 +48,30 @@ export const stepWithoutScripts: BrowserCommand<[html: string, steps: Step[]]> =
 export const emulateForcedColors: BrowserCommand<[active: boolean]> = async ({ page }, active) => {
   await page.emulateMedia({ forcedColors: active ? "active" : "none" });
 };
+
+/**
+ * Opens `html` in a fresh page at `scale` device pixels per CSS pixel, as a
+ * Windows display at 125% or 150% would, and saves a screenshot of the first
+ * element matching `selector` to `path`, from the repo root. The test page
+ * itself always runs at 1x, where edges fall on whole pixels.
+ */
+export const screenshotAtScale: BrowserCommand<
+  [html: string, scale: number, selector: string, path: string]
+> = async ({ context, project }, html, scale, selector, path) => {
+  const browser = context.browser();
+  if (browser === null) throw new Error("The test browser has no Browser to open a context in.");
+  const scaled = await browser.newContext({
+    deviceScaleFactor: scale,
+    viewport: { width: 1280, height: 800 },
+  });
+  try {
+    const page = await scaled.newPage();
+    await page.setContent(html);
+    await page
+      .locator(selector)
+      .first()
+      .screenshot({ path: `${project.config.root}/${path}` });
+  } finally {
+    await scaled.close();
+  }
+};
