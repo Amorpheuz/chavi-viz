@@ -3,7 +3,7 @@ import { builtinModules, createRequire } from "node:module";
 import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
 
-import { stepWithoutScripts } from "./test/commands.ts";
+import { emulateForcedColors, stepWithoutScripts } from "./test/commands.ts";
 
 // Vite+ pins Vitest exactly. The Playwright provider and the overrides in
 // pnpm-workspace.yaml must match that pin, and an update bot can't know it,
@@ -79,7 +79,7 @@ export default defineConfig({
     deps: { neverBundle: [/^node:/] },
     dts: true,
     // Stylesheets ship unprocessed.
-    copy: ["src/base.css"],
+    copy: ["src/base.css", "src/theme.css"],
   },
   fmt: {
     // Golden pages are snapshots: render writes them, and a reformat would
@@ -142,7 +142,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
-            commands: { stepWithoutScripts },
+            commands: { emulateForcedColors, stepWithoutScripts },
             instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
           },
         },

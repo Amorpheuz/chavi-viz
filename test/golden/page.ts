@@ -16,6 +16,7 @@ export function goldenPage(title: string, board: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} - chavi-viz golden page</title>
 <link rel="stylesheet" href="../../src/base.css">
+<link rel="stylesheet" href="../../src/theme.css">
 </head>
 <body>
 ${board}

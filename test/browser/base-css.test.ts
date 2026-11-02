@@ -1,9 +1,13 @@
-// base.css, asserted by the geometry the browser computes from it.
+// base.css, asserted by the geometry the browser computes from it. theme.css
+// is linked too, so a theme's edges can't move a Key or its second rectangle
+// unnoticed.
 import "../../src/base.css";
+import "../../src/theme.css";
 
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
+import baseCss from "../../src/base.css?raw";
 import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { iso, numpad, twin } from "../fixtures/index.ts";
 
@@ -78,7 +82,8 @@ describe("Key geometry", () => {
   test("Keys expose the resolved unit as --chavi-u for themes", () => {
     const board = mount(render(numpad.layout, numpad.keymap));
     const probe = document.createElement("span");
-    probe.style.cssText = "display: block; width: var(--chavi-u)";
+    // Placed out of the Key's flow, so a theme's layout of its Labels can't size it.
+    probe.style.cssText = "position: absolute; max-width: none; width: var(--chavi-u)";
     board.querySelector(".chavi-key")!.append(probe);
     expect(box(probe).width).toBeCloseTo(48, 0);
   });
@@ -399,7 +404,8 @@ function expectSecondRectanglesAt(
     expect(drawn.content, at).toBe('""');
     expect(drawn.position, at).toBe("absolute");
     const standIn = document.createElement("span");
-    standIn.style.cssText = `position: absolute; box-sizing: border-box; left: ${drawn.left}; top: ${drawn.top}; width: ${drawn.width}; height: ${drawn.height}`;
+    // max-width: none, since a theme may cap the Key's children, its Labels, at the Key's width.
+    standIn.style.cssText = `position: absolute; box-sizing: border-box; max-width: none; left: ${drawn.left}; top: ${drawn.top}; width: ${drawn.width}; height: ${drawn.height}`;
     key.append(standIn);
     const r = box(standIn);
     standIn.remove();
@@ -474,13 +480,10 @@ describe("the tab and Layer grid", () => {
 
 describe("base.css stays structural", () => {
   test("it sets no colour, font or border on any part of the board", () => {
-    const sheet = [...document.styleSheets].find((s) =>
-      [...s.cssRules].some(
-        (rule) => rule instanceof CSSStyleRule && rule.selectorText === ".chavi-key",
-      ),
-    );
-    expect(sheet).toBeDefined();
-    const text = [...sheet!.cssRules].map((rule) => rule.cssText).join("\n");
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(baseCss);
+    expect(sheet.cssRules.length).toBeGreaterThan(0);
+    const text = [...sheet.cssRules].map((rule) => rule.cssText).join("\n");
     expect(text).not.toMatch(/\b(color|background|font|border|outline|box-shadow)\b[\w-]*\s*:/);
   });
 });

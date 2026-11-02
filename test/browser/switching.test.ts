@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test } from "vite-plus/test";
 import { commands, userEvent } from "vite-plus/test/browser";
 
 import baseCss from "../../src/base.css?raw";
+import themeCss from "../../src/theme.css?raw";
 import { render } from "../../src/index.ts";
 import { numpadHolds, numpadNav } from "../fixtures/index.ts";
 import goldenNumpadHolds from "../golden/numpad-holds.html?raw";
@@ -26,15 +27,19 @@ const tab = (board: Element, layer: string) =>
   board.querySelector<HTMLElement>(`.chavi-tab[for="${board.id}-layer-${layer}"]`)!;
 
 /**
- * A golden page as a page with JavaScript off can open: it links base.css by
- * a path relative to its file, so the sheet goes inline.
+ * A golden page as a page with JavaScript off can open: it links base.css and
+ * theme.css by paths relative to its file, so the sheets go inline.
  */
 function goldenPageInline(golden: string): string {
-  const page = golden.replace(
-    /<link rel="stylesheet" href="[^"]*base\.css">/,
-    () => `<style>${baseCss}</style>`,
-  );
-  if (!page.includes("<style>")) throw new Error("The golden page no longer links base.css.");
+  let page = golden;
+  for (const [name, css] of [
+    ["base", baseCss],
+    ["theme", themeCss],
+  ]) {
+    const link = new RegExp(`<link rel="stylesheet" href="[^"]*${name}\\.css">`);
+    if (!link.test(page)) throw new Error(`The golden page no longer links ${name}.css.`);
+    page = page.replace(link, () => `<style>${css}</style>`);
+  }
   return page;
 }
 

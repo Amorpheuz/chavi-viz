@@ -52,6 +52,14 @@ jobs:
           require-lockfile: true
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm exec vp test
+      # theme.css is judged by eye: the screenshot suite's pictures, never compared.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: theme-screenshots
+          path: .vitest/theme-screenshots/
+          if-no-files-found: error
+          retention-days: 14
 
   pack:
     runs-on: ubuntu-latest
@@ -67,7 +75,7 @@ jobs:
       - run: pnpm exec publint --strict packed/*.tgz
       # attw checks types, which a stylesheet has none of. The tarball goes
       # first, since --exclude-entrypoints takes every argument after it.
-      - run: pnpm exec attw packed/*.tgz --profile esm-only --exclude-entrypoints ./base.css
+      - run: pnpm exec attw packed/*.tgz --profile esm-only --exclude-entrypoints ./base.css ./theme.css
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tarball

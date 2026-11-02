@@ -40,3 +40,11 @@ export const stepWithoutScripts: BrowserCommand<[html: string, steps: Step[]]> =
     await noScripts.close();
   }
 };
+
+/**
+ * Turns emulated `forced-colors: active` on or off for the page the tests run
+ * in, as Windows High Contrast would set it.
+ */
+export const emulateForcedColors: BrowserCommand<[active: boolean]> = async ({ page }, active) => {
+  await page.emulateMedia({ forcedColors: active ? "active" : "none" });
+};

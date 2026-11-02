@@ -1,0 +1,786 @@
+// theme.css, "Ink", asserted on the styles the browser computes from it. How
+// it looks as a whole is judged by eye, from the screenshots CI uploads.
+import "../../src/base.css";
+import "../../src/theme.css";
+
+import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
+import { commands, page, server, userEvent } from "vite-plus/test/browser";
+
+import themeCss from "../../src/theme.css?raw";
+import { render, type BindingInput, type KeymapInput, type LayoutInput } from "../../src/index.ts";
+import { iso, numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
+
+/** The page's ink in these tests: the theme draws only with it. */
+const INK = "rgb(20, 30, 40)";
+
+function mount(html: string, style = ""): HTMLElement {
+  document.body.innerHTML = `<main style="color: ${INK}; ${style}">${html}</main>`;
+  return document.body.querySelector(".chavi")!;
+}
+
+/** A colour as this browser computes it, so expectations compare like with like. */
+function computed(color: string): string {
+  const probe = document.createElement("span");
+  // Under forced colours the probe keeps the colour it is given, as a mark that opts out does.
+  probe.style.forcedColorAdjust = "none";
+  probe.style.color = color;
+  document.body.append(probe);
+  const value = getComputedStyle(probe).color;
+  probe.remove();
+  return value;
+}
+
+/** `share` of the ink, over nothing. */
+const ink = (share: number) => computed(`color-mix(in srgb, ${INK} ${share}%, transparent)`);
+
+const TRANSPARENT = computed("transparent");
+
+/** A border width as this browser computes it: some round it to whole device pixels. */
+function width(length: string): string {
+  const probe = document.createElement("span");
+  probe.style.border = `${length} solid`;
+  document.body.append(probe);
+  const value = getComputedStyle(probe).borderTopWidth;
+  probe.remove();
+  return value;
+}
+
+beforeEach(async () => {
+  await page.viewport(1024, 768);
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  document.documentElement.style.fontSize = "";
+});
+
+/** A row of `n` 1u Keys, A, B, C…, with a Keymap whose bindings `bind` writes. */
+function row(
+  n: number,
+  bind: (label: string, i: number) => BindingInput,
+  roles: number,
+): [LayoutInput, KeymapInput] {
+  const keys = Array.from({ length: n }, (_, x) => ({ x, y: 0 }));
+  return [
+    { kind: "layout", version: 1, id: "row", keys },
+    {
+      kind: "keymap",
+      version: 1,
+      id: "row-main",
+      layout: "row",
+      roles: Array.from({ length: roles }, (_, i) => ({ id: `r${i + 1}`, label: `Role ${i + 1}` })),
+      layers: [{ id: "base", bindings: keys.map((_, i) => bind(String.fromCharCode(65 + i), i)) }],
+    },
+  ];
+}
+
+/** Eight Roles, so slots 1 to 8, on Keys A to H; Key I has none. */
+const slotted = () => row(9, (tap, i) => (i < 8 ? { tap, role: `r${i + 1}` } : tap), 8);
+
+const keyIn = (board: Element, slot: number | null) =>
+  board.querySelector<HTMLElement>(
+    slot === null ? ".chavi-key:not([data-role-slot])" : `.chavi-key[data-role-slot="${slot}"]`,
+  )!;
+const swatchIn = (board: Element, slot: number) =>
+  board.querySelector<HTMLElement>(`.chavi-legend-item[data-role-slot="${slot}"] > .chavi-swatch`)!;
+
+/**
+ * A Key's edge as drawn. Ink draws it on the Key's `::after`, which takes no
+ * space, so a border never moves an ISO Enter's second rectangle.
+ */
+const edgeOf = (key: Element) => getComputedStyle(key, "::after");
+
+/** An edge or swatch border as width, style and colour, top side standing for all four. */
+const border = (style: CSSStyleDeclaration) => [
+  style.borderTopWidth,
+  style.borderTopStyle,
+  style.borderTopColor,
+];
+
+/** A background's image layers, leaving out the empty ones, or "none". */
+const pattern = (style: CSSStyleDeclaration) =>
+  splitAtTopLevel(style.backgroundImage, ",")
+    .map((layer) => layer.trim())
+    .filter((layer) => layer !== "none")
+    .join(", ") || "none";
+
+/** What a mark paints: its edge, its fill and its pattern. */
+function mark(fill: CSSStyleDeclaration, edge: CSSStyleDeclaration) {
+  return { border: border(edge), fill: fill.backgroundColor, pattern: pattern(fill) };
+}
+
+/** A mark with its lengths left out: a swatch draws a Key's mark at its own size. */
+const shapeOf = (m: ReturnType<typeof mark>) => ({
+  ...m,
+  pattern: m.pattern.replace(/[\d.]+px/g, "…"),
+});
+const keyMark = (key: HTMLElement) => mark(getComputedStyle(key), edgeOf(key));
+const swatchMark = (swatch: HTMLElement) => {
+  const style = getComputedStyle(swatch);
+  return mark(style, style);
+};
+
+/** `text` split at each `separator` outside parentheses and quotes. */
+function splitAtTopLevel(text: string, separator: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let start = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i]!;
+    if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === "(") depth += 1;
+    else if (c === ")") depth -= 1;
+    else if (c === separator && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.filter((part) => part.trim() !== "");
+}
+
+describe("colour", () => {
+  /** Every declaration in theme.css, with the media condition it sits under, if any. */
+  function declarations(): { media: string; property: string; value: string }[] {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(themeCss);
+    const found: { media: string; property: string; value: string }[] = [];
+    const walk = (rules: CSSRuleList, media: string) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSMediaRule) walk(rule.cssRules, rule.conditionText);
+        else if (rule instanceof CSSStyleRule) {
+          // cssText keeps a shorthand that holds var() whole, where its longhands read empty.
+          for (const declaration of splitAtTopLevel(rule.style.cssText, ";")) {
+            const colon = declaration.indexOf(":");
+            if (colon < 0) continue;
+            found.push({
+              media,
+              property: declaration.slice(0, colon).trim(),
+              value: declaration.slice(colon + 1).trim(),
+            });
+          }
+          walk(rule.cssRules, media);
+        }
+      }
+    };
+    walk(sheet.cssRules, "");
+    expect(found.length).toBeGreaterThan(0);
+    return found;
+  }
+
+  /** The colours a value names: hex, colour functions, and keywords this browser takes as colours. */
+  function namedColours(value: string): string[] {
+    const bare = value.replace(/"[^"]*"|'[^']*'/g, "").replace(/--[\w-]+/g, "");
+    const functions =
+      bare.match(/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/gi) ?? [];
+    const keywords = (bare.match(/\b[a-z][a-z-]*\b/gi) ?? []).filter(
+      (word) =>
+        !["currentcolor", "transparent", "inherit", "initial", "unset", "revert"].includes(
+          word.toLowerCase(),
+        ) && CSS.supports("color", word),
+    );
+    return [...functions, ...keywords];
+  }
+
+  test("theme.css names no colours of its own: its one is --chavi-paper: Canvas", () => {
+    const named = declarations()
+      .filter(({ media }) => !media.includes("forced-colors"))
+      .flatMap(({ property, value }) => namedColours(value).map((name) => `${property}: ${name}`));
+    expect(named).toEqual(["--chavi-paper: Canvas"]);
+  });
+
+  test("under forced colours it names only system colours, the user's own", () => {
+    const forced = declarations().filter(({ media }) => media.includes("forced-colors"));
+    expect(forced.length).toBeGreaterThan(0);
+    for (const { property, value } of forced) {
+      for (const name of namedColours(value)) {
+        expect(`${property}: ${name}`).toMatch(/: (Canvas|CanvasText|Highlight|HighlightText)$/i);
+      }
+    }
+  });
+
+  test("it sets no color-scheme", () => {
+    expect(declarations().filter(({ property }) => property === "color-scheme")).toEqual([]);
+  });
+
+  test("it draws over the page's ground, with no background behind the board", () => {
+    const board = mount(render(...slotted()));
+    for (const part of board.querySelectorAll(
+      ".chavi, .chavi-layers, .chavi-board, .chavi-half, .chavi-legend",
+    )) {
+      const style = getComputedStyle(part);
+      expect([style.backgroundColor, style.backgroundImage], part.className).toEqual([
+        TRANSPARENT,
+        "none",
+      ]);
+    }
+  });
+
+  test("it follows the page's ink, whatever it is", () => {
+    const board = mount(render(...slotted()), "color: rgb(200, 100, 50)");
+    expect(edgeOf(keyIn(board, null)).borderTopColor).toBe(
+      computed("color-mix(in srgb, rgb(200, 100, 50) 55%, transparent)"),
+    );
+  });
+});
+
+describe("Role slots", () => {
+  test.each([1, 2, 3, 4, 5, 6])(
+    "slot %i is drawn alike on its Keys and its Legend swatch",
+    (slot) => {
+      const board = mount(render(...slotted()));
+      const key = keyMark(keyIn(board, slot));
+      expect(shapeOf(key)).toEqual(shapeOf(swatchMark(swatchIn(board, slot))));
+      expect(key).not.toEqual(keyMark(keyIn(board, null)));
+    },
+  );
+
+  test("slot 1 is a 14% ink fill", () => {
+    const board = mount(render(...slotted()));
+    expect(keyMark(keyIn(board, 1))).toEqual({
+      border: ["1px", "solid", ink(55)],
+      fill: ink(14),
+      pattern: "none",
+    });
+  });
+
+  test("slot 2 is solid ink, with Labels in --chavi-paper", () => {
+    const board = mount(render(...slotted()));
+    const key = keyIn(board, 2);
+    expect(keyMark(key)).toEqual({
+      border: ["1px", "solid", computed(INK)],
+      fill: computed(INK),
+      pattern: "none",
+    });
+    expect(getComputedStyle(key.querySelector(".chavi-tap")!).color).toBe(computed("Canvas"));
+  });
+
+  test("slot 2's Labels follow --chavi-paper when a page sets it", () => {
+    const board = mount(render(...slotted()), "--chavi-paper: rgb(250, 240, 230)");
+    expect(getComputedStyle(keyIn(board, 2).querySelector(".chavi-tap")!).color).toBe(
+      computed("rgb(250, 240, 230)"),
+    );
+  });
+
+  test("slot 3 is a 135° hatch at 22% ink", () => {
+    const board = mount(render(...slotted()));
+    const { border: edge, fill, pattern } = keyMark(keyIn(board, 3));
+    expect([edge, fill]).toEqual([["1px", "solid", ink(55)], TRANSPARENT]);
+    expect(pattern).toContain("135deg");
+    expect(pattern).toContain(ink(22));
+  });
+
+  test("slot 4 is a 2.5px ink border", () => {
+    const board = mount(render(...slotted()));
+    expect(keyMark(keyIn(board, 4))).toEqual({
+      border: [width("2.5px"), "solid", computed(INK)],
+      fill: TRANSPARENT,
+      pattern: "none",
+    });
+  });
+
+  test("slot 5 is a 1.5px dashed ink border", () => {
+    const board = mount(render(...slotted()));
+    expect(keyMark(keyIn(board, 5))).toEqual({
+      border: [width("1.5px"), "dashed", computed(INK)],
+      fill: TRANSPARENT,
+      pattern: "none",
+    });
+  });
+
+  test("slot 6 is a solid corner notch, top right", () => {
+    const board = mount(render(...slotted()));
+    const { border: edge, fill, pattern } = keyMark(keyIn(board, 6));
+    expect([edge, fill]).toEqual([["1px", "solid", ink(55)], TRANSPARENT]);
+    // 225° runs from the top-right corner, so the ink starts there.
+    expect(pattern).toMatch(
+      new RegExp(`^linear-gradient\\(225deg, ${computed(INK).replace(/[()]/g, "\\$&")} 0`),
+    );
+  });
+
+  test("slots 7 and above are plain, on Keys and swatches", () => {
+    const board = mount(render(...slotted()));
+    const plain = keyMark(keyIn(board, null));
+    expect(plain).toEqual({
+      border: ["1px", "solid", ink(55)],
+      fill: TRANSPARENT,
+      pattern: "none",
+    });
+    for (const slot of [7, 8]) {
+      expect(keyMark(keyIn(board, slot))).toEqual(plain);
+      expect(swatchMark(swatchIn(board, slot))).toEqual(plain);
+    }
+  });
+
+  test("only slot 2 changes a Label's ink", () => {
+    const board = mount(render(...slotted()));
+    for (const slot of [1, 3, 4, 5, 6, 7]) {
+      expect(getComputedStyle(keyIn(board, slot).querySelector(".chavi-tap")!).color).toBe(
+        computed(INK),
+      );
+    }
+  });
+});
+
+/** The ISO block, its Enter given slot `slot` of seven Roles. */
+function isoWithEnterIn(slot: number | null): [LayoutInput, KeymapInput] {
+  const layer = iso.keymap.layers[0]!;
+  const bindings = (layer.bindings as string[]).map((tap) =>
+    tap === "Enter" && slot !== null ? { tap, role: `r${slot}` } : tap,
+  );
+  return [
+    iso.layout,
+    {
+      ...iso.keymap,
+      roles: Array.from({ length: 7 }, (_, i) => ({ id: `r${i + 1}`, label: `Role ${i + 1}` })),
+      layers: [{ ...layer, bindings }],
+    },
+  ];
+}
+
+const enterIn = (board: Element) =>
+  board.querySelector<HTMLElement>('.chavi-key[data-shape="two-rectangles"]')!;
+
+describe("an ISO Enter", () => {
+  test.each([1, 2, 3, 4, 5])("its second rectangle carries slot %i's mark too", (slot) => {
+    const enter = enterIn(mount(render(...isoWithEnterIn(slot))));
+    const second = getComputedStyle(enter, "::before");
+    const first = keyMark(enter);
+    expect(mark(second, second)).toEqual(first);
+  });
+
+  test("slot 6's notch is on the Key's top-right corner only, not on its second rectangle", () => {
+    const enter = enterIn(mount(render(...isoWithEnterIn(6))));
+    expect(getComputedStyle(enter).backgroundImage).toContain("225deg");
+    expect(getComputedStyle(enter, "::before").backgroundImage).not.toContain("225deg");
+  });
+
+  test("its second rectangle's hatch lines up with the Key's own", () => {
+    const enter = enterIn(mount(render(...isoWithEnterIn(3))));
+    const unit = 48;
+    const first = getComputedStyle(enter);
+    const second = getComputedStyle(enter, "::before");
+    // The Key's layers are its notch, then its hatch.
+    expect(splitAtTopLevel(first.backgroundSize, ",")[1]!.trim()).toBe(second.backgroundSize);
+    // The second rectangle's corner sits -0.25 units across, so its tiles start 0.25 units back.
+    expect(second.backgroundPositionX).toBe(`${0.25 * unit}px`);
+    expect(second.backgroundPositionY).toBe("0px");
+    expect(second.backgroundOrigin).toBe("border-box");
+  });
+
+  test("its edges leave out where its two rectangles overlap, so it reads as one shape", () => {
+    const enter = enterIn(mount(render(...isoWithEnterIn(null))));
+    expect(getComputedStyle(enter, "::before").clipPath).toMatch(/^polygon\(evenodd/);
+    expect(edgeOf(enter).clipPath).toMatch(/^polygon\(evenodd/);
+    expect(edgeOf(keyIn(enter.closest(".chavi")!, null)).clipPath).toBe("none");
+  });
+
+  test("its corner on the second rectangle's edge is square, and the rest round", () => {
+    const style = getComputedStyle(enterIn(mount(render(...isoWithEnterIn(null)))));
+    expect(Number.parseFloat(style.borderTopLeftRadius)).toBe(0);
+    for (const corner of [
+      style.borderTopRightRadius,
+      style.borderBottomRightRadius,
+      style.borderBottomLeftRadius,
+    ]) {
+      expect(Number.parseFloat(corner)).toBeCloseTo(4.8, 1);
+    }
+  });
+
+  test("a big-ass Enter squares the corner on its second rectangle's edge instead", () => {
+    const layout: LayoutInput = {
+      kind: "layout",
+      version: 1,
+      id: "bae",
+      keys: [{ x: 0.75, y: 0, w: 1.5, h: 2, x2: -0.75, y2: 1, w2: 2.25, h2: 1 }],
+    };
+    const keymap: KeymapInput = {
+      kind: "keymap",
+      version: 1,
+      id: "bae-main",
+      layout: "bae",
+      layers: [{ id: "base", bindings: ["Enter"] }],
+    };
+    const style = getComputedStyle(enterIn(mount(render(layout, keymap))));
+    expect(Number.parseFloat(style.borderBottomLeftRadius)).toBe(0);
+    for (const corner of [
+      style.borderTopLeftRadius,
+      style.borderTopRightRadius,
+      style.borderBottomRightRadius,
+    ]) {
+      expect(Number.parseFloat(corner)).toBeCloseTo(4.8, 1);
+    }
+  });
+
+  test("a transparent one is dotted and dimmed on both its rectangles", async () => {
+    const [layout, keymap] = isoWithEnterIn(null);
+    keymap.layers.push({ id: "up", bindings: layout.keys.map(() => null) });
+    const board = mount(render(layout, keymap));
+    await choose(board, "up");
+    const enter = enterIn(board.querySelector('.chavi-layer[data-layer="up"]')!);
+    expect(enter.dataset.binding).toBe("transparent");
+    expect(getComputedStyle(enter).opacity).toBe("0.35");
+    for (const part of [edgeOf(enter), getComputedStyle(enter, "::before")]) {
+      expect(border(part)).toEqual(["1px", "dotted", ink(55)]);
+    }
+  });
+
+  test("a none one has no edge and one 5% fill across both its rectangles", async () => {
+    const [layout, keymap] = isoWithEnterIn(null);
+    keymap.layers.push({ id: "up", bindings: layout.keys.map(() => ({ none: true })) });
+    const board = mount(render(layout, keymap));
+    await choose(board, "up");
+    const enter = enterIn(board.querySelector('.chavi-layer[data-layer="up"]')!);
+    const second = getComputedStyle(enter, "::before");
+    expect([getComputedStyle(enter).backgroundColor, second.backgroundColor]).toEqual([
+      ink(5),
+      ink(5),
+    ]);
+    expect([edgeOf(enter).borderTopColor, second.borderTopColor]).toEqual([
+      TRANSPARENT,
+      TRANSPARENT,
+    ]);
+    // The fill is laid once: the second rectangle leaves out the Key it overlaps.
+    expect(second.clipPath).toMatch(/^polygon\(evenodd/);
+  });
+
+  test("it does not clip its second rectangle away", () => {
+    expect(getComputedStyle(enterIn(mount(render(...isoWithEnterIn(null))))).overflow).toBe(
+      "visible",
+    );
+  });
+});
+
+/** Shows a Layer by clicking its tab. */
+async function choose(board: HTMLElement, layer: string): Promise<void> {
+  await userEvent.click(board.querySelector<HTMLElement>(`.chavi-tab[for$="-layer-${layer}"]`)!);
+}
+
+describe("tabs", () => {
+  test("are segmented boxes, the current one filled, in full ink and heavier", () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    const [current, other] = [...board.querySelectorAll<HTMLElement>(".chavi-tab")].map((tab) =>
+      getComputedStyle(tab),
+    );
+    expect([current!.backgroundColor, current!.borderTopColor, current!.fontWeight]).toEqual([
+      ink(14),
+      computed(INK),
+      "600",
+    ]);
+    expect([other!.backgroundColor, border(other!), other!.fontWeight]).toEqual([
+      TRANSPARENT,
+      ["1px", "solid", ink(55)],
+      "400",
+    ]);
+  });
+
+  test("round only the outer ends of the row", () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    const radii = [...board.querySelectorAll(".chavi-tab")].map((tab) => {
+      const style = getComputedStyle(tab);
+      return [style.borderTopLeftRadius, style.borderTopRightRadius].map(
+        (r) => Number.parseFloat(r) > 0,
+      );
+    });
+    expect(radii).toEqual([
+      [true, false],
+      [false, false],
+      [false, true],
+    ]);
+  });
+
+  test("a lone tab is rounded at both ends", () => {
+    const style = getComputedStyle(
+      mount(render(numpad.layout, numpad.keymap)).querySelector(".chavi-tab")!,
+    );
+    expect(
+      [style.borderTopLeftRadius, style.borderBottomRightRadius].map(
+        (r) => Number.parseFloat(r) > 0,
+      ),
+    ).toEqual([true, true]);
+  });
+
+  test("show focus as a 2px ink outline", async () => {
+    const board = mount(`<button>Before</button>${render(numpadNav.layout, numpadNav.keymap)}`);
+    document.body.querySelector("button")!.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(board.querySelector(".chavi-switch"));
+    const style = getComputedStyle(board.querySelector(".chavi-tab")!);
+    expect([style.outlineWidth, style.outlineStyle, style.outlineColor]).toEqual([
+      "2px",
+      "solid",
+      computed(INK),
+    ]);
+  });
+});
+
+describe("Keys", () => {
+  test("have a 55% ink edge, rounded at a tenth of a key unit", () => {
+    const key = keyIn(mount(render(numpad.layout, numpad.keymap)), null);
+    expect(border(edgeOf(key))).toEqual(["1px", "solid", ink(55)]);
+    expect(Number.parseFloat(getComputedStyle(key).borderTopLeftRadius)).toBeCloseTo(4.8, 1);
+    expect(edgeOf(key).borderTopLeftRadius).toBe(getComputedStyle(key).borderTopLeftRadius);
+  });
+
+  test("a transparent Key is at 35% opacity with a dotted edge", async () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    await choose(board, "fn");
+    const key = board.querySelector<HTMLElement>(
+      '.chavi-layer[data-layer="fn"] [data-binding="transparent"]',
+    )!;
+    expect(getComputedStyle(key).opacity).toBe("0.35");
+    expect(border(edgeOf(key))).toEqual(["1px", "dotted", ink(55)]);
+  });
+
+  test("a none Key has no edge and a 5% fill", async () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    await choose(board, "nav");
+    const key = board.querySelector<HTMLElement>(
+      '.chavi-layer[data-layer="nav"] [data-binding="none"]',
+    )!;
+    expect(edgeOf(key).borderTopColor).toBe(TRANSPARENT);
+    expect(getComputedStyle(key).backgroundColor).toBe(ink(5));
+  });
+
+  test("a transparent Key shows its Role's mark through, dimmed", async () => {
+    const [layout, keymap] = row(2, (tap) => ({ tap, role: "r5" }), 5);
+    keymap.layers.push({ id: "up", bindings: [null, "B"] });
+    const board = mount(render(layout, keymap));
+    await choose(board, "up");
+    const key = board.querySelector<HTMLElement>(
+      '.chavi-layer[data-layer="up"] [data-binding="transparent"]',
+    )!;
+    expect(key.dataset.roleSlot).toBe("5");
+    expect(border(edgeOf(key))).toEqual([width("1.5px"), "dashed", computed(INK)]);
+    expect(getComputedStyle(key).opacity).toBe("0.35");
+  });
+});
+
+describe("Labels", () => {
+  const tapOf = (board: Element, text: string) =>
+    [...board.querySelectorAll<HTMLElement>(".chavi-tap")].find((tap) => tap.textContent === text)!;
+
+  test("are a quarter of the key unit, centred on the Key", () => {
+    const board = mount(render(numpad.layout, numpad.keymap));
+    for (const tap of board.querySelectorAll<HTMLElement>(".chavi-tap")) {
+      expect(getComputedStyle(tap).fontSize).toBe("12px");
+      const label = tap.getBoundingClientRect();
+      const key = tap.closest(".chavi-key")!.getBoundingClientRect();
+      expect(label.left + label.width / 2).toBeCloseTo(key.left + key.width / 2, 0);
+      expect(label.top + label.height / 2).toBeCloseTo(key.top + key.height / 2, 0);
+    }
+  });
+
+  test("follow the unit a site sets", () => {
+    const board = mount(render(numpad.layout, numpad.keymap), "--chavi-unit: 4rem");
+    expect(getComputedStyle(board.querySelector(".chavi-tap")!).fontSize).toBe("16px");
+  });
+
+  test("a long Label wraps inside its Key", () => {
+    const [layout, keymap] = row(2, (tap, i) => (i === 0 ? "Caps Word" : tap), 0);
+    const board = mount(render(layout, keymap));
+    const tap = tapOf(board, "Caps Word");
+    const label = tap.getBoundingClientRect();
+    const key = tap.closest(".chavi-key")!.getBoundingClientRect();
+    expect(label.height).toBeGreaterThan(Number.parseFloat(getComputedStyle(tap).fontSize) * 1.5);
+    expect(label.left).toBeGreaterThanOrEqual(key.left);
+    expect(label.right).toBeLessThanOrEqual(key.right);
+  });
+
+  test("a hold is at 0.78em and 75% ink, under its tap", () => {
+    const board = mount(render(numpadHolds.layout, numpadHolds.keymap));
+    const hold = [...board.querySelectorAll<HTMLElement>(".chavi-hold")].find(
+      (h) => h.previousElementSibling?.textContent !== "",
+    )!;
+    const style = getComputedStyle(hold);
+    expect(Number.parseFloat(style.fontSize)).toBeCloseTo(12 * 0.78, 1);
+    expect(style.color).toBe(ink(75));
+    expect(hold.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      hold.previousElementSibling!.getBoundingClientRect().bottom,
+    );
+  });
+
+  test("a lone hold hides its empty tap and is the Label, at full size and ink", () => {
+    const board = mount(render(numpadHolds.layout, numpadHolds.keymap));
+    const tap = [...board.querySelectorAll<HTMLElement>(".chavi-tap")].find(
+      (t) => t.textContent === "",
+    )!;
+    expect(getComputedStyle(tap).display).toBe("none");
+    const style = getComputedStyle(tap.nextElementSibling!);
+    expect([style.fontSize, style.color]).toEqual(["12px", computed(INK)]);
+  });
+});
+
+describe("the font", () => {
+  test("is the platform's UI face, then the symbol faces each OS ships", () => {
+    const board = mount(render(numpad.layout, numpad.keymap));
+    expect(getComputedStyle(board).fontFamily.replaceAll('"', "")).toBe(
+      "system-ui, Segoe UI Symbol, Apple Symbols, Noto Sans Symbols 2, Noto Sans Math, DejaVu Sans, sans-serif",
+    );
+  });
+
+  test("is the site's own through --chavi-font", () => {
+    const board = mount(render(numpad.layout, numpad.keymap), "--chavi-font: Georgia, serif");
+    expect(getComputedStyle(board.querySelector(".chavi-tap")!).fontFamily).toBe("Georgia, serif");
+  });
+});
+
+describe("settings", () => {
+  const setting = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
+
+  test("Ink sets a 0.25rem gap and a 1.5rem split gap", () => {
+    const board = mount(render(twin.layout, twin.keymap));
+    expect([setting(board, "--chavi-gap"), setting(board, "--chavi-split-gap")]).toEqual([
+      "0.25rem",
+      "1.5rem",
+    ]);
+  });
+
+  test("a page sets any of them on an ancestor of the board", () => {
+    const board = mount(
+      render(twin.layout, twin.keymap),
+      "--chavi-gap: 2px; --chavi-split-gap: 3px; --chavi-line: red",
+    );
+    expect([
+      setting(board, "--chavi-gap"),
+      setting(board, "--chavi-split-gap"),
+      setting(board, "--chavi-line"),
+    ]).toEqual(["2px", "3px", "red"]);
+  });
+
+  test("it sets no key unit of its own", () => {
+    const board = mount(render(numpad.layout, numpad.keymap));
+    expect(setting(board, "--chavi-unit")).toBe("");
+    expect(setting(board, "--chavi-unit-max")).toBe("");
+  });
+});
+
+describe("the scroll cue", () => {
+  test("shades the Layer's edges under covers that scroll with the board", async () => {
+    await page.viewport(320, 640);
+    const layer = mount(render(...row(16, (tap) => tap, 0))).querySelector(".chavi-layer")!;
+    const style = getComputedStyle(layer);
+    expect(style.backgroundAttachment).toBe("local, local, scroll, scroll");
+    expect(style.backgroundImage).toContain(computed("Canvas"));
+  });
+});
+
+describe("WCAG", () => {
+  test("Labels double from 12px to 24px when the root font size doubles (1.4.4)", () => {
+    const board = mount(render(numpadHolds.layout, numpadHolds.keymap));
+    const tap = board.querySelector<HTMLElement>(".chavi-tap:not(:empty)")!;
+    expect(getComputedStyle(tap).fontSize).toBe("12px");
+    document.documentElement.style.fontSize = "32px";
+    expect(getComputedStyle(tap).fontSize).toBe("24px");
+  });
+
+  test("Keys and Layer tabs are at least 24×24px (2.5.8)", () => {
+    const [layout, keymap] = row(3, (tap) => tap, 0);
+    keymap.layers.push({ id: "f", name: "F", bindings: ["1", "2", "3"] });
+    for (const [l, k] of [
+      [layout, keymap],
+      [twin.layout, twin.keymap],
+    ] as const) {
+      const board = mount(render(l, k));
+      const targets = [...board.querySelectorAll<HTMLElement>(".chavi-key, .chavi-tab")].filter(
+        (t) => t.checkVisibility(),
+      );
+      expect(targets.length).toBeGreaterThan(0);
+      for (const target of targets) {
+        expect(target.offsetWidth, target.textContent!).toBeGreaterThanOrEqual(24);
+        expect(target.offsetHeight, target.textContent!).toBeGreaterThanOrEqual(24);
+      }
+    }
+  });
+});
+
+/**
+ * What a part still paints once forced colours take over. The browser forces
+ * colours and drops background images and shadows, but keeps edge widths and
+ * styles. A part that opts out with `forced-color-adjust: none` keeps
+ * everything, and is drawn in the user's system colours. This models the
+ * forcing, so the checks hold whatever a browser reports for the colours it
+ * forced.
+ */
+function kept(style: CSSStyleDeclaration): string[] {
+  const edge = ["Top", "Right", "Bottom", "Left"].map(
+    (side) =>
+      `${style.getPropertyValue(`border-${side.toLowerCase()}-width`)} ${style.getPropertyValue(`border-${side.toLowerCase()}-style`)}`,
+  );
+  if (style.forcedColorAdjust !== "none") return edge;
+  return [...edge, style.backgroundColor, style.backgroundImage, style.color];
+}
+const keptOnKey = (key: HTMLElement) => [
+  ...kept(getComputedStyle(key)),
+  ...kept(edgeOf(key)),
+  ...kept(getComputedStyle(key, "::before")),
+];
+const keptOnSwatch = (swatch: HTMLElement) => kept(getComputedStyle(swatch));
+
+describe("under forced colours", () => {
+  // WebKit has no forced colours mode to emulate. Anywhere else, emulation
+  // that stops working fails here rather than skipping every check.
+  beforeEach(async (context) => {
+    if (server.browser === "webkit") context.skip("WebKit has no forced colours mode");
+    await commands.emulateForcedColors(true);
+    expect(matchMedia("(forced-colors: active)").matches).toBe(true);
+  });
+
+  afterEach(async () => {
+    if (server.browser !== "webkit") await commands.emulateForcedColors(false);
+  });
+
+  /** Expects every entry to differ from `plain` and from each other. */
+  function expectDistinct(marks: Map<string, string[]>, plain: string[]) {
+    const seen = [...marks.values()].map((m) => JSON.stringify(m));
+    for (const [slot, m] of marks) expect(m, slot).not.toEqual(plain);
+    expect(new Set(seen).size).toBe(seen.length);
+  }
+
+  test("every Role mark stays visible on Keys and swatches, each its own", () => {
+    const board = mount(render(...slotted()));
+    const slots = [1, 2, 3, 4, 5, 6];
+    expectDistinct(
+      new Map(slots.map((s) => [`Key ${s}`, keptOnKey(keyIn(board, s))])),
+      keptOnKey(keyIn(board, null)),
+    );
+    expectDistinct(
+      new Map(slots.map((s) => [`swatch ${s}`, keptOnSwatch(swatchIn(board, s))])),
+      keptOnSwatch(swatchIn(board, 7)),
+    );
+  });
+
+  test("every Role mark stays visible on an ISO Enter's two rectangles", () => {
+    const plain = enterIn(mount(render(...isoWithEnterIn(null))));
+    const plainKept = keptOnKey(plain);
+    const plainSecond = kept(getComputedStyle(plain, "::before"));
+    const marks = new Map<string, string[]>();
+    for (const slot of [1, 2, 3, 4, 5, 6]) {
+      const enter = enterIn(mount(render(...isoWithEnterIn(slot))));
+      marks.set(`slot ${slot}`, keptOnKey(enter));
+      // Slot 6's notch sits on the Key's own corner; every other mark reaches the second rectangle.
+      if (slot !== 6)
+        expect(kept(getComputedStyle(enter, "::before")), `slot ${slot}`).not.toEqual(plainSecond);
+    }
+    expectDistinct(marks, plainKept);
+  });
+
+  test("Labels on a solid-ink Key stay in the ground's colour", () => {
+    const key = keyIn(mount(render(...slotted())), 2);
+    const style = getComputedStyle(key.querySelector(".chavi-tap")!);
+    expect(style.forcedColorAdjust).toBe("none");
+    expect(style.color).toBe(computed("Canvas"));
+    expect(getComputedStyle(key).backgroundColor).toBe(computed("CanvasText"));
+  });
+
+  test("the current tab stays visible", () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    const [current, other] = [...board.querySelectorAll<HTMLElement>(".chavi-tab")].map((tab) =>
+      kept(getComputedStyle(tab)),
+    );
+    expect(current).not.toEqual(other);
+  });
+});

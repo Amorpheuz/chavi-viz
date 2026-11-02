@@ -1,0 +1,494 @@
+/*
+ * chavi-viz theme.css, "Ink": an optional look over base.css.
+ *
+ * It names no colours of its own. It draws with the page's ink (currentColor)
+ * over the page's ground, sets no background behind the board and no
+ * color-scheme, so it follows the page in light and dark. Roles are marked
+ * without hue: six slots by data-role-slot, drawn alike on Keys and Legend
+ * swatches, then plain.
+ *
+ * Settings, each a custom property a page may set on any ancestor:
+ *   --chavi-paper     the page's ground (Canvas). A page whose ground isn't
+ *                     Canvas sets it: Labels on solid ink and the ends of the
+ *                     scroll cue are drawn in it.
+ *   --chavi-line      the ink of Key and tab edges (55% of the page's ink)
+ *   --chavi-font      the font stack (the platform's UI face, then the symbol
+ *                     faces each OS ships)
+ *   --chavi-on        the ink of a Key's Labels (the page's ink); Role slot 2
+ *                     sets it to --chavi-paper
+ * and base.css's --chavi-gap (0.25rem here) and --chavi-split-gap (1.5rem).
+ *
+ * Custom properties starting --_chavi- are the theme's own workings, not
+ * settings.
+ */
+
+:where(:root, :host) {
+  --chavi-gap: 0.25rem;
+  --chavi-split-gap: 1.5rem;
+  --chavi-paper: Canvas;
+  --chavi-line: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.chavi {
+  font-family: var(
+    --chavi-font,
+    system-ui,
+    "Segoe UI Symbol",
+    "Apple Symbols",
+    "Noto Sans Symbols 2",
+    "Noto Sans Math",
+    "DejaVu Sans",
+    sans-serif
+  );
+}
+
+.chavi-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.chavi-keymap-name {
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+/* Tabs: segmented boxes, the current one filled, in full ink and heavier. */
+.chavi-tab {
+  margin: 0 0 1.25rem -1px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--chavi-line);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.chavi-tab:first-of-type {
+  margin-left: 0;
+  border-top-left-radius: 0.375rem;
+  border-bottom-left-radius: 0.375rem;
+}
+
+.chavi-tab:last-of-type {
+  border-top-right-radius: 0.375rem;
+  border-bottom-right-radius: 0.375rem;
+}
+
+/* Raised, so its full-ink border sits over its neighbours'. */
+.chavi-switch:checked + .chavi-tab {
+  position: relative;
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-weight: 600;
+}
+
+.chavi-switch:focus-visible + .chavi-tab {
+  position: relative;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.chavi-layer:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/*
+ * The scroll cue: a shade at each edge of the Layer, fixed to the Layer, under
+ * a cover in the page's ground that scrolls with the board. At an end of the
+ * board its cover hides the shade, so only an edge with more to scroll is
+ * shaded.
+ */
+.chavi-layer {
+  background:
+    linear-gradient(to right, var(--chavi-paper) 50%, transparent) left / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--chavi-paper) 50%, transparent) right / 2rem 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, currentColor 22%, transparent), transparent) left /
+      1rem 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, currentColor 22%, transparent), transparent) right /
+      1rem 100% no-repeat scroll;
+}
+
+/*
+ * Keys. Each mark is a set of custom properties that the Key, its edge and
+ * any second rectangle draw from:
+ *   --_chavi-edge, --_chavi-edge-style, --_chavi-edge-ink  the edge
+ *   --_chavi-fill                                          a flat fill
+ *   --_chavi-hatch                                         a hatch, in 7px tiles
+ *   --_chavi-notch                                         a corner notch, the Key's own
+ * A Key's edge is drawn by its ::after, which takes no space, so it never
+ * moves the ::before that base.css places a second rectangle with.
+ */
+.chavi-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+  padding: calc(var(--chavi-u) * 0.07);
+  overflow: hidden;
+  border-radius: calc(var(--chavi-u) * 0.1);
+  font-size: calc(var(--chavi-u) * 0.25);
+  line-height: 1.05;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.chavi-key::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* A mark's fill, the same on a Key and a Legend swatch. */
+.chavi-key,
+.chavi-swatch {
+  background-color: var(--_chavi-fill, transparent);
+  background-image: var(--_chavi-notch, none), var(--_chavi-hatch, none);
+  background-size:
+    100% 100%,
+    7px 7px;
+  background-repeat: no-repeat, repeat;
+}
+
+/* A mark's edge, on a Key's ::after, a second rectangle and a Legend swatch. */
+.chavi-key::after,
+.chavi-key[data-shape="two-rectangles"]::before,
+.chavi-swatch {
+  border: var(--_chavi-edge, 1px) var(--_chavi-edge-style, solid)
+    var(--_chavi-edge-ink, var(--chavi-line));
+}
+
+/* Labels take --chavi-on, the ink a mark's ground needs. */
+.chavi-key > * {
+  max-width: 100%;
+  color: var(--chavi-on, currentColor);
+}
+
+.chavi-hold {
+  font-size: 0.78em;
+}
+
+.chavi-tap:not(:empty) + .chavi-hold {
+  color: color-mix(in srgb, var(--chavi-on, currentColor) 75%, transparent);
+}
+
+/* A hold-only Binding has an empty tap: its hold is the Label. */
+.chavi-tap:empty {
+  display: none;
+}
+
+.chavi-tap:empty + .chavi-hold {
+  font-size: 1em;
+}
+
+.chavi-layer-link {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.15em;
+}
+
+/* Before the Role slots, so a transparent Key's Role shows through, dimmed. */
+.chavi-key[data-binding="transparent"] {
+  --_chavi-edge-style: dotted;
+  opacity: 0.35;
+}
+
+.chavi-key[data-binding="none"] {
+  --_chavi-edge-ink: transparent;
+  --_chavi-fill: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+/*
+ * A Key with a second rectangle, such as an ISO Enter, reads as one shape.
+ * The second rectangle draws only where it sticks out of the Key, and the
+ * Key's edge only outside the second rectangle's inside, so neither draws a
+ * seam across the other and no fill is laid twice. Both clip to the
+ * rectangle less the other, an even-odd polygon with the other as a hole.
+ */
+.chavi-key[data-shape="two-rectangles"] {
+  /*
+   * 1 where a corner of the Key's own rectangle (0 or w across, 0 or h down)
+   * sits strictly inside the second rectangle's span (in-), or within or on
+   * it (on-), in key units. A corner along the second rectangle's edge, not
+   * at its corner, is square, since the outline runs straight on there.
+   */
+  --_chavi-in-x0: calc(
+    clamp(0, var(--chavi-x2) * -1000, 1) * clamp(0, (var(--chavi-x2) + var(--chavi-w2)) * 1000, 1)
+  );
+  --_chavi-on-x0: calc(
+    clamp(0, var(--chavi-x2) * -1000 + 1, 1) *
+      clamp(0, (var(--chavi-x2) + var(--chavi-w2)) * 1000 + 1, 1)
+  );
+  --_chavi-in-xw: calc(
+    clamp(0, (var(--chavi-w) - var(--chavi-x2)) * 1000, 1) *
+      clamp(0, (var(--chavi-x2) + var(--chavi-w2) - var(--chavi-w)) * 1000, 1)
+  );
+  --_chavi-on-xw: calc(
+    clamp(0, (var(--chavi-w) - var(--chavi-x2)) * 1000 + 1, 1) *
+      clamp(0, (var(--chavi-x2) + var(--chavi-w2) - var(--chavi-w)) * 1000 + 1, 1)
+  );
+  --_chavi-in-y0: calc(
+    clamp(0, var(--chavi-y2) * -1000, 1) * clamp(0, (var(--chavi-y2) + var(--chavi-h2)) * 1000, 1)
+  );
+  --_chavi-on-y0: calc(
+    clamp(0, var(--chavi-y2) * -1000 + 1, 1) *
+      clamp(0, (var(--chavi-y2) + var(--chavi-h2)) * 1000 + 1, 1)
+  );
+  --_chavi-in-yh: calc(
+    clamp(0, (var(--chavi-h) - var(--chavi-y2)) * 1000, 1) *
+      clamp(0, (var(--chavi-y2) + var(--chavi-h2) - var(--chavi-h)) * 1000, 1)
+  );
+  --_chavi-on-yh: calc(
+    clamp(0, (var(--chavi-h) - var(--chavi-y2)) * 1000 + 1, 1) *
+      clamp(0, (var(--chavi-y2) + var(--chavi-h2) - var(--chavi-h)) * 1000 + 1, 1)
+  );
+  overflow: visible;
+  border-radius: calc(
+      var(--chavi-u) * 0.1 *
+        (
+          1 -
+            min(
+              1,
+              var(--_chavi-in-x0) * var(--_chavi-on-y0) + var(--_chavi-on-x0) * var(--_chavi-in-y0)
+            )
+        )
+    )
+    calc(
+      var(--chavi-u) * 0.1 *
+        (
+          1 -
+            min(
+              1,
+              var(--_chavi-in-xw) * var(--_chavi-on-y0) + var(--_chavi-on-xw) * var(--_chavi-in-y0)
+            )
+        )
+    )
+    calc(
+      var(--chavi-u) * 0.1 *
+        (
+          1 -
+            min(
+              1,
+              var(--_chavi-in-xw) * var(--_chavi-on-yh) + var(--_chavi-on-xw) * var(--_chavi-in-yh)
+            )
+        )
+    )
+    calc(
+      var(--chavi-u) * 0.1 *
+        (
+          1 -
+            min(
+              1,
+              var(--_chavi-in-x0) * var(--_chavi-on-yh) + var(--_chavi-on-x0) * var(--_chavi-in-yh)
+            )
+        )
+    );
+}
+
+/*
+ * The clips below are even-odd polygons: an outer ring, then the hole. The
+ * ring reaches a key unit past the box, since a ring along the box's own edge
+ * leaves a faint line in Chromium where the hole meets it.
+ */
+
+/* The second rectangle, less the Key. Its hatch tiles start at the Key's corner, as the Key's do. */
+.chavi-key[data-shape="two-rectangles"]::before {
+  --_chavi-hole-left: calc(var(--chavi-x2) * var(--chavi-u) * -1);
+  --_chavi-hole-top: calc(var(--chavi-y2) * var(--chavi-u) * -1);
+  --_chavi-hole-right: calc(
+    (var(--chavi-w) - var(--chavi-x2)) * var(--chavi-u) - var(--chavi-gap, 0.25rem)
+  );
+  --_chavi-hole-bottom: calc(
+    (var(--chavi-h) - var(--chavi-y2)) * var(--chavi-u) - var(--chavi-gap, 0.25rem)
+  );
+  border-radius: calc(var(--chavi-u) * 0.1);
+  background-color: var(--_chavi-fill, transparent);
+  background-image: var(--_chavi-hatch, none);
+  background-size: 7px 7px;
+  background-origin: border-box;
+  background-position: var(--_chavi-hole-left) var(--_chavi-hole-top);
+  clip-path: polygon(
+    evenodd,
+    calc(var(--chavi-u) * -1) calc(var(--chavi-u) * -1),
+    calc(100% + var(--chavi-u)) calc(var(--chavi-u) * -1),
+    calc(100% + var(--chavi-u)) calc(100% + var(--chavi-u)),
+    calc(var(--chavi-u) * -1) calc(100% + var(--chavi-u)),
+    calc(var(--chavi-u) * -1) calc(var(--chavi-u) * -1),
+    var(--_chavi-hole-left) var(--_chavi-hole-top),
+    var(--_chavi-hole-right) var(--_chavi-hole-top),
+    var(--_chavi-hole-right) var(--_chavi-hole-bottom),
+    var(--_chavi-hole-left) var(--_chavi-hole-bottom),
+    var(--_chavi-hole-left) var(--_chavi-hole-top)
+  );
+}
+
+/*
+ * The Key's edge, less the second rectangle's inside. The hole's corners are
+ * cut off, the corner's radius and a pixel along each side, so where the two
+ * rectangles share a rounded corner the Key's edge still draws its curve,
+ * which bows into the hole: the second rectangle's own curve is left out
+ * with the rest of the Key's box. Any deeper and a thick edge shows through
+ * where the Key meets the second rectangle's side.
+ */
+.chavi-key[data-shape="two-rectangles"]::after {
+  --_chavi-hole-left: calc(var(--chavi-x2) * var(--chavi-u) + var(--_chavi-edge, 1px));
+  --_chavi-hole-top: calc(var(--chavi-y2) * var(--chavi-u) + var(--_chavi-edge, 1px));
+  --_chavi-hole-right: calc(
+    (var(--chavi-x2) + var(--chavi-w2)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) -
+      var(--_chavi-edge, 1px)
+  );
+  --_chavi-hole-bottom: calc(
+    (var(--chavi-y2) + var(--chavi-h2)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) -
+      var(--_chavi-edge, 1px)
+  );
+  --_chavi-cut: calc(var(--chavi-u) * 0.1 + 1px);
+  clip-path: polygon(
+    evenodd,
+    calc(var(--chavi-u) * -1) calc(var(--chavi-u) * -1),
+    calc(100% + var(--chavi-u)) calc(var(--chavi-u) * -1),
+    calc(100% + var(--chavi-u)) calc(100% + var(--chavi-u)),
+    calc(var(--chavi-u) * -1) calc(100% + var(--chavi-u)),
+    calc(var(--chavi-u) * -1) calc(var(--chavi-u) * -1),
+    calc(var(--_chavi-hole-left) + var(--_chavi-cut)) var(--_chavi-hole-top),
+    calc(var(--_chavi-hole-right) - var(--_chavi-cut)) var(--_chavi-hole-top),
+    var(--_chavi-hole-right) calc(var(--_chavi-hole-top) + var(--_chavi-cut)),
+    var(--_chavi-hole-right) calc(var(--_chavi-hole-bottom) - var(--_chavi-cut)),
+    calc(var(--_chavi-hole-right) - var(--_chavi-cut)) var(--_chavi-hole-bottom),
+    calc(var(--_chavi-hole-left) + var(--_chavi-cut)) var(--_chavi-hole-bottom),
+    var(--_chavi-hole-left) calc(var(--_chavi-hole-bottom) - var(--_chavi-cut)),
+    var(--_chavi-hole-left) calc(var(--_chavi-hole-top) + var(--_chavi-cut)),
+    calc(var(--_chavi-hole-left) + var(--_chavi-cut)) var(--_chavi-hole-top)
+  );
+}
+
+/* The Legend: each Role's swatch, then its label. */
+.chavi-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.chavi-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.chavi-swatch {
+  flex: none;
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.2rem;
+}
+
+/* Role slots, by place in the Legend. Slot 7 and above are plain. */
+.chavi-key[data-role-slot="1"],
+[data-role-slot="1"] > .chavi-swatch {
+  --_chavi-fill: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.chavi-key[data-role-slot="2"],
+[data-role-slot="2"] > .chavi-swatch {
+  --_chavi-fill: currentColor;
+  --_chavi-edge-ink: currentColor;
+}
+
+.chavi-key[data-role-slot="2"] {
+  --chavi-on: var(--chavi-paper);
+}
+
+/*
+ * 1.5px stripes every 5px at 135°: in a 7px tile the stripes repeat twice
+ * along its diagonal, so tiles meet without a join.
+ */
+.chavi-key[data-role-slot="3"],
+[data-role-slot="3"] > .chavi-swatch {
+  --_chavi-hatch: linear-gradient(
+    135deg,
+    var(--_chavi-hatch-ink, color-mix(in srgb, currentColor 22%, transparent)) 0 15%,
+    transparent 15% 50%,
+    var(--_chavi-hatch-ink, color-mix(in srgb, currentColor 22%, transparent)) 50% 65%,
+    transparent 65%
+  );
+}
+
+.chavi-key[data-role-slot="4"],
+[data-role-slot="4"] > .chavi-swatch {
+  --_chavi-edge: 2.5px;
+  --_chavi-edge-ink: currentColor;
+}
+
+.chavi-key[data-role-slot="5"],
+[data-role-slot="5"] > .chavi-swatch {
+  --_chavi-edge: 1.5px;
+  --_chavi-edge-style: dashed;
+  --_chavi-edge-ink: currentColor;
+}
+
+.chavi-key[data-role-slot="6"] {
+  --_chavi-notch: linear-gradient(
+    225deg,
+    currentColor 0 calc(var(--chavi-u) * 0.16),
+    transparent 0
+  );
+}
+
+[data-role-slot="6"] > .chavi-swatch {
+  --_chavi-notch: linear-gradient(225deg, currentColor 0 0.32rem, transparent 0);
+}
+
+/*
+ * Forced colours drop fills and patterns and draw every edge in one colour.
+ * Edges keep their widths and styles, so slot 1's fill becomes a double
+ * edge. The other fills and patterns opt out and draw in the user's own
+ * system colours, and the current tab takes the user's highlight.
+ */
+@media (forced-colors: active) {
+  .chavi-switch:checked + .chavi-tab {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .chavi-key[data-role-slot="1"],
+  [data-role-slot="1"] > .chavi-swatch {
+    --_chavi-edge: 4px;
+    --_chavi-edge-style: double;
+  }
+
+  .chavi-key:is([data-role-slot="2"], [data-role-slot="3"], [data-role-slot="6"]),
+  :is([data-role-slot="2"], [data-role-slot="3"], [data-role-slot="6"]) > .chavi-swatch {
+    --_chavi-edge-ink: CanvasText;
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+
+  .chavi-key[data-role-slot="2"],
+  [data-role-slot="2"] > .chavi-swatch {
+    --_chavi-fill: CanvasText;
+  }
+
+  .chavi-key[data-role-slot="2"] {
+    --chavi-on: Canvas;
+  }
+
+  /* Labels sit on the ground, clear of the hatch. */
+  .chavi-key[data-role-slot="3"],
+  [data-role-slot="3"] > .chavi-swatch {
+    --_chavi-hatch-ink: CanvasText;
+  }
+
+  .chavi-key[data-role-slot="3"] > :not(.chavi-sr) {
+    padding: 0 0.1em;
+    background: Canvas;
+  }
+}

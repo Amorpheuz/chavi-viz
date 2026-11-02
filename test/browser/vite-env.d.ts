@@ -8,6 +8,7 @@ import type { Step } from "../commands.ts";
 
 declare module "vite-plus/test/browser" {
   interface BrowserCommands {
+    emulateForcedColors(active: boolean): Promise<void>;
     stepWithoutScripts(html: string, steps: Step[]): Promise<string[][]>;
   }
 }

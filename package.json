@@ -25,6 +25,7 @@
       "default": "./dist/index.js"
     },
     "./base.css": "./dist/base.css",
+    "./theme.css": "./dist/theme.css",
     "./importers/via": {
       "types": "./dist/importers/via.d.ts",
       "default": "./dist/importers/via.js"
