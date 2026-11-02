@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ChaviError, check, migrate, render, validate } from "chavi-viz";
-import { relabel } from "chavi-viz/importers/shared";
+import { merge, relabel } from "chavi-viz/importers/shared";
 import { importVial } from "chavi-viz/importers/vial";
 import { importVia } from "chavi-viz/importers/via";
 import manifest from "chavi-viz/package.json" with { type: "json" };
@@ -69,6 +69,14 @@ test("the shared Importer stages relabel an imported Keymap", () => {
   const result = importVia({ definition, keymap: saved });
   const renamed = relabel(result.keymap, { KC_A: "α" });
   assert.equal(renamed.layers[0].bindings[0].tap, "α");
+});
+
+test("the shared Importer stages merge a fresh import over an edited one", () => {
+  const fresh = importVia({ definition, keymap: saved });
+  const keymap = { ...fresh.keymap, id: "mine", name: "Mine" };
+  const result = merge({ keymap }, fresh);
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual([result.keymap.id, result.keymap.name], ["mine", "Mine"]);
 });
 
 test("base.css resolves", () => {

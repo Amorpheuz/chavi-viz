@@ -65,7 +65,7 @@ export interface VialOptions extends ImporterOptions {
 export function importVial(input: VialInput, options: VialOptions = {}): ImportResult {
   // Callers in plain JavaScript can pass anything, and an import never
   // throws, so options that aren't objects are none.
-  const { options: layoutOptions, id, labels, split } = isFields(options) ? options : {};
+  const { options: layoutOptions, id, labels, split, previous } = isFields(options) ? options : {};
   const issues = new Issues();
   const board = readVial(
     input,
@@ -78,6 +78,7 @@ export function importVial(input: VialInput, options: VialOptions = {}): ImportR
     ids: isFields(id) ? id : undefined,
     labels: isFields(labels) ? (labels as Labels) : undefined,
     split: split === true,
+    previous: isFields(previous) ? previous : undefined,
   });
 }
 

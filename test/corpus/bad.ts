@@ -864,6 +864,24 @@ export const badImports: BadImport[] = [
     },
     issues: [["invalid-kle-row", "/definition/layouts/keymap/0/1"]],
   },
+  {
+    name: "a re-import over a Binding whose code the firmware changed",
+    input: { definition, keymap: { ...saved, layers: [["KC_A", "KC_C"]] } },
+    options: {
+      ...wide,
+      previous: {
+        keymap: {
+          kind: "keymap",
+          version: 1,
+          id: "pair-keymap",
+          layout: "pair",
+          layers: [{ id: "layer-0", bindings: ["A", { tap: "Bee", code: "KC_B" }] }],
+        },
+      },
+    },
+    issues: [["binding-replaced", "/layers/0/bindings/1"]],
+    imports: true,
+  },
 ];
 
 /**

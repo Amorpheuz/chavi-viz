@@ -59,7 +59,7 @@ export interface ViaOptions extends ImporterOptions {
 export function importVia(input: ViaInput, options: ViaOptions = {}): ImportResult {
   // Callers in plain JavaScript can pass anything, and an import never
   // throws, so options that aren't objects are none.
-  const { options: layoutOptions, id, labels, split } = isFields(options) ? options : {};
+  const { options: layoutOptions, id, labels, split, previous } = isFields(options) ? options : {};
   const issues = new Issues();
   const board = readVia(
     input,
@@ -72,6 +72,7 @@ export function importVia(input: ViaInput, options: ViaOptions = {}): ImportResu
     ids: isFields(id) ? id : undefined,
     labels: isFields(labels) ? (labels as Labels) : undefined,
     split: split === true,
+    previous: isFields(previous) ? previous : undefined,
   });
 }
 

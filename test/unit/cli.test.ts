@@ -13,7 +13,14 @@ import { describe, expect, test } from "vite-plus/test";
 
 import { importVial } from "../../src/importers/vial.ts";
 import { importVia } from "../../src/importers/via.ts";
-import { check, render, validate, type KeymapInput, type LayoutInput } from "../../src/index.ts";
+import {
+  check,
+  render,
+  validate,
+  type BindingInput,
+  type KeymapInput,
+  type LayoutInput,
+} from "../../src/index.ts";
 import { numpad, twin } from "../fixtures/index.ts";
 
 const bin = fileURLToPath(new URL("../../src/cli/index.ts", import.meta.url));
@@ -587,6 +594,144 @@ describe("chavi import vial", () => {
 
   test("--strict fails on its warnings", () => {
     expect(chavi("import", "vial", "--strict", definition, saved).status).toBe(1);
+  });
+});
+
+describe("chavi import, re-importing over an earlier import", () => {
+  const read = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
+  const write = (path: string, doc: unknown) => writeFileSync(path, JSON.stringify(doc));
+  const stdoutOf = ({ layout, keymap }: { layout: unknown; keymap: unknown }) =>
+    `${JSON.stringify({ layout, keymap }, null, 2)}\n`;
+
+  /** The owner's edits to an import: names, a Role, ids, and the first Binding spelt out. */
+  function handEdit(layout: LayoutInput, keymap: KeymapInput) {
+    const [base, ...rest] = keymap.layers;
+    const [first, ...others] = base!.bindings as BindingInput[];
+    return {
+      layout: { ...layout, keys: layout.keys.map((key, place) => ({ ...key, id: `k${place}` })) },
+      keymap: {
+        ...keymap,
+        name: "Daily",
+        roles: [{ id: "edge", label: "Edge keys" }],
+        layers: [
+          { ...base!, name: "Base", bindings: [{ ...(first as object), role: "edge" }, ...others] },
+          ...rest,
+        ],
+      },
+    };
+  }
+
+  describe("from VIA", () => {
+    const definition = fixture("via/kohaku_solder_rgb.json");
+    const saved = fixture("saved/kohaku_solder_rgb.layout.json");
+    const args = ["--option", "ISO Enter", "--option", "Bottom Row=6.25U"];
+    const options = { "ISO Enter": true, "Bottom Row": "6.25U" };
+    const first = importVia({ definition: read(definition), keymap: read(saved) }, { options });
+    if (!first.ok) throw new Error("expected the Kohaku to import");
+    const edited = handEdit(first.layout, first.keymap);
+    // The saved keymap with its second keycode, KC_2, changed in the firmware.
+    const changedKeymap = structuredClone(read(saved)) as { layers: string[][] };
+    changedKeymap.layers[0]![1] = "KC_AT";
+    const changed = writeDocument("kohaku-changed.layout.json", changedKeymap);
+    const again = importVia(
+      { definition: read(definition), keymap: changedKeymap },
+      { options, previous: edited },
+    );
+    if (!again.ok) throw new Error("expected the Kohaku to re-import");
+    const replaced = again.issues.filter(({ code }) => code === "binding-replaced");
+
+    test("--previous-layout and --previous-keymap carry the owner's edits, as previous does", () => {
+      const layoutFile = writeDocument("kohaku-previous.layout.json", edited.layout);
+      const keymapFile = writeDocument("kohaku-previous.keymap.json", edited.keymap);
+      const previous = ["--previous-layout", layoutFile, "--previous-keymap", keymapFile];
+      const { status, stdout, stderr } = chavi(
+        "import",
+        "via",
+        ...args,
+        ...previous,
+        definition,
+        changed,
+      );
+      expect({ status, stdout }).toEqual({ status: 0, stdout: stdoutOf(again) });
+      expect(replaced).toHaveLength(1);
+      expect(stderr).toContain(
+        `keymap#${replaced[0]!.path}  warning  binding-replaced  ${replaced[0]!.message}\n`,
+      );
+    });
+
+    test("--out re-imports in place, the files already there taken as previous", () => {
+      const out = mkdtempSync(join(tmpdir(), "chavi-reimport-"));
+      expect(chavi("import", "via", ...args, "--out", out, definition, saved).status).toBe(0);
+      const layoutFile = join(out, "kohaku-solder-rgb.layout.json");
+      const keymapFile = join(out, "kohaku-solder-rgb-keymap.keymap.json");
+      const owners = handEdit(read(layoutFile) as LayoutInput, read(keymapFile) as KeymapInput);
+      write(layoutFile, owners.layout);
+      write(keymapFile, owners.keymap);
+      expect(chavi("import", "via", ...args, "--out", out, definition, changed).status).toBe(0);
+      expect(readdirSync(out).sort()).toEqual([
+        "kohaku-solder-rgb-keymap.keymap.json",
+        "kohaku-solder-rgb.layout.json",
+      ]);
+      expect(read(layoutFile)).toEqual(again.layout);
+      expect(read(keymapFile)).toEqual(again.keymap);
+    });
+
+    test("--out writes back to the file it read, though the owner changed the id inside", () => {
+      const out = mkdtempSync(join(tmpdir(), "chavi-reimport-"));
+      expect(chavi("import", "via", ...args, "--out", out, definition, saved).status).toBe(0);
+      const keymapFile = join(out, "kohaku-solder-rgb-keymap.keymap.json");
+      write(keymapFile, { ...(read(keymapFile) as KeymapInput), id: "daily" });
+      expect(chavi("import", "via", ...args, "--out", out, definition, changed).status).toBe(0);
+      expect(readdirSync(out).sort()).toEqual([
+        "kohaku-solder-rgb-keymap.keymap.json",
+        "kohaku-solder-rgb.layout.json",
+      ]);
+      expect(read(keymapFile)).toMatchObject({ id: "daily" });
+    });
+
+    test("an error in a previous file names that file, and nothing is written", () => {
+      const keymapFile = writeDocument("kohaku-future.keymap.json", {
+        ...edited.keymap,
+        version: 2,
+      });
+      const { status, stdout, stderr } = chavi(
+        "import",
+        "via",
+        ...args,
+        "--previous-keymap",
+        keymapFile,
+        definition,
+        changed,
+      );
+      expect({ status, stdout }).toEqual({ status: 1, stdout: "" });
+      expect(stderr).toMatch(new RegExp(`^${keymapFile}#/version  error  unsupported-version  `));
+    });
+  });
+
+  test("from Vial, --out re-imports in place", () => {
+    const definition = fixture("vial/lumberjack.json");
+    const saved = fixture("saved/lumberjack.vil");
+    const out = mkdtempSync(join(tmpdir(), "chavi-reimport-"));
+    expect(chavi("import", "vial", "--out", out, definition, saved).status).toBe(0);
+    const layoutFile = join(out, "lumberjack.layout.json");
+    const keymapFile = join(out, "lumberjack-keymap.keymap.json");
+    const owners = handEdit(read(layoutFile) as LayoutInput, read(keymapFile) as KeymapInput);
+    write(layoutFile, owners.layout);
+    write(keymapFile, owners.keymap);
+    const vil = read(saved) as { layout: string[][][] };
+    vil.layout[0]![0]![1] = "KC_EXLM";
+    const changed = writeDocument("lumberjack-changed.vil", vil);
+    const again = importVial({ definition: read(definition), keymap: vil }, { previous: owners });
+    if (!again.ok) throw new Error("expected the Lumberjack to re-import");
+    const { status, stderr } = chavi("import", "vial", "--out", out, definition, changed);
+    expect(status).toBe(0);
+    expect(stderr).toContain("keymap#/layers/0/bindings/1  warning  binding-replaced  ");
+    expect(read(layoutFile)).toEqual(again.layout);
+    expect(read(keymapFile)).toEqual(again.keymap);
+    expect(read(keymapFile)).toMatchObject({
+      name: "Daily",
+      roles: [{ id: "edge", label: "Edge keys" }],
+    });
   });
 });
 
