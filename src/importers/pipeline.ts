@@ -5,11 +5,13 @@ import type { Issue } from "../issues.ts";
 import type { KeymapInput, LayoutInput } from "../types.ts";
 import { layerId, readBindings, type SourceLayer, type TapDance } from "./bindings.ts";
 import { buildKeys, type PlacementRule } from "./build.ts";
-import { validateDocuments, writeDocuments, type ImportIds } from "./documents.ts";
+import { writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
 import { splitHalves } from "./halves.ts";
 import type { KeycodeTable, KeyLabel, Labels } from "./keycodes.ts";
+import { mergeWith, type Previous } from "./merge.ts";
 import { prune } from "./prune.ts";
+import { steps } from "../migrate.ts";
 
 /**
  * What a reader makes of a firmware's files: the board's name, its KLE rows,
@@ -45,6 +47,17 @@ export interface ImporterOptions {
    * board is one piece, as Halves are never guessed.
    */
   split?: boolean;
+  /**
+   * An earlier import of the board, the Layout, the Keymap or both, as the
+   * owner has edited them since, in any format version. Their ids win over
+   * the ones made up and over `id`. The Keymap's name and Roles, each
+   * Layer's id and name, and each Key's id by its place carry forward, and
+   * so does each Binding whose firmware code is still the one at its place.
+   * Elsewhere the fresh import's Binding wins, with a `binding-replaced`
+   * warning where the two differ. `merge` in `chavi-viz/importers/shared`
+   * does the same to documents already imported.
+   */
+  previous?: Previous;
 }
 
 /** What one Importer brings to the shared stages, and the caller's ids. */
@@ -58,6 +71,8 @@ export interface ImporterRules {
   labels?: Labels | undefined;
   /** Whether to split the board into Halves by matrix row. */
   split?: boolean | undefined;
+  /** An earlier import to carry the owner's edits from. */
+  previous?: Previous | undefined;
 }
 
 /**
@@ -104,7 +119,11 @@ export function importBoard(
   const layers = prune(
     bindings.layers.map((bindings, place) => ({ id: layerId(place), bindings })),
   );
-  const { layout, keymap } = writeDocuments({ name: board.name, keys, layers }, rules.ids);
-  issues.push(...validateDocuments(layout, keymap));
-  return failed() ? { ok: false, issues } : { ok: true, layout, keymap, issues };
+  const fresh = writeDocuments({ name: board.name, keys, layers }, rules.ids);
+  // With no previous import, Merge leaves the documents as written and validates them.
+  const merged = mergeWith(rules.previous ?? {}, fresh, steps);
+  issues.push(...merged.issues);
+  return failed() || !merged.ok
+    ? { ok: false, issues }
+    : { ok: true, layout: merged.layout, keymap: merged.keymap, issues };
 }

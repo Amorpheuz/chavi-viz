@@ -1,11 +1,37 @@
 // What every Importer shares that a caller can use on its own: renaming an
-// imported Keymap's Labels.
+// imported Keymap's Labels, and laying a fresh import over an earlier one.
 import { isFields } from "../fields.ts";
+import { steps } from "../migrate.ts";
 import type { BindingInput, KeymapInput, TapHoldBinding } from "../types.ts";
 import { ownLabel, translate, type Lookup } from "./bindings.ts";
 import { keycodes, type Labels } from "./keycodes.ts";
+import { mergeWith, type Fresh, type Previous } from "./merge.ts";
+import type { ImportResult } from "./pipeline.ts";
 
 export type { KeyLabel, Labels } from "./keycodes.ts";
+export type { Fresh, Previous } from "./merge.ts";
+export type { ImportResult } from "./pipeline.ts";
+
+/**
+ * A fresh import laid over an earlier one the owner has edited since, as
+ * an Importer's `previous` option does. `previous` is upgraded to the
+ * newest format version first. Its Layout's id and each Key's id by its
+ * place carry forward, and so do its Keymap's id, name and Roles and each
+ * Layer's id and name. A previous Layer stays with the fresh Layer of its
+ * id, the base Layers match, and so do the Layers a Layer action reaches
+ * from a Binding whose code is the same on both sides; the rest match in
+ * order. A Binding carries forward where its code is still the one the
+ * firmware has at its place, its Layer actions naming the Layer that code
+ * reaches. Elsewhere the fresh Binding wins, with a `binding-replaced`
+ * warning wherever the code changed, or wherever a Binding written
+ * without a code showed or did something else. Bindings keyed by Key id
+ * are placed through the previous Layout. The result is validated as an
+ * import's is, and a previous document whose version can't be read is an
+ * error under `/previous/layout` or `/previous/keymap`. It never throws.
+ */
+export function merge(previous: Previous, fresh: Fresh): ImportResult {
+  return mergeWith(previous, fresh, steps);
+}
 
 /**
  * A copy of an imported Keymap with the owner's Labels in place, keyed by

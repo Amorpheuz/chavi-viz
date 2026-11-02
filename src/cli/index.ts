@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The chavi bin: validates, renders and migrates documents in scripts and CI.
 // It is the one part of the package that may use Node's modules.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { parseArgs, type ParseArgsOptionDescriptor } from "node:util";
@@ -12,6 +12,7 @@ import {
   migrate,
   render,
   validate,
+  type DocumentKind,
   type Issue,
   type IssueCode,
   type KeymapInput,
@@ -23,7 +24,7 @@ import { isFields } from "../fields.ts";
 import { readLabel } from "../importers/bindings.ts";
 import { numberHalf, readLines, type HalfLines, type HalfName } from "../lines.ts";
 import { importVial } from "../importers/vial.ts";
-import { importVia, type Labels, type LayoutOptions } from "../importers/via.ts";
+import { importVia, type ImportResult, type Labels, type LayoutOptions } from "../importers/via.ts";
 
 type HeadingLevel = NonNullable<RenderOptions["headingLevel"]>;
 
@@ -310,6 +311,8 @@ function importCommand(args: string[]): number {
     option: { type: "string", multiple: true },
     labels: { type: "string" },
     split: { type: "boolean" },
+    "previous-layout": { type: "string" },
+    "previous-keymap": { type: "string" },
     out: { type: "string" },
   });
   const [format, definitionFile, savedFile, ...rest] = positionals;
@@ -338,13 +341,40 @@ function importCommand(args: string[]): number {
   }
   const labels = values.labels === undefined ? undefined : readLabels(values.labels);
   const importer = format === "via" ? importVia : importVial;
+  const input = { definition: read(definitionFile), keymap: read(savedFile) };
+  const importOptions = {
+    options,
+    ...(labels === undefined ? {} : { labels }),
+    split: values.split === true,
+  };
+  const previousFiles: DocumentFiles = {
+    ...(values["previous-layout"] === undefined ? {} : { layout: values["previous-layout"] }),
+    ...(values["previous-keymap"] === undefined ? {} : { keymap: values["previous-keymap"] }),
+  };
+  // With --out, the files a fresh import would write that are already
+  // there are the previous import, unless one was named, so running the
+  // same command again re-imports in place.
+  const alreadyInOut =
+    values.out === undefined ? {} : alreadyThere(values.out, importer(input, importOptions));
+  for (const kind of documentKinds) {
+    const file = alreadyInOut[kind];
+    if (previousFiles[kind] === undefined && file !== undefined) previousFiles[kind] = file;
+  }
+  const previous = Object.fromEntries(
+    Object.entries(previousFiles).map(([kind, file]) => [kind, read(file)]),
+  );
   const result = importer(
-    { definition: read(definitionFile), keymap: read(savedFile) },
-    { options, ...(labels === undefined ? {} : { labels }), split: values.split === true },
+    input,
+    Object.keys(previous).length === 0 ? importOptions : { ...importOptions, previous },
   );
   // An issue about an input file points into that file; one about a
   // document written is named by its kind.
-  const files = { "/definition": definitionFile, "/keymap": savedFile };
+  const files = {
+    "/definition": definitionFile,
+    "/keymap": savedFile,
+    ...(previousFiles.layout === undefined ? {} : { "/previous/layout": previousFiles.layout }),
+    ...(previousFiles.keymap === undefined ? {} : { "/previous/keymap": previousFiles.keymap }),
+  };
   const issues = result.issues.map(({ document, ...issue }): FileIssue => {
     for (const [prefix, file] of Object.entries(files)) {
       if (document === undefined && issue.path.startsWith(prefix)) {
@@ -361,15 +391,35 @@ function importCommand(args: string[]): number {
     return 0;
   }
   mkdirSync(values.out, { recursive: true });
-  writeFileSync(
-    join(values.out, `${layout.id}.layout.json`),
-    `${JSON.stringify(layout, null, 2)}\n`,
-  );
-  writeFileSync(
-    join(values.out, `${keymap.id}.keymap.json`),
-    `${JSON.stringify(keymap, null, 2)}\n`,
-  );
+  // A file re-imported in place is written back where it was read, even
+  // if the owner has since changed the id inside it.
+  const out = values.out;
+  const written = { layout, keymap };
+  for (const kind of documentKinds) {
+    const readBack = previousFiles[kind] === alreadyInOut[kind] ? alreadyInOut[kind] : undefined;
+    const file = readBack ?? join(out, `${written[kind].id}.${kind}.json`);
+    writeFileSync(file, `${JSON.stringify(written[kind], null, 2)}\n`);
+  }
   return 0;
+}
+
+const documentKinds: readonly DocumentKind[] = ["layout", "keymap"];
+
+/** A file for either kind of document, or both. */
+type DocumentFiles = Partial<Record<DocumentKind, string>>;
+
+/**
+ * The files in `out` that a fresh import would write, `<id>.layout.json`
+ * and `<id>.keymap.json`, that are already there.
+ */
+function alreadyThere(out: string, fresh: ImportResult): DocumentFiles {
+  if (!fresh.ok) return {};
+  const found: DocumentFiles = {};
+  for (const kind of documentKinds) {
+    const file = join(out, `${fresh[kind].id}.${kind}.json`);
+    if (existsSync(file)) found[kind] = file;
+  }
+  return found;
 }
 
 /** An owner's Labels file: keycodes to Labels, each text or `{ label, name? }`. */
@@ -538,8 +588,21 @@ Options:
   --split                Split the board into Halves by matrix row: the first
                          half of the rows is the left Half. It fails when
                          those rows don't sit wholly left of the rest
+  --previous-layout <file>
+  --previous-keymap <file>
+                         An earlier import you've edited since. The ids
+                         you gave the Layout, its Keys and the Keymap, the
+                         Keymap's name and Roles, each Layer's id and name,
+                         and each Binding whose keycode the saved keymap
+                         still has are kept. Where the keycode changed, the
+                         fresh Binding wins, with a binding-replaced warning
   --out <dir>            Write <layout-id>.layout.json and
-                         <keymap-id>.keymap.json into the folder instead
+                         <keymap-id>.keymap.json into the folder instead.
+                         Files already there with those names are the
+                         earlier import, unless --previous-layout or
+                         --previous-keymap names one, and are written back
+                         in place, so running the same command again
+                         re-imports without losing your edits
 ${reportingHelp}
 
 ${exitStatus}`,
