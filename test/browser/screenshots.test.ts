@@ -121,8 +121,16 @@ function long(): [LayoutInput, KeymapInput] {
 
 const scrollTo = (where: "start" | "middle" | "end") => async (root: HTMLElement) => {
   const layer = root.querySelector<HTMLElement>(".chavi-layer")!;
-  const most = layer.scrollWidth - layer.clientWidth;
+  // A right-to-left Layer scrolls from 0 towards negative offsets.
+  const most = (layer.scrollWidth - layer.clientWidth) * (root.dir === "rtl" ? -1 : 1);
   layer.scrollLeft = where === "start" ? 0 : where === "middle" ? most / 2 : most;
+  // The cue follows a scroll timeline, which takes effect on the next frames.
+  for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
+};
+
+const rightToLeft = (where: "start" | "middle" | "end") => async (root: HTMLElement) => {
+  root.dir = "rtl";
+  await scrollTo(where)(root);
 };
 
 describe.each(Object.entries(schemes))("on a %s page", (scheme, style) => {
@@ -165,6 +173,7 @@ describe.each(Object.entries(schemes))("on a %s page", (scheme, style) => {
     async (where) => {
       await page.viewport(360, 400);
       await shoot(`scroll-${where}-${scheme}`, render(...long()), style, scrollTo(where));
+      await shoot(`scroll-rtl-${where}-${scheme}`, render(...long()), style, rightToLeft(where));
     },
   );
 });
@@ -179,6 +188,8 @@ describe("under forced colours", () => {
       await shoot("forced-numpad-nav", bodyOf(goldenNumpadNav), "", chooseLayer("fn"));
       await shoot("forced-iso", bodyOf(goldenIso), "");
       await shoot("forced-twin", bodyOf(goldenTwin), "");
+      await page.viewport(360, 400);
+      await shoot("forced-scroll-middle", render(...long()), "", scrollTo("middle"));
     } finally {
       await commands.emulateForcedColors(false);
     }

@@ -731,12 +731,67 @@ describe("settings", () => {
 });
 
 describe("the scroll cue", () => {
-  test("shades the Layer's edges under covers that scroll with the board", async () => {
-    await page.viewport(320, 640);
-    const layer = mount(render(...row(16, (tap) => tap, 0))).querySelector(".chavi-layer")!;
+  const scrolls = CSS.supports("animation-timeline: scroll()");
+
+  /** The width of each edge's shade once the Layer has scrolled to `at`, as a share of its scroll. */
+  async function shades(layer: HTMLElement, at: number): Promise<[string, string]> {
+    layer.scrollLeft = (layer.scrollWidth - layer.clientWidth) * at;
+    // A scroll timeline takes effect on the next frames.
+    for (let frame = 0; frame < 3; frame += 1) {
+      await new Promise(requestAnimationFrame);
+    }
     const style = getComputedStyle(layer);
-    expect(style.backgroundAttachment).toBe("local, local, scroll, scroll");
-    expect(style.backgroundImage).toContain(serialised("Canvas"));
+    return [
+      style.getPropertyValue("--_chavi-cue-start").trim(),
+      style.getPropertyValue("--_chavi-cue-end").trim(),
+    ];
+  }
+
+  const longRow = () => render(...row(16, (tap) => tap, 0));
+
+  test.runIf(scrolls)("shades only an edge with more to scroll", async () => {
+    await page.viewport(320, 640);
+    const layer = mount(longRow()).querySelector<HTMLElement>(".chavi-layer")!;
+    expect(await shades(layer, 0)).toEqual(["0px", "16px"]);
+    expect(await shades(layer, 0.5)).toEqual(["16px", "16px"]);
+    expect(await shades(layer, 1)).toEqual(["16px", "0px"]);
+  });
+
+  test.runIf(scrolls)("reaches its full width within a rem of scrolling", async () => {
+    await page.viewport(320, 640);
+    const layer = mount(longRow()).querySelector<HTMLElement>(".chavi-layer")!;
+    layer.scrollLeft = 8;
+    const [start] = await shades(layer, 8 / (layer.scrollWidth - layer.clientWidth));
+    expect(Number.parseFloat(start)).toBeCloseTo(8, 0);
+  });
+
+  test.runIf(scrolls)("draws nothing on a board that fits", async () => {
+    const layer = mount(render(numpad.layout, numpad.keymap)).querySelector<HTMLElement>(
+      ".chavi-layer",
+    )!;
+    expect(await shades(layer, 0)).toEqual(["0px", "0px"]);
+  });
+
+  test.runIf(scrolls)("starts from the right on a page written right to left", async () => {
+    await page.viewport(320, 640);
+    mount(longRow());
+    document.querySelector("main")!.dir = "rtl";
+    const layer = document.querySelector<HTMLElement>(".chavi-layer")!;
+    const style = getComputedStyle(layer);
+    // The start shade, the first layer, sits at the right.
+    expect(splitAtTopLevel(style.backgroundPositionX, ",")[0]!.trim()).toBe("100%");
+    expect(splitAtTopLevel(style.backgroundImage, ",")[0]).toContain("to left");
+  });
+
+  test("needs no ground colour, so it never paints the page's ground", () => {
+    const layer = mount(longRow()).querySelector<HTMLElement>(".chavi-layer")!;
+    expect(getComputedStyle(layer).backgroundImage).not.toContain(serialised("Canvas"));
+    expect(value(getComputedStyle(layer).backgroundColor)).toBe(TRANSPARENT);
+  });
+
+  test.skipIf(scrolls)("is left out where scroll timelines aren't supported", () => {
+    const layer = mount(longRow()).querySelector<HTMLElement>(".chavi-layer")!;
+    expect(getComputedStyle(layer).backgroundImage).toBe("none");
   });
 });
 
@@ -846,6 +901,15 @@ describe("under forced colours", () => {
     expect(style.forcedColorAdjust).toBe("none");
     expect(value(style.color)).toBe(computed("Canvas"));
     expect(value(getComputedStyle(key).backgroundColor)).toBe(computed("CanvasText"));
+  });
+
+  test("the scroll cue draws in the user's colours, and the board inside is forced as usual", () => {
+    const layer = mount(render(numpad.layout, numpad.keymap)).querySelector<HTMLElement>(
+      ".chavi-layer",
+    )!;
+    expect(getComputedStyle(layer).forcedColorAdjust).toBe("none");
+    expect(getComputedStyle(layer.querySelector(".chavi-board")!).forcedColorAdjust).toBe("auto");
+    expect(getComputedStyle(layer.querySelector(".chavi-key")!).forcedColorAdjust).toBe("auto");
   });
 
   test("the current tab stays visible", () => {
