@@ -9,8 +9,8 @@
  *
  * Settings, each a custom property a page may set on any ancestor:
  *   --chavi-paper     the page's ground (Canvas). A page whose ground isn't
- *                     Canvas sets it, or Labels on solid ink and Keys of two
- *                     rectangles draw in the wrong ground.
+ *                     Canvas sets it, or Labels on solid ink and two-rectangle
+ *                     Keys draw in the wrong ground.
  *   --chavi-line      the ink of Key and tab edges (55% of the page's ink)
  *   --chavi-font      the font stack (the platform's UI face, then the symbol
  *                     faces each OS ships)
@@ -140,11 +140,13 @@
 @supports (animation-timeline: scroll()) {
   .chavi-layer {
     --_chavi-cue-ink: color-mix(in srgb, currentColor 22%, transparent);
+    --_chavi-cue-from: left;
+    --_chavi-cue-to: right;
     background:
-      linear-gradient(to right, var(--_chavi-cue-ink), transparent) left / var(--_chavi-cue-start)
-        100% no-repeat,
-      linear-gradient(to left, var(--_chavi-cue-ink), transparent) right / var(--_chavi-cue-end)
-        100% no-repeat;
+      linear-gradient(to var(--_chavi-cue-to), var(--_chavi-cue-ink), transparent)
+        var(--_chavi-cue-from) / var(--_chavi-cue-start) 100% no-repeat,
+      linear-gradient(to var(--_chavi-cue-from), var(--_chavi-cue-ink), transparent)
+        var(--_chavi-cue-to) / var(--_chavi-cue-end) 100% no-repeat;
     animation:
       chavi-cue-start linear both,
       chavi-cue-end linear both;
@@ -152,15 +154,23 @@
     animation-range:
       0 1rem,
       calc(100% - 1rem) 100%;
+    /*
+     * The cue moves only as the reader scrolls, so a page's reduced-motion
+     * reset that pauses or offsets every animation would only leave it
+     * showing the wrong edge. A reset to animation: none still removes it.
+     */
+    animation-delay: 0s !important;
+    animation-play-state: running !important;
   }
 
-  /* A right-to-left Layer starts scrolling from its right edge. */
+  /*
+   * A right-to-left Layer starts scrolling from its right edge. Its
+   * direction comes from the dir attribute, as :dir() reads it; a page that
+   * sets only CSS direction gets the cue mirrored.
+   */
   .chavi-layer:dir(rtl) {
-    background:
-      linear-gradient(to left, var(--_chavi-cue-ink), transparent) right / var(--_chavi-cue-start)
-        100% no-repeat,
-      linear-gradient(to right, var(--_chavi-cue-ink), transparent) left / var(--_chavi-cue-end)
-        100% no-repeat;
+    --_chavi-cue-from: right;
+    --_chavi-cue-to: left;
   }
 }
 
@@ -523,11 +533,16 @@
 @media (forced-colors: active) {
   /*
    * Forced colours drop the cue's gradients, so the Layer opts out and draws
-   * them in the user's text colour. Everything inside it is forced as usual.
+   * them in the user's text colour. Opted out, it would keep the page's own
+   * colours too, so it sets its ink, and so its focus outline, to the user's.
+   * Everything inside it is forced as usual.
    */
   .chavi-layer {
     --_chavi-cue-ink: color-mix(in srgb, CanvasText 45%, transparent);
     forced-color-adjust: none;
+    color: CanvasText;
+    background-color: transparent;
+    scrollbar-color: auto;
   }
 
   .chavi-layer > * {

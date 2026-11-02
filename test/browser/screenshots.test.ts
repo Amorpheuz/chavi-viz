@@ -10,6 +10,7 @@ import { commands, page, server, userEvent } from "vite-plus/test/browser";
 import baseCss from "../../src/base.css?raw";
 import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import themeCss from "../../src/theme.css?raw";
+import { nextFrames } from "./frames.ts";
 import goldenDilemmaMax from "../golden/dilemma-max.html?raw";
 import goldenIso from "../golden/iso.html?raw";
 import goldenNumpadHolds from "../golden/numpad-holds.html?raw";
@@ -124,8 +125,7 @@ const scrollTo = (where: "start" | "middle" | "end") => async (root: HTMLElement
   // A right-to-left Layer scrolls from 0 towards negative offsets.
   const most = (layer.scrollWidth - layer.clientWidth) * (root.dir === "rtl" ? -1 : 1);
   layer.scrollLeft = where === "start" ? 0 : where === "middle" ? most / 2 : most;
-  // The cue follows a scroll timeline, which takes effect on the next frames.
-  for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
+  await nextFrames();
 };
 
 const rightToLeft = (where: "start" | "middle" | "end") => async (root: HTMLElement) => {
