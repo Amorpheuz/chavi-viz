@@ -7,18 +7,18 @@
 // near-identical coordinates, so this script writes it and the theme keeps
 // the result between two marker comments.
 //
-//   node scripts/gen-two-rectangles.mjs           rewrite the section in src/theme.css
-//   node scripts/gen-two-rectangles.mjs --check   exit 1 if the section is out of date
-//   node scripts/gen-two-rectangles.mjs <path>    work on another copy of the theme
+//   vpx scripts/gen-two-rectangles.mjs           rewrite the section in src/theme.css
+//   vpx scripts/gen-two-rectangles.mjs --check   exit 1 if the section is out of date
+//   vpx scripts/gen-two-rectangles.mjs <path>    work on another copy of the theme
 //
 // A test can import twoRectanglesCss() and section() and compare them with sameCss().
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const BEGIN =
+const BEGIN =
   "/* Two-rectangle Keys: written by scripts/gen-two-rectangles.mjs. Edit the script, not this. */";
-export const END = "/* End of two-rectangle Keys. */";
+const END = "/* End of two-rectangle Keys. */";
 
 const KEY = '.chavi-key[data-shape="two-rectangles"]';
 
@@ -30,47 +30,47 @@ const CHORDS = 2;
 // a concave one and a convex one (a step), or collapses to one convex corner.
 // in: the direction the outline runs into the quadrant's convex corners;
 // out: the direction it runs out of them. The concave corner swaps the two.
-// Each vertex is named by its x and y: X0, Y0, X1, Y1 are the holding box's
+// Each vertex is named by its x and y: box-x0, box-y0, box-x1 and box-y1 are the holding box's
 // sides, and the rest are the ends of the sides that meet in a step.
 const QUADRANTS = [
   {
     q: "tl",
     in: [0, -1],
     out: [1, 0],
-    v: [
-      ["X0", "tl-y"],
+    vertices: [
+      ["box-x0", "tl-y"],
       ["tl-x", "tl-y"],
-      ["tl-x", "Y0"],
+      ["tl-x", "box-y0"],
     ],
   },
   {
     q: "tr",
     in: [1, 0],
     out: [0, 1],
-    v: [
-      ["tr-x", "Y0"],
+    vertices: [
+      ["tr-x", "box-y0"],
       ["tr-x", "tr-y"],
-      ["X1", "tr-y"],
+      ["box-x1", "tr-y"],
     ],
   },
   {
     q: "br",
     in: [0, 1],
     out: [-1, 0],
-    v: [
-      ["X1", "br-y"],
+    vertices: [
+      ["box-x1", "br-y"],
       ["br-x", "br-y"],
-      ["br-x", "Y1"],
+      ["br-x", "box-y1"],
     ],
   },
   {
     q: "bl",
     in: [-1, 0],
     out: [0, -1],
-    v: [
-      ["bl-x", "Y1"],
+    vertices: [
+      ["bl-x", "box-y1"],
       ["bl-x", "bl-y"],
-      ["X0", "bl-y"],
+      ["box-x0", "bl-y"],
     ],
   },
 ];
@@ -78,21 +78,24 @@ const QUADRANTS = [
 // +1 for a coordinate on a left or top side, which an inset moves right or
 // down; -1 for one on a right or bottom side.
 const SIDE = {
-  X0: 1,
-  Y0: 1,
+  "box-x0": 1,
+  "box-y0": 1,
   "tl-x": 1,
   "tl-y": 1,
   "tr-y": 1,
   "bl-x": 1,
-  X1: -1,
-  Y1: -1,
+  "box-x1": -1,
+  "box-y1": -1,
   "tr-x": -1,
   "br-y": -1,
   "br-x": -1,
   "bl-y": -1,
 };
 
-const v = (name) => `var(--_chavi-${name})`;
+// 0 for a direction across, along x; 1 for one down, along y.
+const axisOf = (dir) => (dir[0] !== 0 ? 0 : 1);
+
+const prop = (name) => `var(--_chavi-${name})`;
 const num = (x) => {
   const r = +x.toFixed(4);
   return Object.is(r, -0) ? 0 : r;
@@ -100,8 +103,8 @@ const num = (x) => {
 
 // A coordinate of outline k, which is inset by --_chavi-inset-k.
 function at(name, k) {
-  if (name === "X0" || name === "Y0") return v(`inset-${k}`);
-  return `${v(name)} ${SIDE[name] > 0 ? "+" : "-"} ${v(`inset-${k}`)}`;
+  if (name === "box-x0" || name === "box-y0") return prop(`inset-${k}`);
+  return `${prop(name)} ${SIDE[name] > 0 ? "+" : "-"} ${prop(`inset-${k}`)}`;
 }
 // " + expr * c", dropped when c is 0.
 function plus(c, expr) {
@@ -115,17 +118,17 @@ const calc = (base, terms) =>
 
 // Radii of outline k: a convex corner's, and in each quadrant the step's
 // convex and concave corners', which are 0 where the quadrant collapses.
-const convex = (k) => v(`round-${k}`);
-const stepConvex = (q, k) => v(`round-${k}-${q}`);
-const stepConcave = (q, k) => v(`hollow-${k}-${q}`);
+const convex = (k) => prop(`round-${k}`);
+const stepConvex = (q, k) => prop(`round-${k}-${q}`);
+const stepConcave = (q, k) => prop(`hollow-${k}-${q}`);
 
 // The points of one quadrant's corners for polygon(). A corner at V with
 // radius r, entered along a and left along b, runs V + r(a(sin t - 1) +
 // b(1 - cos t)) for t from 0 to 90 degrees. Where the quadrant collapses, its
 // step corners shrink to a point at the start of the one convex corner left.
-function polygonQuadrant({ q, in: a, out: b, v: vs }, k) {
+function polygonQuadrant({ q, in: a, out: b, vertices: vs }, k) {
   const ts = Array.from({ length: CHORDS + 1 }, (_, j) => ((Math.PI / 2) * j) / CHORDS);
-  const ai = a[0] !== 0 ? 0 : 1; // the axis the outline enters along
+  const ai = axisOf(a); // the axis the outline enters along
   const bi = 1 - ai;
   const point = (vertex, alongA, alongB) => {
     const p = [];
@@ -165,7 +168,7 @@ function polygonQuadrant({ q, in: a, out: b, v: vs }, k) {
 
 // Each outline starts and ends halfway down its left side, so the bridge
 // between two outlines is one straight line, drawn there and back.
-const start = (k) => `${v(`inset-${k}`)} ${v("mid")}`;
+const start = (k) => `${prop(`inset-${k}`)} ${prop("mid")}`;
 
 function polygonOutline(k) {
   return [start(k), ...QUADRANTS.flatMap((quadrant) => polygonQuadrant(quadrant, k)), start(k)];
@@ -174,8 +177,8 @@ function polygonOutline(k) {
 // The same outline as shape() commands after its first point, with true arcs.
 function shapeOutline(k) {
   const cmds = [];
-  for (const { q, in: a, out: b, v: vs } of QUADRANTS) {
-    const ai = a[0] !== 0 ? 0 : 1;
+  for (const { q, in: a, out: b, vertices: vs } of QUADRANTS) {
+    const ai = axisOf(a);
     const bi = 1 - ai;
     const line = (axis) => (axis === 0 ? "hline to" : "vline to");
     const by = (r) =>
@@ -189,11 +192,12 @@ function shapeOutline(k) {
     cmds.push(`${line(ai)} ${calc(at(vs[2][ai], k), plus(-a[ai], convex(k)))}`);
     cmds.push(`arc by ${by(convex(k))} of ${convex(k)} cw`);
   }
-  cmds.push(`vline to ${v("mid")}`, "close");
+  cmds.push(`vline to ${prop("mid")}`, "close");
   return cmds;
 }
 
-function radii(k, indent = "  ") {
+function radii(k) {
+  const indent = "  ";
   const lines = [
     `${indent}--_chavi-round-${k}: max(0px, var(--_chavi-radius) - var(--_chavi-inset-${k}));`,
   ];
@@ -215,9 +219,9 @@ const list = (items, indent) => items.map((item) => `\n${indent}${item}`).join("
 // a vertex's side leaves it along the quadrant's out direction from its outer
 // corners and along its in direction from its concave one.
 function dashSides() {
-  const O = (name) => (name === "X0" || name === "Y0" ? "0px" : v(name));
+  const coordinate = (name) => (name === "box-x0" || name === "box-y0" ? "0px" : prop(name));
   const vertices = [];
-  for (const { q, in: a, out: b, v: vs } of QUADRANTS) {
+  for (const { q, in: a, out: b, vertices: vs } of QUADRANTS) {
     [b, a, b].forEach((dir, i) => vertices.push({ vertex: vs[i], id: `${q}${i + 1}`, dir }));
   }
   // A collapsed quadrant's three vertices meet at its one convex corner, so
@@ -232,7 +236,7 @@ function dashSides() {
   }));
   const sides = vertices.map((from, i) => {
     const to = vertices[(i + 1) % vertices.length];
-    const axis = from.dir[0] !== 0 ? 0 : 1;
+    const axis = axisOf(from.dir);
     const [lo, hi] = from.dir[axis] > 0 ? [from.id, to.id] : [to.id, from.id];
     return { n: i + 1, axis, lo, hi, across: from.vertex[1 - axis] };
   });
@@ -242,14 +246,14 @@ function dashSides() {
   const bounds = [];
   for (const c of corners) {
     c.vertex.forEach((name, axis) => {
-      bounds.push([`${c.id}-${xy[axis]}0`, `${O(name)} - var(--_chavi-corner-${c.id})`]);
-      bounds.push([`${c.id}-${xy[axis]}1`, `${O(name)} + var(--_chavi-corner-${c.id})`]);
+      bounds.push([`${c.id}-${xy[axis]}0`, `${coordinate(name)} - var(--_chavi-corner-${c.id})`]);
+      bounds.push([`${c.id}-${xy[axis]}1`, `${coordinate(name)} + var(--_chavi-corner-${c.id})`]);
     });
   }
   for (const s of sides) {
     // A px to spare either side, so a band put on whole px still covers the edge.
-    bounds.push([`band-${s.n}-0`, `${O(s.across)} - var(--_chavi-edge-w) - 1px`]);
-    bounds.push([`band-${s.n}-1`, `${O(s.across)} + var(--_chavi-edge-w) + 1px`]);
+    bounds.push([`band-${s.n}-0`, `${coordinate(s.across)} - var(--_chavi-edge-w) - 1px`]);
+    bounds.push([`band-${s.n}-1`, `${coordinate(s.across)} + var(--_chavi-edge-w) + 1px`]);
   }
 
   const props = [];
@@ -361,8 +365,8 @@ ${KEY} {
    * sides, then where each quadrant's sides end. A right or bottom side stops
    * a gap short, as a Key's box does.
    */
-  --_chavi-X1: calc((var(--_chavi-right) - var(--_chavi-left)) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
-  --_chavi-Y1: calc((var(--_chavi-bottom) - var(--_chavi-top)) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
+  --_chavi-box-x1: calc((var(--_chavi-right) - var(--_chavi-left)) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
+  --_chavi-box-y1: calc((var(--_chavi-bottom) - var(--_chavi-top)) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
   --_chavi-tl-x: calc(((1 - var(--_chavi-own-tl-top)) * var(--chavi-x2) - var(--_chavi-left)) * var(--chavi-u));
   --_chavi-tl-y: calc(((1 - var(--_chavi-own-tl-left)) * var(--chavi-y2) - var(--_chavi-top)) * var(--chavi-u));
   --_chavi-tr-x: calc((var(--_chavi-own-tr-top) * var(--chavi-w) + (1 - var(--_chavi-own-tr-top)) * (var(--chavi-x2) + var(--chavi-w2)) - var(--_chavi-left)) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
@@ -388,11 +392,14 @@ ${KEY}::after {
   left: calc(var(--_chavi-left) * var(--chavi-u));
   z-index: -1;
   box-sizing: border-box;
-  width: var(--_chavi-X1);
-  height: var(--_chavi-Y1);
+  width: var(--_chavi-box-x1);
+  height: var(--_chavi-box-y1);
   border: 0;
   border-radius: 0;
-  pointer-events: none;
+  /*
+   * A clip limits where the pointer hits as well as what is drawn, so the
+   * pointer finds the Key anywhere inside its outline and nowhere outside.
+   */
   /* Outline 0 is the shape's own; outline 1 is inset by the edge's width. */
   --_chavi-inset-0: 0px;
   --_chavi-inset-1: var(--_chavi-edge, 1px);
@@ -402,12 +409,15 @@ ${radii(1)}
   --_chavi-outline-1:${list(polygonOutline(1), "    ")};
 }
 
-/* The fill, its notch and its hatch placed from the Key's own corner, as on any Key. */
+/*
+ * The fill, its hatch tiles placed from the Key's own corner as on any Key,
+ * and its notch at the outline's top-right: the right end of its top side.
+ */
 ${KEY}::before {
   background-color: color-mix(in srgb, currentColor var(--_chavi-fill, 0%), transparent);
   background-image: var(--_chavi-notch, none), var(--_chavi-hatch, none);
   background-position:
-    calc((var(--chavi-w) - var(--_chavi-left)) * var(--chavi-u) - var(--chavi-gap, 0.25rem) - var(--_chavi-notch-size)) calc(var(--_chavi-top) * var(--chavi-u) * -1),
+    calc(var(--_chavi-tr-x) - var(--_chavi-notch-size)) 0px,
     calc(var(--_chavi-left) * var(--chavi-u) * -1) calc(var(--_chavi-top) * var(--chavi-u) * -1);
   background-size:
     var(--_chavi-notch-size) var(--_chavi-notch-size),
@@ -486,7 +496,8 @@ ${dash.fitted.join("\n")}
 
 /*
  * Forced colours would draw the edge's background in the ground, so the edge
- * opts out and draws in the user's text colour. Slot 1's double edge is the
+ * opts out and draws in the user's text colour, a none Key's too, as a 1u
+ * none Key keeps its forced outline. Slot 1's double edge is the
  * edge's outer third, and its inner third drawn by the fill, which forced
  * colours leave empty.
  */
@@ -494,10 +505,6 @@ ${dash.fitted.join("\n")}
   ${KEY}::after {
     forced-color-adjust: none;
     background: CanvasText;
-  }
-
-  ${KEY}[data-binding="none"]::after {
-    background: transparent;
   }
 
   ${KEY}[data-role-slot="1"]::after {
@@ -536,7 +543,7 @@ export const sameCss = (a, b) => a.replace(/\s+/g, "") === b.replace(/\s+/g, "")
 
 // The theme with its two-rectangle section rewritten, or unchanged when the
 // section only differs in how the formatter wrapped it.
-export function splice(theme) {
+function splice(theme) {
   const old = section(theme);
   const next = twoRectanglesCss();
   return sameCss(old, next) ? theme : theme.replace(old, () => next);
@@ -553,7 +560,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (check) {
     if (next !== theme) {
       console.error(`${path}: the two-rectangle section is out of date.`);
-      console.error("Run node scripts/gen-two-rectangles.mjs, then vp fmt.");
+      console.error("Run vpx scripts/gen-two-rectangles.mjs, then vp fmt.");
       process.exit(1);
     }
   } else if (next !== theme) {

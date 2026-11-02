@@ -6,6 +6,7 @@ import "../../src/theme.css";
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { commands, page, server, userEvent } from "vite-plus/test/browser";
 
+import baseCss from "../../src/base.css?raw";
 import themeCss from "../../src/theme.css?raw";
 import { render, type BindingInput, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { iso, numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
@@ -509,6 +510,82 @@ describe("an ISO Enter", () => {
     expect(value(edge.backgroundColor)).toBe(TRANSPARENT);
   });
 
+  test("its outline is the union of its two rectangles, on the screen", async () => {
+    // Solid ink on white, slot 2: inside the shape reads dark, outside it light.
+    const layout: LayoutInput = {
+      kind: "layout",
+      version: 1,
+      id: "shapes",
+      keys: [
+        { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, w2: 1.5, h2: 1 },
+        { x: 2.75, y: 0, w: 1.5, h: 2, x2: -0.75, y2: 1, w2: 2.25, h2: 1 },
+      ],
+    };
+    const keymap: KeymapInput = {
+      kind: "keymap",
+      version: 1,
+      id: "shapes-main",
+      layout: "shapes",
+      roles: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
+      ],
+      layers: [{ id: "base", bindings: layout.keys.map(() => ({ tap: "", role: "b" })) }],
+    };
+    const html = `<!doctype html><meta charset="utf-8"><style>${baseCss}</style><style>${themeCss}</style><main style="background: #fff; color: #000; padding: 20px">${render(layout, keymap)}</main>`;
+    const u = 48;
+    // Each point in key units from the Key's own corner, and whether it lies in the shape.
+    const probes: [string, number, number, boolean][] = [
+      ["ISO Enter: the Key's own rectangle", 0.6, 1.5, true],
+      ["ISO Enter: the upper part's overhang", -0.12, 0.5, true],
+      ["ISO Enter: the corner under the overhang", -0.12, 1.5, false],
+      ["big-ass Enter: the Key's own rectangle", 0.75, 0.5, true],
+      ["big-ass Enter: the lower part's overhang", -0.4, 1.5, true],
+      ["big-ass Enter: the corner over the overhang", -0.4, 0.5, false],
+    ];
+    const iso = probes.slice(0, 3).map(([, x, y]) => [x * u - 2, y * u - 2] as [number, number]);
+    const bae = probes.slice(3).map(([, x, y]) => [x * u - 2, y * u - 2] as [number, number]);
+    const read = async (nth: number, points: [number, number][]) =>
+      commands.colorsAt(html, `.chavi-key >> nth=${nth}`, points);
+    const seen = [...(await read(0, iso)), ...(await read(1, bae))];
+    probes.forEach(([at, , , inside], i) => {
+      const [r = 0] = seen[i]!;
+      expect(r < 128, at).toBe(inside);
+    });
+  });
+
+  test("its second rectangle is part of the Key, for the pointer", () => {
+    const board = mount(render(...isoWithEnterIn(null)));
+    const key = box(enterIn(board));
+    // The middle of the upper part's quarter-unit overhang, left of the Key's own rectangle.
+    expect(document.elementFromPoint(key.left - 6, key.top + 22)).toBe(enterIn(board));
+  });
+
+  test("slot 6's notch sits at the outline's top-right, where the Key lies inside its second rectangle", () => {
+    const layout: LayoutInput = {
+      kind: "layout",
+      version: 1,
+      id: "inside",
+      keys: [{ x: 0.5, y: 0.5, w: 1, h: 1, x2: -0.5, y2: -0.5, w2: 2, h2: 2 }],
+    };
+    const keymap: KeymapInput = {
+      kind: "keymap",
+      version: 1,
+      id: "inside-main",
+      layout: "inside",
+      roles: Array.from({ length: 6 }, (_, i) => ({ id: `r${i + 1}`, label: `Role ${i + 1}` })),
+      layers: [{ id: "base", bindings: [{ tap: "A", role: "r6" }] }],
+    };
+    const { fill } = drawn(enterIn(mount(render(layout, keymap))));
+    const layer = (list: string) => splitAtTopLevel(list, ",")[0]!.trim();
+    // The holding box is 2 units wide: its right edge less the gap, less the notch.
+    expect(Number.parseFloat(layer(fill.backgroundPositionX))).toBeCloseTo(
+      2 * 48 - 4 - 0.22 * 48,
+      1,
+    );
+    expect(Number.parseFloat(layer(fill.backgroundPositionY))).toBe(0);
+  });
+
   test("it does not clip its drawing away", () => {
     expect(getComputedStyle(enterIn(mount(render(...isoWithEnterIn(null))))).overflow).toBe(
       "visible",
@@ -915,6 +992,15 @@ describe("under forced colours", () => {
       marks.set(`slot ${slot}`, keptOnKey(enterIn(mount(render(...isoWithEnterIn(slot))))));
     }
     expectDistinct(marks, plain);
+  });
+
+  test("a none ISO Enter keeps its outline, as a 1u none Key does", async () => {
+    const [layout, keymap] = isoWithEnterIn(null);
+    keymap.layers.push({ id: "up", bindings: layout.keys.map(() => ({ none: true })) });
+    const board = mount(render(layout, keymap));
+    await choose(board, "up");
+    const edge = edgeOf(enterIn(board.querySelector('.chavi-layer[data-layer="up"]')!));
+    expect(value(edge.backgroundColor)).toBe(computed("CanvasText"));
   });
 
   test("an ISO Enter's edge stays drawn, in the user's text colour", () => {

@@ -3,7 +3,12 @@ import { builtinModules, createRequire } from "node:module";
 import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
 
-import { emulateForcedColors, screenshotAtScale, stepWithoutScripts } from "./test/commands.ts";
+import {
+  colorsAt,
+  emulateForcedColors,
+  screenshotAtScale,
+  stepWithoutScripts,
+} from "./test/commands.ts";
 
 // Vite+ pins Vitest exactly. The Playwright provider and the overrides in
 // pnpm-workspace.yaml must match that pin, and an update bot can't know it,
@@ -38,10 +43,10 @@ function assertToolchainMatchesVitePlus(): void {
 }
 assertToolchainMatchesVitePlus();
 
-// The package runs in Workers and browsers as well as Node, so outside the
-// CLI, its test and the packed suite it may not reach for Node's modules or
-// globals. vite.config.ts and scripts/ are exempt too: they are build tooling
-// and only run in Node.
+// The package runs in Workers and browsers as well as Node, so it may not
+// reach for Node's modules or globals. The exceptions are the CLI and its
+// test, the packed suite, the test that reads theme.css from disk, and
+// vite.config.ts and scripts/, which are build tooling and only run in Node.
 const nodeOnlyMessage = "Node-only; the package must stay runtime-neutral.";
 const nodeModules = builtinModules.filter((name) => !name.startsWith("_"));
 const nodeGlobals = [
@@ -149,7 +154,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
-            commands: { emulateForcedColors, screenshotAtScale, stepWithoutScripts },
+            commands: { colorsAt, emulateForcedColors, screenshotAtScale, stepWithoutScripts },
             instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
           },
         },

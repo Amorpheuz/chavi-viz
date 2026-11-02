@@ -11,6 +11,6 @@ test("theme.css's two-rectangle section is what scripts/gen-two-rectangles.mjs w
   const theme = readFileSync(new URL("../../src/theme.css", import.meta.url), "utf8");
   expect(
     sameCss(section(theme), twoRectanglesCss()),
-    "Run node scripts/gen-two-rectangles.mjs, then vp fmt.",
+    "Run vpx scripts/gen-two-rectangles.mjs, then vp fmt.",
   ).toBe(true);
 });

@@ -75,3 +75,48 @@ export const screenshotAtScale: BrowserCommand<
     await scaled.close();
   }
 };
+
+/**
+ * Opens `html` in a fresh page and reads the colour drawn at each point, in
+ * CSS px from the top-left corner of the first element matching `selector`,
+ * as [red, green, blue] from 0 to 255. It reads the screen, so it sees what
+ * clips and masks leave of a shape.
+ */
+export const colorsAt: BrowserCommand<
+  [html: string, selector: string, points: [number, number][]]
+> = async ({ context }, html, selector, points) => {
+  const browser = context.browser();
+  if (browser === null) throw new Error("The test browser has no Browser to open a context in.");
+  const fresh = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const page = await fresh.newPage();
+    await page.setContent(html);
+    const box = await page.locator(selector).first().boundingBox();
+    if (box === null) throw new Error(`Nothing matches ${selector}.`);
+    const shot = await page.screenshot({ type: "png" });
+    return await page.evaluate(
+      async ({ png, origin, at }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const drawing = canvas.getContext("2d")!;
+        drawing.drawImage(image, 0, 0);
+        return at.map(([x, y]) => {
+          const [r = 0, g = 0, b = 0] = drawing.getImageData(
+            Math.round(origin.x + x),
+            Math.round(origin.y + y),
+            1,
+            1,
+          ).data;
+          return [r, g, b];
+        });
+      },
+      { png: shot.toString("base64"), origin: { x: box.x, y: box.y }, at: points },
+    );
+  } finally {
+    await fresh.close();
+  }
+};

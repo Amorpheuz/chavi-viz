@@ -15,6 +15,17 @@ Leave out `vial.json` to write the definition to stdout. A summary of what it fo
 
 The definition belongs to whoever wrote it, usually the board's maker. Check its licence before you share it or commit it anywhere.
 
+## gen-two-rectangles.mjs
+
+Writes the section of `src/theme.css` that draws a Key with a second rectangle, such as an ISO Enter, as one shape. The outline is worked out in CSS from the Key's custom properties, which written by hand would be a few hundred lines of near-identical coordinates. The section sits between two marker comments; edit the script, not the section, then regenerate and format:
+
+```sh
+vpx scripts/gen-two-rectangles.mjs
+vp fmt src/theme.css
+```
+
+`--check` exits 1 when the section is out of date, and a unit test fails the same way.
+
 ## packed-suite.sh
 
 Installs a packed tarball into an empty folder, as a user would, and runs the packed suite there with Node, Bun or Deno. CI runs it on every pull request:
