@@ -5,6 +5,7 @@ import { playwright } from "vite-plus/test/browser-playwright";
 
 import {
   colorsAt,
+  columnAtScale,
   emulateForcedColors,
   screenshotAtScale,
   stepWithoutScripts,
@@ -154,7 +155,13 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
-            commands: { colorsAt, emulateForcedColors, screenshotAtScale, stepWithoutScripts },
+            commands: {
+              colorsAt,
+              columnAtScale,
+              emulateForcedColors,
+              screenshotAtScale,
+              stepWithoutScripts,
+            },
             instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
           },
         },

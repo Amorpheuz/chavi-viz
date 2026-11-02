@@ -101,10 +101,72 @@ const num = (x) => {
   return Object.is(r, -0) ? 0 : r;
 };
 
-// A coordinate of outline k, which is inset by --_chavi-inset-k.
+// A coordinate of outline k, which is inset by --_chavi-inset-k. The
+// outline reads each coordinate through its snapped copy, --_chavi-s-<name>.
 function at(name, k) {
   if (name === "box-x0" || name === "box-y0") return prop(`inset-${k}`);
-  return `${prop(name)} ${SIDE[name] > 0 ? "+" : "-"} ${prop(`inset-${k}`)}`;
+  return `${prop(`s-${name}`)} ${SIDE[name] > 0 ? "+" : "-"} ${prop(`inset-${k}`)}`;
+}
+
+// The coordinates snapping moves: every one but the holding box's own corner.
+const SNAPPED = Object.keys(SIDE).filter((name) => name !== "box-x0" && name !== "box-y0");
+
+// The display scales whose device pixel the outline snaps to.
+const SCALES = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3];
+
+// An edge width snapped as Chromium snaps a border's: down to whole device
+// pixels, and at least one.
+const snapWidth = (width) => `max(var(--_chavi-dpx), round(down, ${width}, var(--_chavi-dpx)))`;
+
+// The CSS that snaps the outline to the screen's pixels.
+function snapping() {
+  const queries = SCALES.map(
+    (scale) =>
+      `@media (resolution: ${scale}dppx) {\n  ${KEY} {\n    --_chavi-dpx: calc(1px / ${scale});\n  }\n}`,
+  ).join("\n\n");
+  const rounded = SNAPPED.map(
+    (name) => `    --_chavi-s-${name}: round(var(--_chavi-${name}), var(--_chavi-dpx));`,
+  ).join("\n");
+  return `/*
+ * Snapping the outline to the screen's pixels. Chromium snaps a border to
+ * whole device pixels but leaves a clip where it falls, so at fractional
+ * scales the outline's straight sides spread over two rows of pixels where a
+ * 1u Key's border sits in one. A resolution query sets one device pixel in
+ * CSS px, and the sides and the edge's width are rounded to it. The corners
+ * keep their exact radius, as a native rounded border does. contain: paint,
+ * set above, starts each pseudo-element on a whole device pixel wherever the
+ * page puts the board, so rounding from its corner lands on the grid.
+ *
+ * At a scale no query names, and on a turned Key, whose pixels aren't the
+ * screen's, one device pixel stays 1/64px, a layout unit, and the outline is
+ * drawn as it falls. So it is in a browser without round().
+ */
+${queries}
+
+${KEY}[style*="--chavi-r:"] {
+  --_chavi-dpx: 0.015625px;
+}
+
+@supports (width: round(1px, 1px)) {
+  ${KEY} {
+${rounded}
+  }
+
+  ${KEY}::after {
+    --_chavi-inset-1: ${snapWidth("var(--_chavi-edge, 1px)")};
+  }
+
+  @media (forced-colors: active) {
+    ${KEY}[data-role-slot="1"]::after {
+      --_chavi-inset-1: ${snapWidth("calc(var(--_chavi-edge) / 3)")};
+    }
+
+    ${KEY}[data-role-slot="1"]::before {
+      --_chavi-inset-0: ${snapWidth("calc(var(--_chavi-edge) * 2 / 3)")};
+      --_chavi-inset-1: ${snapWidth("var(--_chavi-edge)")};
+    }
+  }
+}`;
 }
 // " + expr * c", dropped when c is 0.
 function plus(c, expr) {
@@ -376,6 +438,10 @@ ${KEY} {
   --_chavi-bl-x: calc(((1 - var(--_chavi-own-bl-bottom)) * var(--chavi-x2) - var(--_chavi-left)) * var(--chavi-u));
   --_chavi-bl-y: calc((var(--_chavi-own-bl-left) * var(--chavi-h) + (1 - var(--_chavi-own-bl-left)) * (var(--chavi-y2) + var(--chavi-h2)) - var(--_chavi-top)) * var(--chavi-u) - var(--chavi-gap, 0.25rem));
   --_chavi-mid: calc((var(--_chavi-tl-y) + var(--_chavi-bl-y)) / 2);
+  /* The coordinates the outline reads, snapped further down where it can be. */
+${SNAPPED.map((name) => `  --_chavi-s-${name}: var(--_chavi-${name});`).join("\n")}
+  /* One device pixel in CSS px; 1/64px, a layout unit, until a query below names the scale. */
+  --_chavi-dpx: 0.015625px;
   /* Every corner is rounded alike, the inner ones too, as on a keycap. */
   --_chavi-radius: calc(var(--chavi-u) * 0.1);
   overflow: visible;
@@ -396,6 +462,8 @@ ${KEY}::after {
   height: var(--_chavi-box-y1);
   border: 0;
   border-radius: 0;
+  /* Starts each pseudo-element on a whole device pixel in Chromium, for snapping. */
+  contain: paint;
   /*
    * A clip limits where the pointer hits as well as what is drawn, so the
    * pointer finds the Key anywhere inside its outline and nowhere outside.
@@ -526,6 +594,8 @@ ${dash.fitted.join("\n")}
     }
   }
 }
+
+${snapping()}
 
 ${END}`;
 }
