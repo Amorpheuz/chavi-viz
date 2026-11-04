@@ -25,9 +25,9 @@
       "allowedVersions": "6.x"
     },
     {
-      "description": "The spec names pnpm 11. Moving to 12 is a decision, not an update.",
+      "description": "Moving to 13 is a decision, not an update.",
       "matchPackageNames": ["pnpm"],
-      "allowedVersions": "11.x"
+      "allowedVersions": "12.x"
     }
   ]
 }
