@@ -88,30 +88,38 @@ jobs:
           - { name: Bun, runtime: bun }
           - { name: Deno, runtime: deno }
     name: packed (${{ matrix.name }})
-    env:
-      # pnpm installs Node without npm, so npm is pinned here.
-      # renovate: datasource=npm depName=npm
-      NPM_VERSION: 12.2.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Unlike the jobs above, this one doesn't use pnpm/setup: the suite
+      # installs the tarball as a user would, so each row needs the npm its
+      # Node ships with, and pnpm installs Node without npm. Deno also comes
+      # from its GitHub releases here; its npm package lags them.
       # Node is always set up: npm installs the tarball for every runtime.
-      # The Node rows test a version of their own; Bun and Deno take the repo's
-      # from .node-version. Nothing here installs the repo's dependencies.
-      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+      # The Node rows test a version of their own; Bun and Deno take the repo's.
+      - if: matrix.node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          runtime: ${{ matrix.node && format('node@{0}', matrix.node) || 'node' }}
-          install: false
-      # The action takes one runtime per step, and naming Bun or Deno skips Node.
-      - if: matrix.runtime != 'node'
-        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+          node-version: ${{ matrix.node }}
+      - if: ${{ !matrix.node }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          runtime: ${{ matrix.runtime }}
-          install: false
+          node-version-file: .node-version
+      - if: matrix.runtime == 'bun'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - if: matrix.runtime == 'deno'
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+      # Puts the versions this row really runs in the log.
       - run: |
-          pnpm add --global "npm@$NPM_VERSION"
-          pnpm bin --global >> "$GITHUB_PATH"
+          node --version
+          npm --version
+          case "$RUNTIME" in
+            bun) bun --version ;;
+            deno) deno --version ;;
+          esac
+        env:
+          RUNTIME: ${{ matrix.runtime }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: tarball
