@@ -5,3 +5,5 @@ dist
 .DS_Store
 /packed
 .vitest
+/site/dist
+/site/.astro

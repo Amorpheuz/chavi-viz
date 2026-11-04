@@ -1,0 +1,26 @@
+---
+// Renders at build time with the installed package, so a broken exports map
+// fails the build. The page ships the board as plain HTML and CSS: Layers
+// switch with radios and labels, no script.
+import "chavi-viz/base.css";
+import "chavi-viz/theme.css";
+import { render, type KeymapInput, type LayoutInput } from "chavi-viz";
+
+import keymap from "../../../test/fixtures/twin/twin.keymap.json";
+import layout from "../../../test/fixtures/twin/twin.layout.json";
+
+const html = render(layout as LayoutInput, keymap as KeymapInput, { id: "twin", headingLevel: 3 });
+---
+
+<div class="not-content" set:html={html} />
+
+<style is:global>
+  /*
+   * A split board is wider than Starlight's 45rem column. Pages with a
+   * board widen it, and turn off the table of contents so it can't take
+   * the room back.
+   */
+  :root {
+    --sl-content-width: 60rem;
+  }
+</style>

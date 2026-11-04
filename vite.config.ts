@@ -126,6 +126,8 @@ export default defineConfig({
           "test/unit/theme-section.test.ts",
           "test/packed/**",
           "vite.config.ts",
+          "site/astro.config.mjs",
+          "site/scripts/**",
         ],
         rules: {
           "no-restricted-imports": "off",

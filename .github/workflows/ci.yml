@@ -148,3 +148,24 @@ jobs:
       - run: scripts/packed-suite.sh packed/*.tgz "$RUNTIME"
         env:
           RUNTIME: ${{ matrix.runtime }}
+
+  site:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        with:
+          require-lockfile: true
+      # The site is built against the tarball the packed suite tests.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: packed
+      - run: pnpm --filter chavi-viz-site test
+      # The site is built and checked here. Nothing downloads dist yet, so no
+      # artifact is kept.
+      - run: pnpm --filter chavi-viz-site run build packed/*.tgz
