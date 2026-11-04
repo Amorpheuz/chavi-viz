@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "astro sync",
     "build": "node scripts/build.mjs",
     "check": "astro check",
     "test": "node --test scripts/",

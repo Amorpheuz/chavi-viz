@@ -16,3 +16,7 @@ ships, the headers that serve them, the example board, a search index and the
 Credits page.
 
 Run the site's tests with `pnpm --filter chavi-viz-site test`.
+
+Installing runs `astro sync` (the `prepare` script), which writes the types
+for `astro:content` into `site/.astro`. The root `vp check` needs them. If
+they're missing, run `pnpm --filter chavi-viz-site exec astro sync`.
