@@ -84,6 +84,11 @@ test("base.css resolves", () => {
   assert.match(css, /\.chavi-key\s*\{/);
 });
 
+test("theme.css resolves", () => {
+  const css = readFileSync(fileURLToPath(import.meta.resolve("chavi-viz/theme.css")), "utf8");
+  assert.match(css, /--chavi-paper: Canvas;/);
+});
+
 // Each schema resolves at its versioned path and is the schema for its kind.
 test("both schema files resolve", () => {
   for (const kind of ["layout", "keymap"]) {
@@ -197,10 +202,10 @@ test("the manifest is exported", () => {
 // Everything the tarball may hold. A file outside it, such as a fixture
 // copied in under any name, fails here. This is the real fixture guard: VIA
 // and Vial definitions are JSON with no licence text, so the GPL check below
-// can't see them. Widen it by exact file name as the package grows (base.css,
+// can't see them. Widen it by exact file name as the package grows (theme.css,
 // schema/v1/layout.json, …), never with a pattern like `.+\.json`.
 const shipped =
-  /^(package\.json|LICENSE|README\.md|dist[\\/].+\.(js|d\.ts)|dist[\\/]base\.css|schema[\\/]v1[\\/](layout|keymap)\.json)$/;
+  /^(package\.json|LICENSE|README\.md|dist[\\/].+\.(js|d\.ts)|dist[\\/](base|theme)\.css|schema[\\/]v1[\\/](layout|keymap)\.json)$/;
 
 test("the tarball holds only what the package ships", () => {
   assert.deepEqual(

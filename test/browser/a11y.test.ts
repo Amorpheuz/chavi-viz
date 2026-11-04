@@ -1,4 +1,5 @@
 import "../../src/base.css";
+import "../../src/theme.css";
 
 import axe from "axe-core";
 import { describe, expect, test } from "vite-plus/test";
