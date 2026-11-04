@@ -166,7 +166,6 @@ jobs:
           name: tarball
           path: packed
       - run: pnpm --filter chavi-viz-site test
-      # Built and checked only: nothing here uploads dist. The jobs that deploy
-      # or preview the site add the upload alongside them, so no artifact is
-      # kept that nobody downloads.
+      # The site is built and checked here. Nothing downloads dist yet, so no
+      # artifact is kept.
       - run: pnpm --filter chavi-viz-site run build packed/*.tgz
