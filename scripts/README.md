@@ -15,12 +15,12 @@ Leave out `vial.json` to write the definition to stdout. A summary of what it fo
 
 The definition belongs to whoever wrote it, usually the board's maker. Check its licence before you share it or commit it anywhere.
 
-## gen-two-rectangles.mjs
+## gen-two-rectangles.ts
 
 Writes the section of `src/theme.css` that draws a Key with a second rectangle, such as an ISO Enter, as one shape. The outline is worked out in CSS from the Key's custom properties, which written by hand would be a few hundred lines of near-identical coordinates. The section sits between two marker comments; edit the script, not the section, then regenerate and format:
 
 ```sh
-vpx scripts/gen-two-rectangles.mjs
+vpx scripts/gen-two-rectangles.ts
 vp fmt src/theme.css
 ```
 

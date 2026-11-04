@@ -5,12 +5,12 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vite-plus/test";
 
-import { sameCss, section, twoRectanglesCss } from "../../scripts/gen-two-rectangles.mjs";
+import { sameCss, section, twoRectanglesCss } from "../../scripts/gen-two-rectangles.ts";
 
-test("theme.css's two-rectangle section is what scripts/gen-two-rectangles.mjs writes", () => {
+test("theme.css's two-rectangle section is what scripts/gen-two-rectangles.ts writes", () => {
   const theme = readFileSync(new URL("../../src/theme.css", import.meta.url), "utf8");
   expect(
     sameCss(section(theme), twoRectanglesCss()),
-    "Run vpx scripts/gen-two-rectangles.mjs, then vp fmt.",
+    "Run vpx scripts/gen-two-rectangles.ts, then vp fmt.",
   ).toBe(true);
 });
