@@ -40,7 +40,7 @@ export interface BuiltKey extends KleGeometry {
   path: string;
   /** The Half the Key sits on, once the Halves stage has split the board. */
   half?: Half;
-  /** The Line the Key is read in, when its Half's matrix rows are its human rows. */
+  /** The Line the Key is read in, when its Half's matrix rows read as its Lines. */
   line?: number;
 }
 

@@ -1,4 +1,4 @@
-// Importing writes Lines for a Half whose matrix rows are its human rows,
+// Importing writes Lines for a Half whose matrix rows read as its Lines,
 // and none for any other: VIA's own definitions (GPL, test input only), and
 // a Cradio-like board made here from the Cradio's geometry.
 import { describe, expect, test } from "vite-plus/test";
@@ -83,7 +83,7 @@ function cradioLike(): Definition & { name: string; layouts: { keymap: unknown[]
   };
 }
 
-describe("a board whose matrix rows are its human rows imports numbered", () => {
+describe("a board whose matrix rows read as its Lines imports numbered", () => {
   test("the Lunakey Mini, read in human order", () => {
     expect(lines(lunakey, { split: true })).toEqual({
       left: [
@@ -139,7 +139,7 @@ describe("a board whose matrix rows are its human rows imports numbered", () => 
   });
 });
 
-describe("a board whose matrix rows aren't its human rows imports without Lines", () => {
+describe("a board whose matrix rows don't read as its Lines imports without Lines", () => {
   test.each([
     ["the Lily58", lily58, { split: true }, { left: false, right: false }],
     ["the Sofle RGB", sofle, { split: true }, { left: false, right: false }],
@@ -156,6 +156,8 @@ describe("a board whose matrix rows aren't its human rows imports without Lines"
     expect(numbered(charybdis, { split: true })).toEqual({ left: true, right: false });
   });
 
+  // Raised 0.01, the lower thumb row would pass a span check of "under one
+  // unit" with interleaved thumbs; it still stands alone in its matrix row.
   test("the Charybdis 4x6's right Half, still, with its lower thumbs raised 0.01", () => {
     const keymap = structuredClone(charybdis.layouts.keymap) as unknown[][];
     keymap[keymap.length - 1]!.unshift({ y: -0.01 });

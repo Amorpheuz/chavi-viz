@@ -9,8 +9,8 @@ import { buildKeys, type PlacementRule } from "./build.ts";
 import { writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
 import { splitHalves } from "./halves.ts";
-import { matrixLines } from "./matrix-lines.ts";
 import type { KeycodeTable, KeyLabel, Labels } from "./keycodes.ts";
+import { matrixLines } from "./matrix-lines.ts";
 import { mergeWith, type Previous } from "./merge.ts";
 import { prune } from "./prune.ts";
 import { steps } from "../migrate.ts";
@@ -57,9 +57,10 @@ export interface ImporterOptions {
    * so does each Binding whose firmware code is still the one at its place.
    * Elsewhere the fresh import's Binding wins, with a `binding-replaced`
    * warning where the two differ. A Half's Lines carry over Key by Key,
-   * each Key matched by its place and size; a new Key takes the Line of
-   * the matched Keys geometry reads it beside, with a `lines-guessed`
-   * warning. A Half that had no Lines takes the fresh import's. `merge` in
+   * each Key matched by its place, size and turn; a new Key takes the Line
+   * of the row geometry reads it in among the matched Keys, with a
+   * `lines-guessed` warning. A Half that had no Lines takes the fresh
+   * import's. `merge` in
    * `chavi-viz/importers/shared` does the same to documents already
    * imported.
    */

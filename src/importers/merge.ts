@@ -107,9 +107,9 @@ function mergeLayout(
  * Key is matched to an unmatched previous Key of the same Half with the same
  * `x y w h r rx ry` and second rectangle, wherever it sits in the order,
  * and takes its Line. A fresh Key without a match, in a Half where matched
- * Keys have Lines, takes the Line most of the matched Keys have in the row
- * geometry reads it in, the lowest on a tie; in a row with none, the
- * nearest row's, the upper on a tie. Each such Key gets a `lines-guessed`
+ * Keys have Lines, takes the Line of the row geometry reads it in among
+ * the matched Keys: the Line most of them in that row have, the lowest on
+ * a tie, or, in a row of its own, the nearest row's, the upper on a tie. Each such Key gets a `lines-guessed`
  * warning. A Half the previous Layout gave no Lines, or none that matched,
  * keeps the fresh import's, so an author's numbering always wins over the
  * Importer's.
@@ -131,15 +131,19 @@ function carryLines(previous: readonly unknown[], fresh: KeyInput[], issues: Iss
     }
     if (carried.size === 0) continue;
 
-    const rows = geometryRows(fresh.map(withDefaults), members);
-    const linesIn = rows.map((row) =>
-      row.flatMap((k) => (carried.has(k) ? [carried.get(k)!] : [])),
-    );
+    const placed = fresh.map(withDefaults);
+    const matched = [...carried.keys()];
     for (const k of members) {
       if (carried.has(k)) {
         keys[k] = { ...fresh[k]!, line: carried.get(k)! };
         continue;
       }
+      // Read among the matched Keys alone, so other new Keys don't sway it.
+      const rows = geometryRows(
+        placed,
+        [...matched, k].toSorted((a, b) => a - b),
+      );
+      const linesIn = rows.map((row) => row.flatMap((m) => (m === k ? [] : [carried.get(m)!])));
       const row = rows.findIndex((keysIn) => keysIn.includes(k));
       const line = commonest(linesIn[row]!) ?? commonest(nearest(linesIn, row));
       keys[k] = { ...fresh[k]!, line: line! };

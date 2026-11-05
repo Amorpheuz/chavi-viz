@@ -120,7 +120,7 @@ function keyCentre(k: number, key: Key): KeyCentre {
 }
 
 /** The average height of some Keys' centres, or of some places. */
-const meanY = (points: readonly { y: number }[]): number =>
+export const meanY = (points: readonly { y: number }[]): number =>
   points.reduce((sum, point) => sum + point.y, 0) / points.length;
 
 /** The Keys in some rows, as indexes into the Layout's Keys, row by row. */

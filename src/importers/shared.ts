@@ -31,9 +31,10 @@ export type { ImportResult } from "./pipeline.ts";
  * in the order. A fresh Key with no match, in a Half whose matched Keys
  * have Lines, takes the Line of the row geometry reads it in among them,
  * with a `lines-guessed` warning. The fresh import's own Lines are used
- * only for a Half that had none, so the author's numbering always wins. The result is validated as an
- * import's is, and a previous document whose version can't be read is an
- * error under `/previous/layout` or `/previous/keymap`. It never throws.
+ * only for a Half that had none, so the author's numbering always wins.
+ * The result is validated as an import's is, and a previous document
+ * whose version can't be read is an error under `/previous/layout` or
+ * `/previous/keymap`. It never throws.
  */
 export function merge(previous: Previous, fresh: Fresh): ImportResult {
   return mergeWith(previous, fresh, steps);

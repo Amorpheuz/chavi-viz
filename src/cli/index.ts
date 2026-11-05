@@ -597,8 +597,9 @@ Options:
                          still has are kept. Where the keycode changed, the
                          fresh Binding wins, with a binding-replaced warning.
                          A Half's Lines are kept Key by Key, matched by
-                         place and size; a new Key takes the Line of the
-                         Keys beside it, with a lines-guessed warning
+                         place, size and turn; a new Key takes the Line of
+                         the row it reads in among them, with a
+                         lines-guessed warning
   --out <dir>            Write <layout-id>.layout.json and
                          <keymap-id>.keymap.json into the folder instead.
                          Files already there with those names are the

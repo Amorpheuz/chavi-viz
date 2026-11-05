@@ -1,7 +1,8 @@
 // Lines from matrix rows: a Half's firmware rows, once checked against its
-// shape, give its human rows, so an Importer can write `line` for it. A Half
-// whose rows don't check out is left to geometry, every Key or none.
-import { frameCentres, halvesOf, type KeyCentre } from "../reading.ts";
+// shape, give the Lines it is read in, so an Importer can write `line` for
+// it. A Half whose rows don't check out is left to geometry, every Key or
+// none.
+import { frameCentres, halvesOf, meanY, type KeyCentre } from "../reading.ts";
 import type { Key } from "../types.ts";
 
 /** A Key with the matrix row its switch is wired to. */
@@ -16,7 +17,7 @@ const splitGap = 500;
 /** How far apart in height, in thousandths, the facing ends of two rows side by side may be to merge. */
 const mergeGap = 500;
 /** How far apart, in thousandths, two overlapping rows must stand at every Key. */
-const rowsApart = 500;
+const overlapGap = 500;
 /** A step between neighbouring Keys of a row this large, in thousandths, must be shared. */
 const largeStep = 500;
 /** A step this large, in thousandths, is a Key wired to the next row, never a stagger. */
@@ -29,7 +30,7 @@ const sharedSize = 250;
 /**
  * Each Key's Line from its matrix row, by its place, Half by Half (the
  * whole of a one-piece Layout as one), or undefined for every Key of a
- * Half whose matrix rows aren't its human rows. Centres are read in the
+ * Half whose matrix rows don't read as its Lines. Centres are read in the
  * frame the Half is read in, in thousandths of a key unit.
  *
  * 1. Clean up: tall Keys (1.5 units or more) are set aside, a matrix row
@@ -49,16 +50,16 @@ const sharedSize = 250;
 export function matrixLines(keys: readonly WiredKey[]): (number | undefined)[] {
   const lines: (number | undefined)[] = keys.map(() => undefined);
   for (const { members } of halvesOf(keys)) {
-    const numbered = numberHalf(keys, members);
+    const numbered = halfLines(keys, members);
     for (const [k, line] of numbered ?? []) lines[k] = line;
   }
   return lines;
 }
 
 /** A Half's Lines by Key index, or undefined when its matrix rows don't check out. */
-function numberHalf(keys: readonly WiredKey[], members: number[]): Map<number, number> | undefined {
+function halfLines(keys: readonly WiredKey[], members: number[]): Map<number, number> | undefined {
   const { rows, tall, alone } = cleanUp(keys, frameCentres(keys, members));
-  if (rows.length === 0 || alone || !checks(rows)) return undefined;
+  if (rows.length === 0 || alone || !readAsLines(rows)) return undefined;
   const ordered = rows.toSorted((a, b) => meanY(a) - meanY(b) || a[0]!.x - b[0]!.x);
   const lines = new Map<number, number>();
   ordered.forEach((row, line) => {
@@ -149,8 +150,8 @@ interface Step {
   fall: number;
 }
 
-/** Whether cleaned-up rows, each left to right, check out as human rows. */
-function checks(rows: readonly KeyCentre[][]): boolean {
+/** Whether cleaned-up rows, each left to right, check out as Lines. */
+function readAsLines(rows: readonly KeyCentre[][]): boolean {
   if (rows.some(stacked)) return false;
   const steps = rows.map((row) =>
     row.slice(1).map((point, i): Step => {
@@ -180,7 +181,7 @@ function checks(rows: readonly KeyCentre[][]): boolean {
 
 /**
  * Whether two rows, each left to right, stay on one side of each other by
- * {@link rowsApart} at every Key where they overlap across. Rows that don't
+ * {@link overlapGap} at every Key where they overlap across. Rows that don't
  * overlap are apart.
  */
 function apart(a: readonly KeyCentre[], b: readonly KeyCentre[]): boolean {
@@ -190,7 +191,7 @@ function apart(a: readonly KeyCentre[], b: readonly KeyCentre[]): boolean {
   const gaps = [...a, ...b]
     .filter(({ x }) => from <= x && x <= to)
     .map(({ x }) => Math.round(heightAt(b, x) - heightAt(a, x)));
-  return gaps.every((gap) => gap >= rowsApart) || gaps.every((gap) => gap <= -rowsApart);
+  return gaps.every((gap) => gap >= overlapGap) || gaps.every((gap) => gap <= -overlapGap);
 }
 
 /** A row's height across at `x`, between its Keys' centres, and level past its ends. */
@@ -203,7 +204,3 @@ function heightAt(row: readonly KeyCentre[], x: number): number {
   const [p, q] = [row[after - 1]!, row[after]!];
   return p.y + ((q.y - p.y) * (x - p.x)) / (q.x - p.x);
 }
-
-/** The average height of a row's Keys. */
-const meanY = (row: readonly KeyCentre[]): number =>
-  row.reduce((sum, point) => sum + point.y, 0) / row.length;

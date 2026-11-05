@@ -1,10 +1,10 @@
-// The Geometry stage's Lines: a Half numbered from its matrix rows when
-// they check out as its human rows, every Key or none.
+// Lines from matrix rows: a Half numbered from its matrix rows when they
+// check out as its Lines, every Key or none.
 import { describe, expect, test } from "vite-plus/test";
 
+import type { BuiltKey } from "../../../src/importers/build.ts";
 import { matrixLines } from "../../../src/importers/matrix-lines.ts";
 import { builtKey } from "./built-key.ts";
-import type { BuiltKey } from "../../../src/importers/build.ts";
 
 /** A grid row of 1u Keys wired to one matrix row, from column `from`, at a height, with any fields given. */
 const row = (
@@ -18,7 +18,11 @@ const row = (
     builtKey({ x: from + c, y, row: wired, col: from + c, ...fields }),
   );
 
-describe("a Half whose matrix rows are its human rows", () => {
+/** Keys with the third column, wired to column 2, moved down by `by` units: a staggered column. */
+const thirdColumnLower = (by: number, keys: BuiltKey[]): BuiltKey[] =>
+  keys.map((key) => (key.col === 2 ? { ...key, y: key.y + by } : key));
+
+describe("a Half whose matrix rows read as its Lines", () => {
   test("is numbered by the rows' heights, top first", () => {
     const keys = [...row(0, 0, 4), ...row(1, 1, 4), ...row(2, 2, 4)];
     expect(matrixLines(keys)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]);
@@ -31,14 +35,12 @@ describe("a Half whose matrix rows are its human rows", () => {
 
   test("passes with columns staggered alike in every row", () => {
     // The third column sits 0.6 units lower in both rows: a stagger, not a Key from the next row.
-    const lower = (keys: BuiltKey[]) =>
-      keys.map((key) => (key.col === 2 ? { ...key, y: key.y + 0.6 } : key));
-    const keys = lower([...row(0, 0, 4), ...row(1, 1.7, 4)]);
+    const keys = thirdColumnLower(0.6, [...row(0, 0, 4), ...row(1, 1.7, 4)]);
     expect(matrixLines(keys)).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
   });
 
   test("merges matrix rows that stand side by side", () => {
-    // A duplex matrix: each human row is wired as two matrix rows, left and right.
+    // A duplex matrix: each Line is wired as two matrix rows, left and right.
     const keys = [...row(0, 0, 3), ...row(1, 0, 3, {}, 3), ...row(2, 1, 3), ...row(3, 1, 3, {}, 3)];
     expect(matrixLines(keys)).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]);
   });
@@ -77,7 +79,7 @@ describe("a Half whose matrix rows are its human rows", () => {
   });
 });
 
-describe("a Half whose matrix rows aren't its human rows gets no Lines", () => {
+describe("a Half whose matrix rows don't read as its Lines gets no Lines", () => {
   test("when a Key is alone in its matrix row", () => {
     const keys = [...row(0, 0, 4), ...row(1, 1, 4), builtKey({ x: 4, y: 2.2, row: 2 })];
     expect(matrixLines(keys)).toEqual(Array(9).fill(undefined));
@@ -97,14 +99,11 @@ describe("a Half whose matrix rows aren't its human rows gets no Lines", () => {
   test("when a row climbs by a step no other row shares", () => {
     // A Key wired into the row below its own, which climbs 0.6 units to reach it.
     const keys = [...row(0, 0, 4), ...row(1, 1, 4), builtKey({ x: 4, y: 0.4, row: 1, col: 4 })];
-    const lines = matrixLines(keys);
-    expect(lines).toEqual(keys.map(() => undefined));
+    expect(matrixLines(keys)).toEqual(Array(9).fill(undefined));
   });
 
   test("when a shared step is 0.97 units or more", () => {
-    const lower = (by: number) => (keys: BuiltKey[]) =>
-      keys.map((key) => (key.col === 2 ? { ...key, y: key.y + by } : key));
-    const shaped = (by: number) => lower(by)([...row(0, 0, 4), ...row(1, 2, 4)]);
+    const shaped = (by: number) => thirdColumnLower(by, [...row(0, 0, 4), ...row(1, 2, 4)]);
     expect(matrixLines(shaped(0.97))).toEqual(Array(8).fill(undefined));
     expect(matrixLines(shaped(0.969))).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
   });
