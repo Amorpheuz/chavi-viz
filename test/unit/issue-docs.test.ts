@@ -4,10 +4,10 @@ import { ChaviError, render, validate, type Issue } from "../../src/index.ts";
 import type { KeymapInput, LayoutInput } from "../../src/index.ts";
 import { importVial } from "../../src/importers/vial.ts";
 import { importVia } from "../../src/importers/via.ts";
-import { issueCodes } from "../../src/issues.ts";
+import { issueCodes, type IssueCode } from "../../src/issues.ts";
 import { validateWith } from "../../src/validate.ts";
 import { issueDocs } from "../../site/src/issue-codes/docs.ts";
-import { issueCodesPage } from "../../site/src/issue-codes/markdown.ts";
+import { issueCodesPage, sections } from "../../site/src/issue-codes/markdown.ts";
 import { badDocuments, badImports, badPairs, badVialImports } from "../corpus/bad.ts";
 
 // The committed page, as Vite reads it: no node:fs, so the test stays runtime-neutral.
@@ -61,11 +61,9 @@ test("each code says when it is reported and how to deal with it", () => {
   }
 });
 
-const page = committedPage;
-
 test("the committed issue-codes page is current", () => {
   expect(
-    page,
+    committedPage,
     "site/src/content/docs/reference/issue-codes.md is stale: run pnpm exec vpx scripts/gen-issue-codes.ts",
   ).toBe(issueCodesPage());
 });
@@ -73,15 +71,12 @@ test("the committed issue-codes page is current", () => {
 test("each code has a heading whose anchor is the code", () => {
   // Starlight slugs a heading with github-slugger, which drops the backticks
   // and keeps letters, digits and hyphens: `unknown-field` becomes unknown-field.
-  const anchors = [...page.matchAll(/^### `([a-z-]+)`$/gm)].map((match) => match[1]);
-  expect(anchors).toEqual([...issueCodes].toSorted((a, b) => place(a) - place(b)));
+  const anchors = [...committedPage.matchAll(/^### `([a-z-]+)`$/gm)].map((match) => match[1]);
+  expect(anchors).toEqual([...issueCodes].toSorted((a, b) => sortKey(a) - sortKey(b)));
 });
 
-/** The order the page lists codes in: by group, then catalogue order. */
-function place(code: string): number {
-  const groups = ["format", "join", "warning", "importer"];
-  return (
-    groups.indexOf(issueDocs[code as keyof typeof issueDocs].group) * 100 +
-    issueCodes.indexOf(code as never)
-  );
+/** A code's place on the page, as a sort key: by group, then catalogue order. */
+function sortKey(code: IssueCode): number {
+  const groups = sections.map(({ group }) => group);
+  return groups.indexOf(issueDocs[code].group) * 100 + issueCodes.indexOf(code);
 }

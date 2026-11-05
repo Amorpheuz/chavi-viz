@@ -5,7 +5,8 @@ import { issueCodes } from "../../../src/issues.ts";
 import { issueDocs, type Group, type IssueDoc } from "./docs.ts";
 import { examples } from "./examples.ts";
 
-const sections: { group: Group; title: string; intro: string }[] = [
+/** The page's groups, in the order it lists them. */
+export const sections: { group: Group; title: string; intro: string }[] = [
   {
     group: "format",
     title: "Format errors",

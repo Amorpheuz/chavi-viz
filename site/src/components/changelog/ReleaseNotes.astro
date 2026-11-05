@@ -2,7 +2,9 @@
 // Renders the root CHANGELOG.md that release-please writes with each release.
 // The glob is eager and matches nothing before the first release, so a
 // missing file leaves `file` undefined instead of failing the build.
-const files = import.meta.glob<{ Content: any }>("../../../../CHANGELOG.md", { eager: true });
+import type { MarkdownInstance } from "astro";
+
+const files = import.meta.glob<MarkdownInstance<Record<string, unknown>>>("../../../../CHANGELOG.md", { eager: true });
 const file = Object.values(files)[0];
 ---
 
