@@ -40,6 +40,7 @@ export const issueCodes = [
   "key-overrides-ignored",
   "encoders-ignored",
   "binding-replaced",
+  "lines-guessed",
 ] as const;
 
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */

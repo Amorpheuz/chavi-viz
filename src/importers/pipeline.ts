@@ -1,6 +1,7 @@
 // The stages every Importer shares, run over the source board a reader
-// makes of its files: Geometry, Build, Halves when asked, Bindings, Prune,
-// then writing the documents and Validate.
+// makes of its files: Geometry, Build, Halves when asked, Lines from
+// matrix rows, Bindings, Prune, then writing the documents, Merge and
+// Validate.
 import type { Issue } from "../issues.ts";
 import type { KeymapInput, LayoutInput } from "../types.ts";
 import { layerId, readBindings, type SourceLayer, type TapDance } from "./bindings.ts";
@@ -8,6 +9,7 @@ import { buildKeys, type PlacementRule } from "./build.ts";
 import { writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
 import { splitHalves } from "./halves.ts";
+import { matrixLines } from "./matrix-lines.ts";
 import type { KeycodeTable, KeyLabel, Labels } from "./keycodes.ts";
 import { mergeWith, type Previous } from "./merge.ts";
 import { prune } from "./prune.ts";
@@ -54,8 +56,12 @@ export interface ImporterOptions {
    * Layer's id and name, and each Key's id by its place carry forward, and
    * so does each Binding whose firmware code is still the one at its place.
    * Elsewhere the fresh import's Binding wins, with a `binding-replaced`
-   * warning where the two differ. `merge` in `chavi-viz/importers/shared`
-   * does the same to documents already imported.
+   * warning where the two differ. A Half's Lines carry over Key by Key,
+   * each Key matched by its place and size; a new Key takes the Line of
+   * the matched Keys geometry reads it beside, with a `lines-guessed`
+   * warning. A Half that had no Lines takes the fresh import's. `merge` in
+   * `chavi-viz/importers/shared` does the same to documents already
+   * imported.
    */
   previous?: Previous;
 }
@@ -110,6 +116,8 @@ export function importBoard(
     keys = halves.keys;
     issues.push(...halves.issues);
   }
+  const lines = matrixLines(keys);
+  keys = keys.map((key, k) => (lines[k] === undefined ? key : { ...key, line: lines[k] }));
   const bindings = readBindings(keys, board.layers, rules.keycodes, {
     custom: board.custom,
     labels: rules.labels,

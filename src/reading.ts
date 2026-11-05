@@ -54,7 +54,7 @@ function centre(key: Key): [x: number, y: number] {
  * and a tie between two rows is a true tie. `k` is the Key's index, or the
  * index of the run of Keys the centre stands for.
  */
-interface KeyCentre {
+export interface KeyCentre {
   k: number;
   x: number;
   y: number;
@@ -147,6 +147,14 @@ export function readingOrder(keys: readonly Key[], members: number[]): number[] 
     : byGeometry(keys, members, shipped).order;
 }
 
+/**
+ * A Half's Keys in the rows geometry reads them in, top first, each in
+ * reading order, as indexes into the Layout's Keys. Lines are not looked at.
+ */
+export function geometryRows(keys: readonly Key[], members: number[]): number[][] {
+  return byGeometry(keys, members, shipped).rowOrder;
+}
+
 /** One Line of a Half, as a reader meets it. */
 export interface ReadLine {
   /** The Line its Keys name, or none when geometry reads the Half. */
@@ -203,7 +211,7 @@ const turnedAsWhole = (groups: number[][], members: number[]): boolean =>
  * before turning when the Half is turned as a whole, so such a Half reads
  * as it was written.
  */
-function frameCentres(keys: readonly Key[], members: number[]): KeyCentre[] {
+export function frameCentres(keys: readonly Key[], members: number[]): KeyCentre[] {
   const unturned = turnedAsWhole(turnedTogether(keys, members), members);
   return members.map((k) => keyCentre(k, unturned ? { ...keys[k]!, r: 0 } : keys[k]!));
 }

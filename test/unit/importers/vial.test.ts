@@ -135,8 +135,8 @@ test("import a board into a Layout and a Keymap", () => {
       id: "pair",
       name: "Pair",
       keys: [
-        { x: 0, y: 0 },
-        { x: 1, y: 0 },
+        { x: 0, y: 0, line: 0 },
+        { x: 1, y: 0, line: 0 },
       ],
     },
     keymap: {
@@ -405,6 +405,23 @@ test("an encoder Vial draws isn't a Key", () => {
     keymap: saved,
   });
   expect(result.ok && result.layout.keys).toHaveLength(2);
+});
+
+test("an encoder or a decal leaves the matrix rows the Lines are read from alone", () => {
+  // Read as Keys, the encoder's index and the decal would each stack below 0,0.
+  const result = importVial({
+    definition: {
+      ...definition,
+      layouts: {
+        keymap: [
+          ["0,0", "0,1"],
+          ["0,0\n\n\n\n\n\n\n\n\ne", { d: true }, "0,1"],
+        ],
+      },
+    },
+    keymap: saved,
+  });
+  expect(result.ok && result.layout.keys.map(({ line }) => line)).toEqual([0, 0]);
 });
 
 test("a Key centred E is a Key, as Vial reads only e as an encoder", () => {

@@ -10,12 +10,22 @@ SPDX-License-Identifier = "MIT"
 # VIA keyboard definitions, copied unchanged from the-via/keyboards at
 # 9e3e9f4aa9f50f9439fdebc747560f51aaf109a0, which declares GPL-3.0:
 #
+#   charybdis_4x6.json        v3/bastardkb/charybdis_4x6/charybdis_4x6.json
 #   city42.json               v3/controllerworks/city42/city42.json
 #   dilemma_4x6_4.json        v3/bastardkb/dilemma/4x6_4/dilemma_4x6_4.json
+#   ergodox_ez.json           v3/ergodox_ez/ergodox_ez.json
 #   hybrid_enso_e_1_1_0.json  v3/cipulot/hybrid_enso_e/hybrid_enso_e_1_1_0.json
+#   iris-rev6.json            v3/keebio/iris/iris-rev6.json
+#   kbd75hs.json              v3/kbdfans/kbd75/kbd75hs.json
+#   keyhive_sofle_rgb.json    v3/sofle/keyhive_sofle_rgb.json
 #   kohaku_solder_rgb.json    v3/wolf/singa/kohaku/kohaku_solder_rgb.json
+#   kyria.json                v3/splitkb/kyria.json
+#   lily58.json               v3/lily58/lily58.json
+#   lunakey-mini.json         v3/yoichiro/lunakey-mini/lunakey-mini.json
 #   mnk65.json                v3/kopibeng/mnk65/mnk65.json (Hiro's PCB)
+#   numpad.json               v3/dnworks/numpad/numpad.json
 #   scylla.json               v3/bastardkb/scylla/scylla.json
+#   sinc-rev3.json            v3/keebio/sinc/sinc-rev3.json
 #
 # They are test input only and never ship: the npm `files` allowlist leaves
 # test/ out, and the packed suite checks it.

@@ -212,8 +212,8 @@ test("import a board into a Layout and a Keymap", () => {
       id: "pair",
       name: "Pair",
       keys: [
-        { x: 0, y: 0 },
-        { x: 1, y: 0 },
+        { x: 0, y: 0, line: 0 },
+        { x: 1, y: 0, line: 0 },
       ],
     },
     keymap: {

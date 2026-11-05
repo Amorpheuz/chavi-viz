@@ -595,7 +595,10 @@ Options:
                          Keymap's name and Roles, each Layer's id and name,
                          and each Binding whose keycode the saved keymap
                          still has are kept. Where the keycode changed, the
-                         fresh Binding wins, with a binding-replaced warning
+                         fresh Binding wins, with a binding-replaced warning.
+                         A Half's Lines are kept Key by Key, matched by
+                         place and size; a new Key takes the Line of the
+                         Keys beside it, with a lines-guessed warning
   --out <dir>            Write <layout-id>.layout.json and
                          <keymap-id>.keymap.json into the folder instead.
                          Files already there with those names are the
