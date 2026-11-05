@@ -1,0 +1,315 @@
+import type { IssueCode } from "chavi-viz";
+
+/** Where the page files a code. */
+export type Group = "format" | "join" | "warning" | "importer";
+
+/** A call that reports issues, as the page names it. */
+export type Call = "validate" | "check" | "render" | "importVia" | "importVial" | "merge";
+
+export interface IssueDoc {
+  group: Group;
+  /** Every severity the code is raised with. */
+  severity: readonly ("error" | "warning")[];
+  reportedBy: readonly Call[];
+  meaning: string;
+  fix: string;
+}
+
+export const issueDocs = {
+  "missing-field": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render", "importVia", "importVial"],
+    meaning:
+      "A required field is absent. A Key needs `x` and `y`; a rotated Key needs `rx` and `ry`; a Keymap needs `layout` and `layers`. A Layout with Keys on Halves needs `half` on every Key, and a Half with some Lines needs `line` on every Key of it.",
+    fix: "Add the field at the path the issue gives.",
+  },
+  "invalid-type": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render", "importVia", "importVial"],
+    meaning:
+      "A field holds the wrong kind of value, such as a string where a number goes, or a Binding that is neither a Label nor an object.",
+    fix: "Write the field as the Format reference describes it. The message names the type it expects.",
+  },
+  "invalid-value": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render", "importVia", "importVial"],
+    meaning:
+      "A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number from 0.",
+    fix: "Change the value to one the field allows. The message says which.",
+  },
+  "unknown-kind": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render"],
+    meaning: 'The document\'s `kind` is a string, but not `"layout"` or `"keymap"`.',
+    fix: 'Set `kind` to `"layout"` or `"keymap"`.',
+  },
+  "wrong-kind": {
+    group: "join",
+    severity: ["error"],
+    reportedBy: ["render"],
+    meaning:
+      "`render` took a Keymap as its first document or a Layout as its second. Each is valid alone, so `validate` accepts it.",
+    fix: "Pass the Layout first and the Keymap second.",
+  },
+  "unsupported-version": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render", "importVia", "importVial"],
+    meaning:
+      "The document's `version` is newer than this package reads. Checking stops there, because the rest of the document may mean something else.",
+    fix: "Update `chavi-viz`.",
+  },
+  "outdated-version": {
+    group: "warning",
+    severity: ["warning"],
+    reportedBy: ["validate", "render"],
+    meaning:
+      "The document is an older format version. It was upgraded in memory as it was read, so it still validates and renders.",
+    fix: "Nothing to fix for now. Run `chavi migrate` to rewrite the file in the current version, before a later release stops reading the old one.",
+  },
+  "empty-list": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render", "importVia", "importVial"],
+    meaning:
+      "A list that needs at least one item is empty: a Layout with no `keys`, a Keymap with no `layers`, or a saved keymap with no Layers.",
+    fix: "Add the missing items.",
+  },
+  "duplicate-id": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render"],
+    meaning: "Two Keys, two Layers or two Roles in one document have the same `id`.",
+    fix: "Give each one its own `id`. The path points to the second of the pair.",
+  },
+  "transparent-on-base": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "check", "render"],
+    meaning:
+      "The base Layer has nothing below it to fall through to, so it cannot have transparent Bindings. `validate` raises it for a `null` Binding on the first Layer. `check` raises it when a first Layer keyed by Key id leaves a Key out, since an unnamed Key is transparent.",
+    fix: 'Give the Key a Binding, or `{ "none": true }` if it does nothing.',
+  },
+  "layout-mismatch": {
+    group: "join",
+    severity: ["error"],
+    reportedBy: ["check", "render"],
+    meaning: "The Keymap's `layout` names a different Layout from the one it was joined to.",
+    fix: "Join the Keymap to its own Layout, or change the Keymap's `layout` to the Layout's `id`.",
+  },
+  "binding-count-mismatch": {
+    group: "join",
+    severity: ["error"],
+    reportedBy: ["check", "render"],
+    meaning:
+      "A Layer written as a list holds a different number of Bindings from the Layout's Keys.",
+    fix: "Write one Binding per Key, in the Layout's key order, or key the Layer by Key id.",
+  },
+  "unknown-key": {
+    group: "join",
+    severity: ["error"],
+    reportedBy: ["check", "render"],
+    meaning: "A Layer keyed by Key id names a Key that no Key in the Layout has as its `id`.",
+    fix: "Correct the Key id, or add the `id` to the Key in the Layout.",
+  },
+  "unknown-layer": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render"],
+    meaning: "A Layer action names a Layer id that no Layer in the Keymap has.",
+    fix: "Correct the Layer id in the Layer action, or add the Layer.",
+  },
+  "conflicting-field": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render"],
+    meaning:
+      'A Binding with `"none": true` also has a field that does something: `tap`, `hold`, `role`, `name` or `code`.',
+    fix: "Remove the extra fields, or remove `none` if the Key does something.",
+  },
+  "unknown-role": {
+    group: "format",
+    severity: ["error"],
+    reportedBy: ["validate", "render"],
+    meaning: "A Binding's `role` names a Role the Keymap does not declare in `roles`.",
+    fix: "Declare the Role in the Keymap's `roles`, or correct the id.",
+  },
+  "unused-match": {
+    group: "warning",
+    severity: ["warning"],
+    reportedBy: ["validate"],
+    meaning:
+      "A Role has a `match` list that reaches no Binding. A match reaches a Binding whose first Label it lists, unless the Binding has its own `role` or an earlier Role lists that Label too.",
+    fix: "Nothing is broken. Fix the Labels in `match`, or remove the `match` if you assign the Role with `role` on each Binding.",
+  },
+  "unknown-field": {
+    group: "warning",
+    severity: ["warning"],
+    reportedBy: ["validate"],
+    meaning:
+      "An object has a field the format does not define. The field is left out. A later format version may have added it.",
+    fix: "Check the spelling. If a newer release added the field, update `chavi-viz`. A `$schema` field is allowed and does not raise this.",
+  },
+  "unknown-value": {
+    group: "warning",
+    severity: ["warning"],
+    reportedBy: ["validate"],
+    meaning:
+      "A Layer action's `mode` is a string this package does not know. The Key shows its Layer's name and does nothing more.",
+    fix: 'Use one of the modes the message lists. A Layer active only while held is `"hold"`. If a newer release added the mode, update `chavi-viz`.',
+  },
+  "unreachable-layer": {
+    group: "warning",
+    severity: ["warning"],
+    reportedBy: ["validate"],
+    meaning:
+      "No Key reaches this Layer: no Layer action names it on the base Layer, or on a Layer reached from there. Only its tab shows it.",
+    fix: "Nothing to fix if you meant to show a Layer no Key reaches. Otherwise add the Layer action that reaches it.",
+  },
+  "lines-out-of-order": {
+    group: "warning",
+    severity: ["warning"],
+    reportedBy: ["validate"],
+    meaning:
+      "A Line is read after one that its Keys sit well above, on average. Lines are read lowest first, so the numbers may be wrong.",
+    fix: "Check the `line` numbers. If the order is what you want, nothing needs to change.",
+  },
+  "column-in-line": {
+    group: "warning",
+    severity: ["warning"],
+    reportedBy: ["validate"],
+    meaning:
+      "Two Keys of one Line stand in a column, one below the other, so they make a column and not a row.",
+    fix: "Give the lower Key a Line of its own.",
+  },
+  "reading-order-unsure": {
+    group: "warning",
+    severity: ["warning"],
+    reportedBy: ["validate"],
+    meaning:
+      "A Layout or Half with no Lines is read by geometry, and a Key sits close enough to the boundary between two rows that its position alone cannot settle which row it is in. `chavi --strict` does not fail on it.",
+    fix: "Nothing to fix if the reading order is right. To settle it, give every Key of the Layout or Half a `line`; `chavi lines` prints the Lines geometry reads.",
+  },
+  "invalid-kle-row": {
+    group: "importer",
+    severity: ["error"],
+    reportedBy: ["importVia", "importVial"],
+    meaning:
+      "A row of the definition's KLE keymap breaks a rule, such as a rotation set after the row's first Key. The import stops.",
+    fix: "Correct the row in the definition. The message says what is wrong with it.",
+  },
+  "unknown-layout-option": {
+    group: "importer",
+    severity: ["error"],
+    reportedBy: ["importVia", "importVial"],
+    meaning:
+      "A layout option you passed, or one the Vial keymap saved, does not match the definition: no such option, no such choice, or a choice number past the last. The import stops.",
+    fix: "Use an option and choice the definition lists; the message names them.",
+  },
+  "layout-options-defaulted": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVia", "importVial"],
+    meaning:
+      "The definition has layout options, but the files do not say which are fitted and you named none. Each option takes its first choice. VIA does not save the choices. Vial does, so for Vial this means the saved keymap lacks them.",
+    fix: "Nothing to fix if the first choices are right. Otherwise pass the options you fit, with `options`, or `--option` in the CLI.",
+  },
+  "keymap-matrix-mismatch": {
+    group: "importer",
+    severity: ["error"],
+    reportedBy: ["importVia", "importVial"],
+    meaning:
+      "A saved Layer holds a different number of keycodes from the definition's matrix, which needs rows times columns. The import stops.",
+    fix: "Check the saved keymap was made for this definition.",
+  },
+  "keymap-board-mismatch": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVia"],
+    meaning:
+      "The VIA keymap was saved from a board with other USB ids than the definition's. The import goes ahead.",
+    fix: "Check that the two files belong together. Nothing to fix if they do.",
+  },
+  "split-rows-overlap": {
+    group: "importer",
+    severity: ["error"],
+    reportedBy: ["importVia", "importVial"],
+    meaning:
+      "You asked for `split`, but the first half of the matrix's rows and the rest do not part the board into a left and a right Half: a Key wired to the left rows reaches right of one wired to the right rows, or all Keys sit on one side. The import stops.",
+    fix: "Import without `split` and set each Key's `half` in the Layout, or check the definition's matrix rows.",
+  },
+  "unknown-keycode": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVia", "importVial"],
+    meaning:
+      "A keycode is one chavi-viz cannot name, such as a name it does not list, a VIA hex value, or a tap dance the saved keymap does not define. The Key shows the code as written.",
+    fix: "Nothing to fix if the code is what you want shown. To show a name, pass it as a Label, with `labels`.",
+  },
+  "layer-mod-dropped": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVia", "importVial"],
+    meaning:
+      "An `LM(layer, mod)` key holds a Layer with a modifier on. The Key shows the Layer, not the modifier.",
+    fix: "Nothing to fix. The modifier is not shown. Add a Label by hand if you want it.",
+  },
+  "default-layer-unsupported": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVia", "importVial"],
+    meaning:
+      "A `DF(n)` key sets the default Layer, which chavi-viz cannot show. The Key reads `DF n`.",
+    fix: "Nothing to fix. Name the Key by hand if you want something clearer.",
+  },
+  "tap-dance-partial": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVial"],
+    meaning:
+      "A Vial tap dance does more than a tap and a hold: it sets a double tap or a tap-and-hold slot, or its tap or hold slot does more than one thing. The Key shows the tap and hold only.",
+    fix: "Nothing to fix. The extra actions are not shown.",
+  },
+  "combos-ignored": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVial"],
+    meaning: "The saved keymap sets combos, which chavi-viz does not show.",
+    fix: "Nothing to fix. Combos are left out.",
+  },
+  "key-overrides-ignored": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVial"],
+    meaning:
+      "The saved keymap sets key overrides that are turned on, which chavi-viz does not show.",
+    fix: "Nothing to fix. Key overrides are left out.",
+  },
+  "encoders-ignored": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVial"],
+    meaning: "The saved keymap sets encoders, which chavi-viz does not show.",
+    fix: "Nothing to fix. Encoders are left out.",
+  },
+  "binding-replaced": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVia", "importVial", "merge"],
+    meaning:
+      "A re-import with `previous` found a Binding whose firmware code changed since you edited it, or one you wrote without a `code`. The fresh Binding replaces the edited one.",
+    fix: "Check the Binding at the path and re-apply your edit if you still want it. Give edited Bindings a `code` so a re-import can tell a change in the firmware from your edit.",
+  },
+  "lines-guessed": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVia", "importVial", "merge"],
+    meaning:
+      "A re-import with `previous` found a Key that is new since the last import, in a Half you had numbered. Its `line` is a guess: the Line of the Keys geometry reads it beside.",
+    fix: "Check the `line` at the path, and correct it if the guess is wrong.",
+  },
+} as const satisfies Record<IssueCode, IssueDoc>;

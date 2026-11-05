@@ -5,7 +5,9 @@
 
 /** What a Key shows for a keycode: a short word or symbol, and its spoken name when it reads badly aloud. */
 export interface KeyLabel {
+  /** The text the Key shows. */
   label: string;
+  /** What a screen reader says in its place, when the Label reads badly aloud. */
   name?: string;
 }
 

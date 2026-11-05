@@ -1,0 +1,254 @@
+---
+title: JavaScript API
+description: validate, check, render and migrate.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+chavi-viz has no runtime dependencies, is ESM only, and ships its own types. It uses no Node modules, so `validate`, `check`, `render` and `migrate` run in Node (22.23.4 or later), Bun, Deno, Workers and the browser. The functions are synchronous and pure.
+
+## Entry points
+
+| Import                            | Holds                                                                       |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| `chavi-viz`                       | `validate`, `check`, `render`, `migrate`, `ChaviError` and the types below. |
+| `chavi-viz/importers/via`         | `importVia`. See [Importers](/reference/importers/).                        |
+| `chavi-viz/importers/vial`        | `importVial`.                                                               |
+| `chavi-viz/importers/shared`      | `relabel` and `merge`.                                                      |
+| `chavi-viz/base.css`              | The structural CSS. See [CSS](/reference/css/).                             |
+| `chavi-viz/theme.css`             | The optional theme.                                                         |
+| `chavi-viz/schema/v1/layout.json` | The JSON Schema for a Layout. See [Schemas](/reference/schemas/).           |
+| `chavi-viz/schema/v1/keymap.json` | The JSON Schema for a Keymap.                                               |
+| `chavi-viz/package.json`          | The package manifest.                                                       |
+
+The `chavi` command is a separate bin. See [CLI](/reference/cli/).
+
+## Input and normalised types
+
+A document has two types. The `Input` type is what an author may write. The plain type is what `validate` and `check` return, with every default applied. Fields are on [Format](/reference/format/).
+
+| Written        | Normalised | Differences                                                                                                             |
+| -------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `LayoutInput`  | `Layout`   | `name` stays optional. Each Key has `w`, `h` and `r` set.                                                               |
+| `KeyInput`     | `Key`      | `w`, `h` and `r` are required.                                                                                          |
+| `KeymapInput`  | `Keymap`   | `roles` is always a list, and every Layer's Bindings are a list in Key order.                                           |
+| `LayerInput`   | `Layer`    | `bindings` is a list of `Binding`.                                                                                      |
+| `BindingInput` | `Binding`  | A bare string becomes `{ tap }`. `null` becomes `{ transparent: true }`. Each Binding carries the Role it ends up with. |
+
+`validate` returns a `Layout` for a Layout, but a `KeymapInput` for a Keymap, because a Keymap cannot be completed until `check` joins it to its Layout. `Role` is the same type on both sides. The package also exports `Issue`, `IssueCode`, `DocumentKind`, `Result` and `RenderOptions`.
+
+## `Issue` and `Result`
+
+```ts
+interface Issue {
+  severity: "error" | "warning";
+  code: IssueCode;
+  document?: "layout" | "keymap";
+  path: string;
+  message: string;
+}
+
+type Result<T> = { ok: true; value: T; issues: Issue[] } | { ok: false; issues: Issue[] };
+```
+
+- `severity`: an error stops a document from rendering. A warning never does.
+- `code`: a stable name for the problem. Match on this. Every code is on [Issue codes](/reference/issue-codes/), at `/reference/issue-codes/#<code>`, such as [`unknown-field`](/reference/issue-codes/#unknown-field).
+- `document`: which document `path` points into, when a call took two. `render` and `check` set it. `validate`, which takes one, leaves it out.
+- `path`: a JSON Pointer into the document as written, such as `/keys/3/w`.
+- `message`: a sentence for people. It may change between releases.
+
+A successful `Result` can still carry warnings, so `issues` is on both branches.
+
+## `validate`
+
+```ts
+function validate(doc: unknown): Result<Layout | KeymapInput>;
+```
+
+Checks one document's own shape, switching on its `kind`. It never throws: any input, even `42` or `null`, comes back as issues. A Layout comes back with its defaults applied. A Keymap comes back as written. A field it does not know is left out with an [`unknown-field`](/reference/issue-codes/#unknown-field) warning. A document in an older format version is upgraded first, with an [`outdated-version`](/reference/issue-codes/#outdated-version) warning.
+
+```js
+import { readFile } from "node:fs/promises";
+import { validate } from "chavi-viz";
+
+const layout = JSON.parse(await readFile("twin.layout.json", "utf8"));
+const result = validate(layout);
+console.log(result.ok, result.issues);
+console.log(result.value.keys[0]);
+```
+
+```text
+true []
+{ x: 0, y: 0.5, w: 1, h: 1, r: 0, half: 'left', id: 'esc' }
+```
+
+A problem comes back as an issue:
+
+```js
+validate({ kind: "layout", version: 1, id: "x", keys: [{ x: 0, y: 0, color: "red" }] }).issues;
+```
+
+```json
+[
+  {
+    "severity": "warning",
+    "code": "unknown-field",
+    "path": "/keys/0/color",
+    "message": "A Key has no field \"color\", so it is left out. Check its spelling, or update chavi-viz if a newer version added it."
+  }
+]
+```
+
+```js
+validate(42);
+// { ok: false, issues: [{ severity: "error", code: "invalid-type", path: "", message: "A document must be an object." }] }
+```
+
+## `check`
+
+```ts
+function check(layout: Layout, keymap: KeymapInput): Result<Keymap>;
+```
+
+Joins a Keymap to its Layout. The Keymap must name the Layout (`layout-mismatch`), every Layer written as a list needs one Binding per Key (`binding-count-mismatch`), and every Layer keyed by Key id must name real Keys (`unknown-key`). A keyed base Layer must cover every Key (`transparent-on-base`). Every issue points into the Keymap, so each has `document: "keymap"`.
+
+On success the Keymap is normalised: every Layer's Bindings are a list in Key order, and each Binding carries its Role, either its own `role` or the one a `match` gives it.
+
+Pass documents that came through `validate`. `check` does not re-check their shape. It reports problems as issues and does not throw for documents `validate` accepted.
+
+```js
+import { check, validate } from "chavi-viz";
+
+const keymap = JSON.parse(await readFile("twin.keymap.json", "utf8"));
+const joined = check(validate(layout).value, validate(keymap).value);
+console.log(joined.ok, joined.issues);
+console.log(joined.value.layers[0].bindings.slice(0, 2));
+console.log(joined.value.layers[0].bindings[13]);
+```
+
+```text
+true []
+[ { tap: 'Esc' }, { tap: '1' } ]
+{ tap: 'Space', hold: { layer: 'nav' }, role: 'layer' }
+```
+
+## `render`
+
+```ts
+function render(layout: LayoutInput, keymap: KeymapInput, options?: RenderOptions): string;
+```
+
+Renders a Layout and a Keymap on it to one HTML string, for any framework's raw-HTML escape hatch. The string holds no style element and no script. [`base.css`](/reference/css/) lays it out.
+
+`render` validates and joins both documents itself, so pass the documents as written. You do not call `validate` or `check` first.
+
+### What it throws
+
+| Throws       | When                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ChaviError` | Either document has an error, or the Keymap does not fit the Layout. It carries every issue found, warnings included, each with a `document` of `"layout"` or `"keymap"`. |
+| `RangeError` | An option is out of range: `headingLevel` not a whole number from 1 to 5, `id` empty or holding whitespace, or `legend` not a boolean.                                    |
+
+Warnings never stop a render, and `render` does not return them. To see them, call `validate` and `check` yourself.
+
+```js
+import { ChaviError, render } from "chavi-viz";
+
+try {
+  render(layout, { ...keymap, layout: "other" });
+} catch (error) {
+  console.log(error instanceof ChaviError);
+  console.log(error.message);
+  console.log(error.issues);
+}
+```
+
+```text
+true
+1 error in the documents:
+keymap#/layout layout-mismatch: The Keymap is for the Layout "other", not "twin".
+[
+  {
+    severity: 'error',
+    code: 'layout-mismatch',
+    document: 'keymap',
+    path: '/layout',
+    message: 'The Keymap is for the Layout "other", not "twin".'
+  }
+]
+```
+
+### `RenderOptions`
+
+Every option is optional.
+
+| Option         | Type       | Default           | Meaning                                                                                                                                                                                                        |
+| -------------- | ---------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `headingLevel` | `1` to `5` | `2`               | The heading level of the board's title. Each Layer gets a visually hidden heading one level down.                                                                                                              |
+| `id`           | `string`   | The Keymap's `id` | The anchor root every id on the board grows from. Non-empty, with no whitespace. Give each board on a page its own, so two copies of one Keymap never share ids or Layer radios.                               |
+| `legend`       | `boolean`  | `true`            | Whether the Keymap's Roles are listed as a Legend after the Layers. Set it to `false` when several boards on a page share one Legend. Keys carry their Roles either way. A Keymap with no Roles has no Legend. |
+
+```js
+const html = render(layout, keymap);
+console.log(html.length);
+console.log(html.slice(0, 520));
+```
+
+```text
+12543
+<section class="chavi" id="twin-main" aria-labelledby="twin-main-title"><h2 class="chavi-title" id="twin-main-title"><span class="chavi-layout-name">Twin</span> <span class="chavi-keymap-name">Daily</span></h2><div class="chavi-layers" style="--chavi-layers:2"><input class="chavi-switch" type="radio" name="twin-main-layer" id="twin-main-layer-base" value="base" checked aria-labelledby="twin-main-layer-base-tab"><label class="chavi-tab" id="twin-main-layer-base-tab" for="twin-main-layer-base">Base</label>…
+```
+
+With options, the title becomes an `h3` and the anchor root changes:
+
+```js
+render(layout, keymap, { headingLevel: 3, id: "daily", legend: false });
+// <section class="chavi" id="daily" aria-labelledby="daily-title"><h3 class="chavi-title" id="daily-title">…
+```
+
+## `migrate`
+
+```ts
+function migrate(doc: unknown): Result<Record<string, unknown>>;
+```
+
+Upgrades a document, as written, to the newest format version (1). It returns a new document and leaves yours alone. Shorthand, field order and unknown fields are kept. It reads only `kind` and `version`; checking the rest is `validate`'s work, and `validate` calls `migrate` for you. It never throws.
+
+```js
+import { migrate } from "chavi-viz";
+
+migrate(layout).ok; // true, value is the document as written
+migrate({ kind: "layout", version: 7 }); // unsupported-version
+migrate(null); // invalid-type
+```
+
+```json
+{
+  "ok": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "unsupported-version",
+      "path": "/version",
+      "message": "This document is format version 7, but this package reads up to 1. Update chavi-viz to read it."
+    }
+  ]
+}
+```
+
+A document already at version 1 comes back as it is.
+
+## `ChaviError`
+
+```ts
+class ChaviError extends Error {
+  name: "ChaviError";
+  readonly issues: readonly Issue[];
+}
+```
+
+Thrown by `render`. `issues` holds every issue found in both documents, warnings included. `message` lists the errors, one per line, as `document#path code: message`.
+
+<Aside>
+  The Importers have their own entry points and never throw. See [Importers](/reference/importers/).
+</Aside>

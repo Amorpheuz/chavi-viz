@@ -1,0 +1,34 @@
+---
+// The board as `chavi render` writes it: the installed package's own bin, run
+// at build time, so a broken bin fails the build.
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+import "chavi-viz/base.css";
+import "chavi-viz/theme.css";
+
+// Paths start from the site folder, where the build runs: a built component's
+// import.meta.url points into dist.
+const require = createRequire(path.resolve("package.json"));
+const manifestPath = require.resolve("chavi-viz/package.json");
+const bin = path.join(path.dirname(manifestPath), require(manifestPath).bin.chavi);
+const twin = path.resolve("../test/fixtures/twin");
+
+const html = execFileSync(
+  process.execPath,
+  [
+    bin,
+    "render",
+    path.join(twin, "twin.layout.json"),
+    path.join(twin, "twin.keymap.json"),
+    "--id",
+    "html-twin",
+    "--heading-level",
+    "3",
+  ],
+  { encoding: "utf8" },
+);
+---
+
+<div set:html={html} />

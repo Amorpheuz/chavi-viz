@@ -26,6 +26,15 @@ vp fmt src/theme.css
 
 `--check` exits 1 when the section is out of date, and a unit test fails the same way.
 
+## gen-issue-codes.ts
+
+Writes `site/src/content/docs/reference/issue-codes.md`, the docs site's list of issue codes, from the catalogue in `src/issues.ts`, the record in `site/src/issue-codes/docs.ts` and the known-bad corpus. Edit the record, then regenerate and format; a unit test fails when the page is out of date:
+
+```sh
+vpx scripts/gen-issue-codes.ts
+vp fmt site/src/content/docs/reference/issue-codes.md
+```
+
 ## packed-suite.sh
 
 Installs a packed tarball into an empty folder, as a user would, and runs the packed suite there with Node, Bun or Deno. CI runs it on every pull request:

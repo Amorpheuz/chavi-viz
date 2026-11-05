@@ -1,0 +1,70 @@
+---
+title: JSON Schemas
+description: The published schemas and what they don't check.
+---
+
+chavi-viz publishes a JSON Schema for each kind of document. Point your editor at one and it underlines typos and offers the known values as you type.
+
+## The URLs
+
+| Document | `$id` and URL                                       |
+| -------- | --------------------------------------------------- |
+| Layout   | `https://chavi.amorpheuz.dev/schema/v1/layout.json` |
+| Keymap   | `https://chavi.amorpheuz.dev/schema/v1/keymap.json` |
+
+The `v1` in the path is the format's major version. Both schemas are served as `application/schema+json` with `Access-Control-Allow-Origin: *`, so a browser tool on any origin can fetch them.
+
+The `v1` URLs only ever gain things: a release may add an optional field or a value, and never removes or renames one. They always serve the schema of the newest release's format version 1.
+
+## Use one in an editor
+
+Put the URL in the document's `$schema` field. Editors such as VS Code read it:
+
+```json
+{
+  "$schema": "https://chavi.amorpheuz.dev/schema/v1/layout.json",
+  "kind": "layout",
+  "version": 1,
+  "id": "pad",
+  "keys": [{ "x": 0, "y": 0 }]
+}
+```
+
+`validate` and `render` ignore `$schema`. `migrate` rewrites it only when it is the URL of a chavi schema, so a schema of your own is left alone.
+
+## In the package
+
+The same files ship in the package, so you can use them offline or in a build step:
+
+| File                              | Document |
+| --------------------------------- | -------- |
+| `chavi-viz/schema/v1/layout.json` | Layout   |
+| `chavi-viz/schema/v1/keymap.json` | Keymap   |
+
+```js
+import layoutSchema from "chavi-viz/schema/v1/layout.json" with { type: "json" };
+```
+
+## What they check
+
+Each schema checks one document's own shape: its fields, their types, the values it lists and the constraints on them. It rejects unknown fields and lists only known values, so an editor flags a misspelt field or a `mode` the format doesn't have. The validator reads those two cases more gently, as the warnings [`unknown-field`](/reference/issue-codes/#unknown-field) and [`unknown-value`](/reference/issue-codes/#unknown-value), since a newer package may have written them.
+
+The schemas also cover the rules on `rx` and `ry` for a rotated Key, the Half every Key must name once one does, and the Line every Key of a Half must name once one does.
+
+## What they don't check
+
+**The schemas don't cover join checks between a Layout and a Keymap, or warnings.** Standard JSON Schema can't compare one value with another, and it has no warnings. Run `validate` and `check`, or `chavi validate` ([CLI reference](/reference/cli/)), to catch these:
+
+| Problem                                                                                | Code                                                                                                                                       |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Two Keys, Layers or Roles with the same `id`                                           | [`duplicate-id`](/reference/issue-codes/#duplicate-id)                                                                                     |
+| A Layer action that names a Layer the Keymap doesn't have                              | [`unknown-layer`](/reference/issue-codes/#unknown-layer)                                                                                   |
+| A Binding whose `role` names a Role the Keymap doesn't declare                         | [`unknown-role`](/reference/issue-codes/#unknown-role)                                                                                     |
+| A Keymap whose `layout` isn't the Layout's `id`                                        | [`layout-mismatch`](/reference/issue-codes/#layout-mismatch)                                                                               |
+| A Layer with a different number of Bindings than the Layout has Keys                   | [`binding-count-mismatch`](/reference/issue-codes/#binding-count-mismatch)                                                                 |
+| A keyed Layer that names a Key `id` the Layout doesn't have                            | [`unknown-key`](/reference/issue-codes/#unknown-key)                                                                                       |
+| A `match` that gives its Role to no Binding (a warning)                                | [`unused-match`](/reference/issue-codes/#unused-match)                                                                                     |
+| A Layer no Key reaches (a warning)                                                     | [`unreachable-layer`](/reference/issue-codes/#unreachable-layer)                                                                           |
+| A Half whose Lines are out of order, or whose reading order is a close call (warnings) | [`lines-out-of-order`](/reference/issue-codes/#lines-out-of-order), [`reading-order-unsure`](/reference/issue-codes/#reading-order-unsure) |
+
+A document can pass its schema and still fail `render`. The [format reference](/reference/format/) lists every rule the validator enforces.

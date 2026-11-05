@@ -3,5 +3,28 @@ title: chavi-viz
 description: Render a keyboard's layout and keymap as accessible, no-JavaScript HTML.
 ---
 
-chavi-viz renders a keyboard's layout and keymap as HTML that needs no
-JavaScript. See the [example board](/example/).
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+
+chavi-viz renders a keyboard's Layout and Keymap as HTML: the board drawn Key by Key, each Layer on its own, and a Legend of its Roles. The HTML is a list a screen reader can read in order, and Layers switch with plain radio buttons and labels, so it needs no JavaScript.
+
+The package has no framework in it. You get a string, and you put it in a React, Vue or Svelte component, an Astro page or a static file. Importers read the files that VIA and Vial save and write the Layout and Keymap for you, and a re-import keeps your hand edits.
+
+<CardGrid>
+  <LinkCard title="Example" description="A split board, rendered." href="/example/" />
+  <LinkCard title="Recipes" description="React, Svelte and plain HTML." href="/recipes/html/" />
+  <LinkCard
+    title="Format reference"
+    description="The Layout and Keymap documents."
+    href="/reference/format/"
+  />
+  <LinkCard
+    title="Reading order"
+    description="How a screen reader moves over a board."
+    href="/guides/reading-order/"
+  />
+  <LinkCard
+    title="Coding agents"
+    description="What to paste into AGENTS.md."
+    href="/guides/coding-agents/"
+  />
+</CardGrid>

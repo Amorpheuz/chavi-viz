@@ -1,0 +1,74 @@
+---
+title: Svelte
+description: Render a board in a Svelte component on the server.
+tableOfContents: false
+---
+
+import WideColumn from "../../../components/recipes/WideColumn.astro";
+
+import SvelteBoard from "../../../components/recipes/SvelteBoard.svelte";
+
+The board below is a Svelte component, rendered when the site was built.
+
+<WideColumn />
+
+<div class="not-content">
+  <SvelteBoard />
+</div>
+
+## Install
+
+```sh
+npm install chavi-viz
+```
+
+## The component
+
+```svelte title="SvelteBoard.svelte"
+<script lang="ts">
+  import { render, type KeymapInput, type LayoutInput } from "chavi-viz";
+  import "chavi-viz/base.css";
+  import "chavi-viz/theme.css";
+
+  import keymap from "../../../../test/fixtures/twin/twin.keymap.json";
+  import layout from "../../../../test/fixtures/twin/twin.layout.json";
+
+  const html = render(layout as LayoutInput, keymap as KeymapInput, {
+    id: "svelte-twin",
+    headingLevel: 3,
+  });
+</script>
+
+{@html html}
+```
+
+`render` returns a string of HTML, so the component inserts it with `{@html}`.
+`render` escapes every Label, so the string is safe to insert. The component adds no
+wrapper element.
+
+## Where the CSS comes from
+
+The component imports `chavi-viz/base.css` and `chavi-viz/theme.css` in its
+script. Your bundler adds them to the page. `base.css` carries the layout and
+the Layer tabs; `theme.css` is Ink, the optional look, and you can replace it with your own. See the [CSS reference](/reference/css/).
+
+## Options worth knowing
+
+| Option         | Use it to                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | Give the board its own anchor root. Use a different `id` for each board on a page, so two boards never share ids or Layer radios. |
+| `headingLevel` | Set the level of the board's title, 1 to 5, to fit the page's headings.                                                           |
+| `legend`       | Leave out the Legend when several boards share one.                                                                               |
+
+The full list is in the [API reference](/reference/api/).
+
+## Errors
+
+`render` throws a `ChaviError` when the Layout or Keymap has an error. On a page rendered at build time, as this one is, the error fails the build. See the [API reference](/reference/api/) for the error's shape and
+the [issue codes](/reference/issue-codes/) for what each code means.
+
+## No browser, no client JavaScript
+
+`render` needs no browser and no DOM. The page ships the board as HTML and CSS.
+The Layer tabs are radio buttons and labels, so they work with scripts turned
+off. Render the component on the server: in Astro with no `client:` directive, as this page does, or in SvelteKit on a page with `export const csr = false`. It then renders once and sends no framework code to the browser.

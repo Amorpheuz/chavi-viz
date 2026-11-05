@@ -1,0 +1,233 @@
+---
+title: Importers
+description: importVia, importVial, relabel and merge.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+An Importer turns a firmware's files into a Layout and a Keymap. There are two: `importVia` for VIA and `importVial` for Vial. They take two parsed JSON files, so they use no file system and run in any runtime. From the command line, use [`chavi import`](/reference/cli/).
+
+| Import                       | Holds                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chavi-viz/importers/via`    | `importVia`, and the types `ViaInput`, `ViaOptions`, `ImporterOptions`, `ImportResult`, `ImportIds`, `LayoutOptions`, `Labels`, `KeyLabel`. |
+| `chavi-viz/importers/vial`   | `importVial`, and the types `VialInput`, `VialOptions`, plus the same shared types.                                                         |
+| `chavi-viz/importers/shared` | `relabel`, `merge`, and the types `Previous`, `Fresh`, `ImportResult`, `Labels`, `KeyLabel`.                                                |
+
+## Where the files come from
+
+- **VIA.** The definition is the board's VIA definition JSON, such as one from the `the-via/keyboards` repository. The saved keymap is a `.layout.json` from VIA's Save + Load pane.
+- **Vial.** The definition is the board's `vial.json`, built into its firmware. The saved keymap is a `.vil`, from Vial's File menu (where it is called a layout).
+
+## `importVia` and `importVial`
+
+```ts
+function importVia(input: ViaInput, options?: ViaOptions): ImportResult;
+function importVial(input: VialInput, options?: VialOptions): ImportResult;
+
+interface ViaInput {
+  definition: unknown; // the definition, parsed from JSON
+  keymap: unknown; // the saved keymap, parsed from JSON
+}
+```
+
+`VialInput` has the same two fields. Parse the files first, as `JSON.parse` does. A `.vil` is JSON under another extension.
+
+### Options
+
+| Option     | Importer | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `options`  | both     | The layout options fitted, named by the definition's labels. A toggle takes `true` or `false`, or a word git reads as one (`"yes"`, `"off"`). A list takes the name of its choice, as in `{ "ISO Enter": true, "Bottom Row": "6.25U" }`. VIA does not save them, so each one left out takes its first choice, with a [`layout-options-defaulted`](/reference/issue-codes/#layout-options-defaulted) warning. Vial saves them, so each one left out keeps the saved choice, and the ones you name replace it. A name or choice the definition lacks is an [`unknown-layout-option`](/reference/issue-codes/#unknown-layout-option) error. |
+| `labels`   | both     | Your own Labels by keycode, as the saved keymap spells it, read before chavi-viz's own: `{ "KC_LGUI": "⌘" }`, or with a spoken name, `{ "KC_LALT": { "label": "⌥", "name": "Option" } }`. A Label for a keycode reaches it inside other codes too, such as `LGUI(KC_C)` or a mod-tap's hold. A Label for a whole code, such as `MACRO(0)`, replaces what its tap shows. Neither changes what a Binding does: a Layer action still reads as its Layer. Vial spells a macro `M0`, and a code it saved as hex is read in QMK's spelling, as `LM(1,MOD_LSFT)`.                                                                               |
+| `id`       | both     | `{ layout, keymap }`: ids in place of the ones made from the definition's name. By default the Layout's id is a slug of the board's name and the Keymap's is that with `-keymap`.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `split`    | both     | `true` splits the board into Halves by matrix row. See [Split detection](#split-detection).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `previous` | both     | An earlier import you have edited, `{ layout, keymap }` with either or both. See [Re-importing](#re-importing).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+
+### What it returns
+
+```ts
+type ImportResult =
+  | { ok: true; layout: LayoutInput; keymap: KeymapInput; issues: Issue[] }
+  | { ok: false; issues: Issue[] };
+```
+
+On `ok: true` the `layout` and `keymap` are valid documents, written in the newest format version with a `$schema` line. Pass them to [`render`](/reference/api/#render). `issues` holds warnings. On `ok: false` there are no documents, and `issues` holds at least one error. The Layout's Keys carry `line` from their matrix rows. A Keymap holds every Layer that does something or that a Key turns on, with ids `layer-0`, `layer-1` and so on.
+
+```js
+import { importVia } from "chavi-viz/importers/via";
+
+const definition = {
+  name: "Mini",
+  vendorId: "0x1234",
+  productId: "0x0001",
+  matrix: { rows: 2, cols: 2 },
+  layouts: { keymap: [["0,0", "0,1", { x: 1 }, "1,0", "1,1"]] },
+};
+const saved = {
+  name: "Mini",
+  vendorProductId: 305397761,
+  layers: [
+    ["KC_A", "MO(1)", "KC_LGUI", "KC_MPLY"],
+    ["KC_TRNS", "KC_TRNS", "KC_B", "KC_NO"],
+  ],
+};
+const result = importVia({ definition, keymap: saved });
+console.log(result.ok, result.issues);
+console.log(JSON.stringify(result.keymap.layers));
+```
+
+```text
+true []
+[{"id":"layer-0","bindings":[{"tap":"A","code":"KC_A"},{"hold":{"layer":"layer-1"},"code":"MO(1)"},{"tap":"GUI","code":"KC_LGUI"},{"tap":"⏯","name":"Play/Pause","code":"KC_MPLY"}]},{"id":"layer-1","bindings":[null,null,{"tap":"B","code":"KC_B"},{"none":true}]}]
+```
+
+`importVial` is called the same way, with the `vial.json` and the parsed `.vil`.
+
+### Problems are issues
+
+An Importer reports problems as issues and does not throw. Whatever you pass in, including `undefined`, a number, or options that are not an object, comes back as `{ ok: false, issues }` or as documents with warnings.
+
+```js
+importVia({ definition, keymap: { layers: [["KC_A"]] } });
+```
+
+```json
+{
+  "ok": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "keymap-matrix-mismatch",
+      "path": "/keymap/layers/0",
+      "message": "The Layer holds 1 keycode, but the definition's 2 × 2 matrix needs 4."
+    }
+  ]
+}
+```
+
+An issue about an input file has a path that starts with that file's name in the input, as `/keymap/layers/2/14` or `/definition/matrix`, and no `document`. An issue about a document the Importer wrote has a `document` of `"layout"` or `"keymap"`. Any error, from reading the files or from validating the result, stops the import before documents are returned.
+
+### What is lossy
+
+| Left out or changed                                                                                     | Reported as                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A keycode chavi-viz cannot read, or a Layer it names that the keymap lacks. It shows as written.        | [`unknown-keycode`](/reference/issue-codes/#unknown-keycode) warning                                                                                                                                                                               |
+| A Layer key that also holds a modifier, such as `LM`: only the Layer shows.                             | [`layer-mod-dropped`](/reference/issue-codes/#layer-mod-dropped) warning                                                                                                                                                                           |
+| `DF`, which sets the default Layer: the Key reads `DF n`.                                               | [`default-layer-unsupported`](/reference/issue-codes/#default-layer-unsupported) warning                                                                                                                                                           |
+| A Vial tap dance's double tap, tap and hold, or a hold that does more than hold. The tap and hold show. | [`tap-dance-partial`](/reference/issue-codes/#tap-dance-partial) warning                                                                                                                                                                           |
+| Vial combos, key overrides and encoders.                                                                | [`combos-ignored`](/reference/issue-codes/#combos-ignored), [`key-overrides-ignored`](/reference/issue-codes/#key-overrides-ignored), [`encoders-ignored`](/reference/issue-codes/#encoders-ignored) warnings, once each, and only when one is set |
+| Layout options VIA does not save.                                                                       | [`layout-options-defaulted`](/reference/issue-codes/#layout-options-defaulted) warning                                                                                                                                                             |
+| A keymap saved from another board (VIA only, by USB ids).                                               | [`keymap-board-mismatch`](/reference/issue-codes/#keymap-board-mismatch) warning                                                                                                                                                                   |
+| Layers that do nothing and no Key turns on.                                                             | Left out, with no issue.                                                                                                                                                                                                                           |
+
+### Split detection
+
+A board is one piece unless you pass `split: true`; Halves are never guessed. With `split: true` the first half of the matrix's rows is the left Half and the rest the right. Every Key on the left rows must sit wholly left of every Key on the right rows, once turned. If they do not, the import stops with a [`split-rows-overlap`](/reference/issue-codes/#split-rows-overlap) error.
+
+```js
+const split = importVia({ definition, keymap: saved }, { split: true });
+console.log(JSON.stringify(split.layout.keys));
+```
+
+```text
+[{"x":0,"y":0,"half":"left","line":0},{"x":1,"y":0,"half":"left","line":0},{"x":3,"y":0,"half":"right","line":0},{"x":4,"y":0,"half":"right","line":0}]
+```
+
+Each matrix row becomes a Line in its Half. These Lines are a guess from the wiring. If they are wrong for your board, write your own, and a re-import keeps them.
+
+## `relabel`
+
+```ts
+function relabel(keymap: KeymapInput, labels: Labels): KeymapInput;
+```
+
+Returns a copy of an imported Keymap with your Labels in place, keyed by the firmware code each Binding remembers in `code`. It does what an Importer's `labels` option does, to a Keymap you already imported. A Label replaces the spoken name chavi-viz gave, unless it brings its own. A Binding no label reaches is left as it is, hand edits and all, and so are its Layer actions and its Role. It does not change the Keymap you pass.
+
+```js
+import { relabel } from "chavi-viz/importers/shared";
+
+const labelled = relabel(result.keymap, { KC_LGUI: "⌘" });
+console.log(JSON.stringify(labelled.layers[0].bindings[2]));
+```
+
+```text
+{"tap":"⌘","code":"KC_LGUI"}
+```
+
+## Re-importing
+
+Pass your edited documents as `previous`, or call `merge` on a fresh import. Either lays a fresh import over the earlier one, so a change in the firmware does not lose your edits.
+
+```ts
+function merge(previous: Previous, fresh: Fresh): ImportResult;
+
+interface Previous {
+  layout?: unknown;
+  keymap?: unknown;
+}
+interface Fresh {
+  layout: LayoutInput;
+  keymap: KeymapInput;
+}
+```
+
+`previous` can hold the Layout, the Keymap or both, in any format version. `fresh` is an Importer's own `layout` and `keymap`. The result is validated as an import's is. `merge` keeps:
+
+- **Ids.** The Layout's `id`, each Key's `id` by its place, the Keymap's `id`, and each Layer's `id`. They win over `id` and the ones made up.
+- **Names and Roles.** The Keymap's `name` and `roles`, and each Layer's `name`.
+- **Bindings.** A Binding stays as you edited it where its `code` is still the firmware's code at its place. Your `tap`, `name` and `role` stay. Layer actions keep naming the Layer their code reaches.
+- **Lines.** A Half's Lines carry over Key by Key. Each fresh Key takes the Line of a previous Key of the same Half with the same `x y w h r rx ry` and second rectangle, wherever it sits in the order. The fresh import's own Lines are used only for a Half that had none, so your numbering always wins.
+
+Layers are matched by id. The base Layers match, so do Layers a Layer action reaches from a Binding whose code is the same on both sides, and the rest match in order.
+
+Elsewhere the fresh Binding wins:
+
+| Warning                                                        | When                                                                                                                                                                                                                 |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`binding-replaced`](/reference/issue-codes/#binding-replaced) | The firmware's code at a place changed, or a Binding you wrote without a `code` showed or did something else. A Binding without a `code` cannot be told apart from a change, so keep `code` when you edit a Binding. |
+| [`lines-guessed`](/reference/issue-codes/#lines-guessed)       | A fresh Key matched no previous Key, in a Half whose matched Keys have Lines. It takes the Line of the row geometry reads it in among them.                                                                          |
+
+A `previous` whose version cannot be read is an error under `/previous/layout` or `/previous/keymap`.
+
+This example edits the imported Keymap by hand, then re-imports after the firmware changed `KC_MPLY` to `KC_MUTE`:
+
+```js
+import { merge } from "chavi-viz/importers/shared";
+
+const edited = {
+  ...result.keymap,
+  id: "mine",
+  name: "Mine",
+  layers: result.keymap.layers.map((layer, i) =>
+    i === 0
+      ? { ...layer, bindings: layer.bindings.map((b, k) => (k === 0 ? { ...b, tap: "α" } : b)) }
+      : layer,
+  ),
+};
+saved.layers[0][3] = "KC_MUTE";
+const fresh = importVia({ definition, keymap: saved });
+const merged = merge({ keymap: edited }, fresh);
+console.log(merged.ok, merged.issues);
+console.log(merged.keymap.id, JSON.stringify(merged.keymap.layers[0].bindings));
+```
+
+```text
+true [
+  {
+    severity: 'warning',
+    code: 'binding-replaced',
+    document: 'keymap',
+    path: '/layers/0/bindings/3',
+    message: "The firmware's code here changed from KC_MPLY to KC_MUTE, so the fresh Binding replaces the edited one."
+  }
+]
+mine [{"tap":"α","code":"KC_A"},{"hold":{"layer":"layer-1"},"code":"MO(1)"},{"tap":"GUI","code":"KC_LGUI"},{"tap":"🔇","name":"Mute","code":"KC_MUTE"}]
+```
+
+The `α` stays, the id stays, and the changed key takes the fresh Binding.
+
+<Aside>
+  `merge` does not throw for a `previous` of any content. It does throw a `TypeError` if `previous`
+  or `fresh` is not an object, or `fresh` lacks a `layout` or `keymap`.
+</Aside>
+
+With the CLI, `chavi import --out <dir>` run twice does this for you. See [CLI](/reference/cli/).

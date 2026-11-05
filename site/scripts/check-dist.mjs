@@ -1,6 +1,6 @@
 // Fails the build unless the built site is what it should be: the schemas the
 // installed package ships, the headers that serve them, the example board,
-// a search index and a Credits page.
+// a search index, a Credits page and the llms.txt files.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,16 @@ import { schemaNames } from "./schemas-integration.mjs";
 
 /** The start of the rendered board (src/render/html.ts): its root section. */
 export const marker = '<section class="chavi" id="twin"';
+
+/** The recipe pages, each with the id of the board it renders at build time. */
+export const recipes = [
+  { slug: "react", id: "react-twin" },
+  { slug: "svelte", id: "svelte-twin" },
+  { slug: "html", id: "html-twin" },
+];
+
+/** An issue code that llms-full.txt must carry, from the issue-codes page. */
+export const knownCode = "binding-count-mismatch";
 
 const read = (file) => (existsSync(file) ? readFileSync(file) : undefined);
 
@@ -45,11 +55,43 @@ export function checkDist(dist, installedPackage) {
   const example = read(path.join(dist, "example/index.html"))?.toString() ?? "";
   if (!example.includes(marker)) errors.push("dist/example/index.html has no rendered board.");
 
+  // A recipe page renders its board at build time. A `client:` directive would
+  // leave an <astro-island>, and the board would no longer be the server's.
+  for (const { slug, id } of recipes) {
+    const page = `recipes/${slug}/index.html`;
+    const html = read(path.join(dist, page))?.toString();
+    if (html === undefined) errors.push(`dist/${page} is missing.`);
+    else {
+      if (!html.includes(`<section class="chavi" id="${id}"`)) {
+        errors.push(`dist/${page} has no rendered board (id ${id}).`);
+      }
+      if (html.includes("<astro-island")) {
+        errors.push(
+          `dist/${page} has an <astro-island>: the board must render without a client: directive.`,
+        );
+      }
+    }
+  }
+
   if (!existsSync(path.join(dist, "pagefind/pagefind.js"))) {
     errors.push("dist/pagefind has no Pagefind index.");
   }
   if (!existsSync(path.join(dist, "credits/index.html"))) {
     errors.push("dist/credits/index.html (the Credits page) is missing.");
+  }
+
+  for (const name of ["llms.txt", "llms-full.txt"]) {
+    if (!existsSync(path.join(dist, name))) errors.push(`dist/${name} is missing.`);
+  }
+  const full = read(path.join(dist, "llms-full.txt"))?.toString();
+  if (full !== undefined && !full.includes(knownCode)) {
+    errors.push(`dist/llms-full.txt does not mention the issue code ${knownCode}.`);
+  }
+
+  const agents = read(path.join(dist, "guides/coding-agents.md"))?.toString();
+  if (agents === undefined) errors.push("dist/guides/coding-agents.md is missing.");
+  else if (!agents.includes("merge")) {
+    errors.push("dist/guides/coding-agents.md does not mention merge.");
   }
   return errors;
 }

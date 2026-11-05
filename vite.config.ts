@@ -128,6 +128,8 @@ export default defineConfig({
           "vite.config.ts",
           "site/astro.config.mjs",
           "site/scripts/**",
+          // Runs the packed bin at site build time.
+          "site/src/components/recipes/HtmlBoard.astro",
         ],
         rules: {
           "no-restricted-imports": "off",
