@@ -4,8 +4,11 @@
 import { isFields, type Fields } from "../fields.ts";
 import { Issues, type DocumentKind, type Issue } from "../issues.ts";
 import { upgrade, type Step } from "../migrate.ts";
+import { geometryRows } from "../reading.ts";
 import type {
   BindingInput,
+  Key,
+  KeyInput,
   KeymapInput,
   LayerInput,
   LayoutInput,
@@ -39,12 +42,13 @@ export function mergeWith(
   const keymap = upgraded(previous.keymap, "keymap", history, issues);
   if (failed()) return { ok: false, issues };
 
-  const mergedLayout = mergeLayout(layout, fresh.layout);
+  const guessed = new Issues("layout");
+  const mergedLayout = mergeLayout(layout, fresh.layout, guessed);
   // Bindings keyed by Key id are placed by the Layout they were written on.
   const keyIds = keyIdsOf(layout ?? mergedLayout);
   const replaced = new Issues("keymap");
   const mergedKeymap = mergeKeymap(keymap, fresh.keymap, mergedLayout.id, keyIds, replaced);
-  issues.push(...replaced.list, ...validateDocuments(mergedLayout, mergedKeymap));
+  issues.push(...guessed.list, ...replaced.list, ...validateDocuments(mergedLayout, mergedKeymap));
   return failed()
     ? { ok: false, issues }
     : { ok: true, layout: mergedLayout, keymap: mergedKeymap, issues };
@@ -75,18 +79,126 @@ const idOf = (thing: unknown): string | undefined =>
 const keyIdsOf = (layout: Fields | LayoutInput): (string | undefined)[] =>
   (Array.isArray(layout.keys) ? (layout.keys as unknown[]) : []).map(idOf);
 
-/** The fresh Layout under the previous Layout's id, each Key with the id the Key at its place had. */
-function mergeLayout(previous: Fields | undefined, fresh: LayoutInput): LayoutInput {
+/**
+ * The fresh Layout under the previous Layout's id, each Key with the id the
+ * Key at its place had, and each Half with the previous Layout's Lines
+ * where it had them; see {@link carryLines}.
+ */
+function mergeLayout(
+  previous: Fields | undefined,
+  fresh: LayoutInput,
+  issues: Issues,
+): LayoutInput {
   if (previous === undefined) return fresh;
   const keyIds = keyIdsOf(previous);
+  const before = Array.isArray(previous.keys) ? (previous.keys as unknown[]) : [];
   return {
     ...fresh,
     id: idOf(previous) ?? fresh.id,
-    keys: fresh.keys.map((key, place) => {
+    keys: carryLines(before, fresh.keys, issues).map((key, place) => {
       const id = keyIds[place];
       return id === undefined ? key : { ...key, id };
     }),
   };
+}
+
+/**
+ * The fresh Keys with the previous Layout's Lines, Half by Half. Each fresh
+ * Key is matched to an unmatched previous Key of the same Half with the same
+ * `x y w h r rx ry` and second rectangle, wherever it sits in the order,
+ * and takes its Line. A fresh Key without a match, in a Half where matched
+ * Keys have Lines, takes the Line of the row geometry reads it in among
+ * the matched Keys: the Line most of them in that row have, the lowest on
+ * a tie, or, in a row of its own, the nearest row's, the upper on a tie. Each such Key gets a `lines-guessed`
+ * warning. A Half the previous Layout gave no Lines, or none that matched,
+ * keeps the fresh import's, so an author's numbering always wins over the
+ * Importer's.
+ */
+function carryLines(previous: readonly unknown[], fresh: KeyInput[], issues: Issues): KeyInput[] {
+  const keys = [...fresh];
+  for (const half of new Set(fresh.map((key) => key.half))) {
+    const before = previous.filter((key) => isFields(key) && key.half === half);
+    const unmatched = new Map<string, Fields[]>();
+    for (const key of before as Fields[]) {
+      const shape = shapeOf(key);
+      if (shape !== undefined) unmatched.set(shape, [...(unmatched.get(shape) ?? []), key]);
+    }
+    const members = fresh.flatMap((key, k) => (key.half === half ? [k] : []));
+    const carried = new Map<number, number>();
+    for (const k of members) {
+      const line = lineOf(unmatched.get(shapeOf(fresh[k]!)!)?.shift());
+      if (line !== undefined) carried.set(k, line);
+    }
+    if (carried.size === 0) continue;
+
+    const placed = fresh.map(withDefaults);
+    const matched = [...carried.keys()];
+    for (const k of members) {
+      if (carried.has(k)) {
+        keys[k] = { ...fresh[k]!, line: carried.get(k)! };
+        continue;
+      }
+      // Read among the matched Keys alone, so other new Keys don't sway it.
+      const rows = geometryRows(
+        placed,
+        [...matched, k].toSorted((a, b) => a - b),
+      );
+      const linesIn = rows.map((row) => row.flatMap((m) => (m === k ? [] : [carried.get(m)!])));
+      const row = rows.findIndex((keysIn) => keysIn.includes(k));
+      const line = commonest(linesIn[row]!) ?? commonest(nearest(linesIn, row));
+      keys[k] = { ...fresh[k]!, line: line! };
+      issues.warning(
+        "lines-guessed",
+        `/keys/${k}/line`,
+        `Key ${k} is new since the previous import, so its Line, ${line}, is a guess: the Line of the Keys geometry reads it beside. Check it.`,
+      );
+    }
+  }
+  return keys;
+}
+
+/** A Key as written, with its size and turn filled in as validate fills them. */
+const withDefaults = (key: KeyInput): Key => ({
+  ...key,
+  w: key.w ?? 1,
+  h: key.h ?? 1,
+  r: key.r ?? 0,
+});
+
+/**
+ * A Key's place, size and turn, with its second rectangle, every default
+ * filled in, as one string to match Keys by; undefined for a Key without
+ * a place.
+ */
+function shapeOf(key: unknown): string | undefined {
+  if (!isFields(key) || typeof key.x !== "number" || typeof key.y !== "number") return undefined;
+  const number = (value: unknown, fallback: number) =>
+    typeof value === "number" ? value : fallback;
+  const w = number(key.w, 1);
+  const h = number(key.h, 1);
+  const turn = [number(key.r, 0), number(key.rx, 0), number(key.ry, 0)];
+  const second = [number(key.x2, 0), number(key.y2, 0), number(key.w2, w), number(key.h2, h)];
+  return [key.x, key.y, w, h, ...turn, ...second].join(" ");
+}
+
+/** The Line a previous Key names, if it names one validate would take. */
+const lineOf = (key: Fields | undefined): number | undefined =>
+  key !== undefined && Number.isInteger(key.line) && (key.line as number) >= 0
+    ? (key.line as number)
+    : undefined;
+
+/** The Line most often among some, the lowest on a tie; undefined for none. */
+function commonest(lines: readonly number[]): number | undefined {
+  const counts = new Map<number, number>();
+  for (const line of lines) counts.set(line, (counts.get(line) ?? 0) + 1);
+  return [...counts].toSorted(([a, m], [b, n]) => n - m || a - b)[0]?.[0];
+}
+
+/** The Lines of the row nearest the `row`-th that has any, the upper on a tie. */
+function nearest(linesIn: readonly number[][], row: number): number[] {
+  const rows = linesIn.flatMap((lines, r) => (lines.length > 0 ? [r] : []));
+  const closest = rows.reduce((best, r) => (Math.abs(r - row) < Math.abs(best - row) ? r : best));
+  return linesIn[closest]!;
 }
 
 /**

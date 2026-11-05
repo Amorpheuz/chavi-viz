@@ -9,10 +9,21 @@ import { merge } from "../../../src/importers/shared.ts";
 import { importVia } from "../../../src/importers/via.ts";
 import hiroSaved from "../../fixtures/saved/mnk65.layout.json" with { type: "json" };
 import hiro from "../../fixtures/via/mnk65.json" with { type: "json" };
+import kyria from "../../fixtures/via/kyria.json" with { type: "json" };
+import lunakey from "../../fixtures/via/lunakey-mini.json" with { type: "json" };
 import lumberjack from "../../fixtures/vial/lumberjack.json" with { type: "json" };
 import lumberjackSavedText from "../../fixtures/saved/lumberjack.vil?raw";
 import { withVersion0 } from "../../steps.ts";
-import type { BindingInput, KeymapInput, LayoutInput } from "../../../src/types.ts";
+import type { Fields } from "../../../src/fields.ts";
+import { numberHalf, readLines } from "../../../src/lines.ts";
+import { validate } from "../../../src/validate.ts";
+import type {
+  BindingInput,
+  KeyInput,
+  KeymapInput,
+  Layout,
+  LayoutInput,
+} from "../../../src/types.ts";
 
 /** Each issue as its severity, code, document and path. */
 const found = (result: {
@@ -379,5 +390,96 @@ describe("re-import the Lumberjack from Vial", () => {
     expect(bindings(result.keymap)).toEqual(
       bindings(fresh.keymap).map((layer) => layer.map((binding) => renamed(binding, ids))),
     );
+  });
+});
+
+describe("a Half's Lines", () => {
+  /** A saved keymap for a VIA board: one Layer of A, the size of its matrix. */
+  const filled = (definition: { matrix: { rows: number; cols: number } }) => ({
+    layers: [Array(definition.matrix.rows * definition.matrix.cols).fill("KC_A")],
+  });
+
+  /** Imports a VIA board, failing the test if it doesn't import. */
+  function via(
+    definition: typeof kyria | typeof lunakey,
+    options: Parameters<typeof importVia>[1],
+  ) {
+    const result = importVia({ definition, keymap: filled(definition) }, options);
+    if (!result.ok) throw new Error(`import failed: ${JSON.stringify(result.issues)}`);
+    return result;
+  }
+
+  /**
+   * The Kyria as first imported, with every Key given a Line by hand: the
+   * Line `chavi lines --number` fills in, plus 10, so no rule of chavi-viz's
+   * would make the same numbers up.
+   */
+  function handNumbered(): LayoutInput {
+    const { layout } = via(kyria, { options: { "Far Left 2U": false } });
+    const valid = validate(layout);
+    if (!valid.ok) throw new Error("expected the Kyria to validate");
+    const lines = readLines(valid.value as Layout)[0]!;
+    const numbered = numberHalf(layout as unknown as Fields, lines) as unknown as LayoutInput;
+    return { ...numbered, keys: numbered.keys.map((key) => ({ ...key, line: key.line! + 10 })) };
+  }
+
+  /** A Key's place and size, as matching Keys compares them. */
+  const shape = ({ line: _line, ...key }: KeyInput) => JSON.stringify(key);
+
+  test("carry over Key by Key when an option changes the geometry, warning at a new Key", () => {
+    const previous = handNumbered();
+    const result = via(kyria, { options: { "Far Left 2U": true }, previous: { layout: previous } });
+    const before = new Map(previous.keys.map((key) => [shape(key), key.line]));
+    const fresh = result.layout.keys.flatMap((key, k) => (before.has(shape(key)) ? [] : [k]));
+    expect(fresh).toHaveLength(1);
+    result.layout.keys.forEach((key, k) => {
+      if (k !== fresh[0]) expect(key.line).toBe(before.get(shape(key)));
+    });
+    // The 2U Key in place of two 1U Keys takes a Line the owner already wrote.
+    expect(previous.keys.map(({ line }) => line)).toContain(result.layout.keys[fresh[0]!]!.line);
+    expect(found(result)).toEqual([
+      ["warning", "lines-guessed", "layout", `/keys/${fresh[0]}/line`],
+    ]);
+  });
+
+  test("carry over whole with no geometry change, whether the owner wrote them or not", () => {
+    const previous = handNumbered();
+    const again = via(kyria, { options: { "Far Left 2U": false }, previous: { layout: previous } });
+    expect(again.layout.keys.map(({ line }) => line)).toEqual(
+      previous.keys.map(({ line }) => line),
+    );
+    expect(found(again)).toEqual([]);
+
+    const first = via(lunakey, { split: true });
+    const reimported = via(lunakey, { split: true, previous: { layout: first.layout } });
+    expect(reimported.layout.keys).toEqual(first.layout.keys);
+  });
+
+  test("written by the owner win over the Importer's", () => {
+    const first = via(lunakey, { split: true });
+    // The owner reads the left Half's thumbs first.
+    const thumbs = (key: KeyInput) => key.half === "left" && key.line === 3;
+    const owned = {
+      ...first.layout,
+      keys: first.layout.keys.map((key) =>
+        thumbs(key)
+          ? { ...key, line: 0 }
+          : key.half === "left"
+            ? { ...key, line: key.line! + 1 }
+            : key,
+      ),
+    };
+    const result = via(lunakey, { split: true, previous: { layout: owned } });
+    expect(result.layout.keys.map(({ line }) => line)).toEqual(owned.keys.map(({ line }) => line));
+  });
+
+  test("come from the fresh import for a Half that had none", () => {
+    const first = via(lunakey, { split: true });
+    const unnumbered = {
+      ...first.layout,
+      keys: first.layout.keys.map(({ line: _line, ...key }) => key),
+    };
+    const result = via(lunakey, { split: true, previous: { layout: unnumbered } });
+    expect(result.layout.keys).toEqual(first.layout.keys);
   });
 });

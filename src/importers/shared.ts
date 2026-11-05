@@ -25,9 +25,16 @@ export type { ImportResult } from "./pipeline.ts";
  * reaches. Elsewhere the fresh Binding wins, with a `binding-replaced`
  * warning wherever the code changed, or wherever a Binding written
  * without a code showed or did something else. Bindings keyed by Key id
- * are placed through the previous Layout. The result is validated as an
- * import's is, and a previous document whose version can't be read is an
- * error under `/previous/layout` or `/previous/keymap`. It never throws.
+ * are placed through the previous Layout. A Half's Lines carry over Key
+ * by Key: each fresh Key takes the Line of a previous Key of the same Half
+ * with the same `x y w h r rx ry` and second rectangle, wherever it sits
+ * in the order. A fresh Key with no match, in a Half whose matched Keys
+ * have Lines, takes the Line of the row geometry reads it in among them,
+ * with a `lines-guessed` warning. The fresh import's own Lines are used
+ * only for a Half that had none, so the author's numbering always wins.
+ * The result is validated as an import's is, and a previous document
+ * whose version can't be read is an error under `/previous/layout` or
+ * `/previous/keymap`. It never throws.
  */
 export function merge(previous: Previous, fresh: Fresh): ImportResult {
   return mergeWith(previous, fresh, steps);

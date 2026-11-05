@@ -882,6 +882,26 @@ export const badImports: BadImport[] = [
     issues: [["binding-replaced", "/layers/0/bindings/1"]],
     imports: true,
   },
+  {
+    name: "a re-import that adds a Key to a Half the owner numbered",
+    input: { definition, keymap: saved },
+    options: {
+      ...wide,
+      previous: {
+        layout: {
+          kind: "layout",
+          version: 1,
+          id: "pair",
+          keys: [
+            { x: 0, y: 0, line: 0 },
+            { x: 1, y: 0, line: 0 },
+          ],
+        },
+      },
+    },
+    issues: [["lines-guessed", "/keys/1/line"]],
+    imports: true,
+  },
 ];
 
 /**

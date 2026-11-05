@@ -86,6 +86,7 @@ function writeKey(key: BuiltKey): KeyInput {
     written.h2 = round(key.h2);
   }
   if (key.half !== undefined) written.half = key.half;
+  if (key.line !== undefined) written.line = key.line;
   return written;
 }
 
