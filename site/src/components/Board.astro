@@ -6,7 +6,6 @@ import "chavi-viz/base.css";
 import "chavi-viz/theme.css";
 import { render, type KeymapInput, type LayoutInput } from "chavi-viz";
 
-import WideColumn from "./recipes/WideColumn.astro";
 
 import keymap from "../../../test/fixtures/twin/twin.keymap.json";
 import layout from "../../../test/fixtures/twin/twin.layout.json";
@@ -16,4 +15,3 @@ const html = render(layout as LayoutInput, keymap as KeymapInput, { id: "twin", 
 
 <div class="not-content" set:html={html} />
 
-<WideColumn />

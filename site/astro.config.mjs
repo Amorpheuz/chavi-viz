@@ -12,6 +12,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "chavi-viz",
+      customCss: ["./src/styles/ink.css"],
       plugins: [
         starlightLlmsTxt({
           projectName: "chavi-viz",
