@@ -27,7 +27,7 @@ The formats are described at https://chavi.amorpheuz.dev/reference/format/.
 
 ### Validate after every edit
 
-Run `chavi validate` with both files at once. When the Keymap's `layout` is the Layout's `id`, it also checks the Keymap against the Layout. When they differ, nothing reports it, so check the ids match first.
+Run `chavi validate` with both files at once. It also checks the Keymap against the Layout, and reports `layout-mismatch` when the Keymap's `layout` isn't the Layout's `id`.
 
 ```sh
 chavi validate board.layout.json board.keymap.json

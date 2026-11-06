@@ -264,6 +264,6 @@ Check the spelling first: a misspelt field is an unknown field. Other values the
 | [`unknown-key`](/reference/issue-codes/#unknown-key)                       | A Layer written as an object names a Key `id` the Layout doesn't have.                         |
 | [`transparent-on-base`](/reference/issue-codes/#transparent-on-base)       | The base Layer is an object that leaves out a Key, or a Key with no `id`. Nothing is below it. |
 
-`render` adds [`wrong-kind`](/reference/issue-codes/#wrong-kind) when its first document isn't a Layout or its second isn't a Keymap. The `chavi validate` command also runs `check` on every Keymap whose `layout` matches a Layout among the files you give it ([CLI reference](/reference/cli/)).
+`render` adds [`wrong-kind`](/reference/issue-codes/#wrong-kind) when its first document isn't a Layout or its second isn't a Keymap. The `chavi validate` command also runs `check`: on the pair when you give it one Layout and one Keymap, and otherwise on every Keymap whose `layout` matches a Layout among the files you give it ([CLI reference](/reference/cli/#validate)).
 
 Every issue code is listed on the [issue codes](/reference/issue-codes/) page.

@@ -91,7 +91,7 @@ With no issues, `--json` prints `[]`.
 chavi validate [--json] [--strict] <file>...
 ```
 
-Validates each file on its own. The `kind` field says whether it is a Layout or a Keymap. When you give a Keymap together with the Layout it names, `validate` also checks the Keymap against that Layout: one Binding per Key, and only Key ids the Layout has. A Layout you do not pass is not looked for.
+Validates each file on its own. The `kind` field says whether it is a Layout or a Keymap. `validate` then checks a Keymap against its Layout: the Keymap names it, it has one Binding per Key, and it uses only Key ids the Layout has. Given one Layout and one Keymap, it checks them as a pair, so a Keymap that names another Layout fails with [`layout-mismatch`](/reference/issue-codes/#layout-mismatch), as `chavi render` does. Given more files, it checks each Keymap against the Layout whose `id` it names. A Layout you do not pass is not looked for.
 
 ```sh
 chavi validate test/fixtures/twin/twin.layout.json test/fixtures/twin/twin.keymap.json
@@ -111,6 +111,18 @@ echo $?
 
 ```text
 bad.keymap.json#/layers/0/bindings  error  binding-count-mismatch  The Layer "base" has 28 Bindings, but the Layout has 30 Keys.
+1
+```
+
+So does a Keymap that names another Layout:
+
+```sh
+chavi validate twin.layout.json other.keymap.json
+echo $?
+```
+
+```text
+other.keymap.json#/layout  error  layout-mismatch  The Keymap is for the Layout "other", not "twin".
 1
 ```
 
