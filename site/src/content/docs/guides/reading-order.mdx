@@ -85,11 +85,11 @@ The rules:
 
 ### Start from what is read now
 
-Don't type the numbers from scratch. `npx chavi lines` prints how each Half reads, and `--number` writes the Layout back with every Key of one Half given the Line it has now. See the [CLI reference](/reference/cli/) for all options.
+Don't type the numbers from scratch. `npx chavi-viz lines` prints how each Half reads, and `--number` writes the Layout back with every Key of one Half given the Line it has now. See the [CLI reference](/reference/cli/) for all options.
 
 ```sh
-npx chavi lines board.layout.json
-npx chavi lines --number right board.layout.json > numbered.json
+npx chavi-viz lines board.layout.json
+npx chavi-viz lines --number right board.layout.json > numbered.json
 ```
 
 The first command prints one output line for each Line: the Half, where the Line comes from (`geometry`, or `line N`), and its Keys by `id`, or `#` and their place in the Layout when a Key has none. A Key marked `?` is one `reading-order-unsure` names. The second prints the whole Layout, which you correct and save. `--number` takes `left`, `right` or `whole` (a one-piece Layout). To number both Halves, run it again on the result.
@@ -99,10 +99,10 @@ The first command prints one output line for each Line: the Half, where the Line
 The Dilemma Max is a split board with a 6 by 4 grid on each Half and a fan of four thumb Keys. Its outer two columns on each Half sit 0.9 units lower than the middle. We import its VIA definition, split by matrix row, with ordinary Keys in the encoder sockets:
 
 ```sh
-npx chavi import via --split --out layouts \
+npx chavi-viz import via --split --out layouts \
   --option "Left Encoder=false" --option "Right Encoder=false" \
   dilemma_4x6_4.json dilemma_4x6_4.layout.json
-npx chavi lines layouts/dilemma-max.layout.json
+npx chavi-viz lines layouts/dilemma-max.layout.json
 ```
 
 The import warns that each Half's reading order is a close call, and `chavi lines` shows why:

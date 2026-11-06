@@ -10,17 +10,17 @@ description: The chavi command.
 Run it without installing:
 
 ```sh
-npx chavi validate board.layout.json board.keymap.json
+npx chavi-viz validate board.layout.json board.keymap.json
 ```
 
 Or add it to a project, so scripts and CI use the version you chose:
 
 ```sh
 npm install --save-dev chavi-viz
-npx chavi --help
+npx chavi-viz --help
 ```
 
-The package installs a `chavi` command. Every example below was run on `twin.layout.json` and `twin.keymap.json` (the [example board](/example/)) or on small files made for the page.
+The package installs one command, `chavi`. `npx chavi-viz` runs it, using your project's copy when there is one; in `package.json` scripts, write `chavi`. Don't type `npx chavi`: outside a project that has chavi-viz installed, npx would fetch a different package of that name. Every example below was run on `twin.layout.json` and `twin.keymap.json` (the [example board](/example/)) or on small files made for the page.
 
 ## Commands
 

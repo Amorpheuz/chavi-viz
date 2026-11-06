@@ -1,0 +1,110 @@
+---
+title: Getting started
+description: Install chavi-viz, get a Layout and a Keymap, and put a board on your page.
+---
+
+This page takes you from nothing to a board on a page. The `chavi` command needs Node 22.23.4 or later; `render` itself also runs in browsers and Workers.
+
+## Install
+
+```sh
+npm install chavi-viz
+```
+
+## Get a Layout and a Keymap
+
+A board needs two files: a Layout and a Keymap. Import them from what your firmware's tool saves, or write them by hand.
+
+### From VIA or Vial
+
+For VIA, you need the board's definition JSON and a keymap saved from VIA's Save + Load pane (a `.layout.json`):
+
+```sh
+npx chavi-viz import via --out keymaps mnk65.json saved.layout.json
+```
+
+For Vial, you need the board's `vial.json` and a `.vil` saved from Vial's File menu:
+
+```sh
+npx chavi-viz import vial --out keymaps vial.json saved.vil
+```
+
+[Importers](/reference/importers/#where-the-files-come-from) says where to find each file. The VIA command above printed one warning, because VIA does not save which layout options are fitted:
+
+```text
+mnk65.json#/layouts/labels  warning  layout-options-defaulted  VIA doesn't save which layout options are fitted, and none were named, so each takes its first choice.
+```
+
+It wrote two files into `keymaps/`:
+
+```text
+keymaps/mnk65.layout.json
+keymaps/mnk65-keymap.keymap.json
+```
+
+Add `--option <name[=choice]>` to name a layout option the board has. Add `--split` for a split board, which splits it into Halves by matrix row.
+
+Run the same command again later and your hand edits to those files stay. The importer lays the fresh import over the files already in `keymaps/`. See [Re-importing](/reference/importers/#re-importing) and the [CLI reference](/reference/cli/#import).
+
+### By hand
+
+Write both files yourself, starting from the `twin` pair. The [format reference](/reference/format/) describes every field, and the [example board](/example/) shows the result.
+
+## Check them
+
+```sh
+npx chavi-viz validate keymaps/mnk65.layout.json keymaps/mnk65-keymap.keymap.json
+```
+
+Good files print nothing and exit 0. Each issue prints one line to stderr; any error makes it exit 1, while warnings alone still exit 0. For example, a Layer with a Binding too few:
+
+```text
+bad.keymap.json#/layers/0/bindings  error  binding-count-mismatch  The Layer "layer-0" has 66 Bindings, but the Layout has 67 Keys.
+```
+
+Each code is explained in the [issue codes](/reference/issue-codes/), such as [`binding-count-mismatch`](/reference/issue-codes/#binding-count-mismatch).
+
+## Render
+
+In code, pass the parsed files to `render`. It returns a string of HTML:
+
+```ts
+import { readFileSync } from "node:fs";
+import { render } from "chavi-viz";
+
+const layout = JSON.parse(readFileSync("keymaps/mnk65.layout.json", "utf8"));
+const keymap = JSON.parse(readFileSync("keymaps/mnk65-keymap.keymap.json", "utf8"));
+
+const html = render(layout, keymap);
+```
+
+Load `chavi-viz/base.css` on the page. It lays the board out, and the board does not work without it. `chavi-viz/theme.css` is the optional Ink theme.
+
+```ts
+import "chavi-viz/base.css";
+import "chavi-viz/theme.css";
+```
+
+From the command line, write the HTML to a file:
+
+```sh
+npx chavi-viz render keymaps/mnk65.layout.json keymaps/mnk65-keymap.keymap.json > board.html
+```
+
+`board.html` holds one `<section>`, with no `<html>` or `<head>`. Put it in your page and link the two style sheets. The [API reference](/reference/api/#render) lists the options, and the [CLI reference](/reference/cli/#render) lists the flags.
+
+## Put it on your page
+
+Pick the recipe that matches your site:
+
+- [React](/recipes/react/)
+- [Svelte](/recipes/svelte/)
+- [Plain HTML](/recipes/html/)
+
+Render on the server or at build time, and the page ships the board as HTML and CSS. It carries no framework code for the board.
+
+## Next steps
+
+- [Reading order](/guides/reading-order/): how Keys are ordered for a screen reader, and how to number the Lines of a split board.
+- Run `npx chavi-viz validate --strict` in CI to fail on warnings too. See the [CLI reference](/reference/cli/).
+- [Coding agents](/guides/coding-agents/): what to give an agent that edits your keymap.

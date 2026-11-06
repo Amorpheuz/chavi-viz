@@ -25,6 +25,8 @@ export default defineConfig({
         }),
       ],
       sidebar: [
+        { label: "Introduction", link: "/" },
+        { label: "Getting started", slug: "guides/getting-started" },
         { label: "Example", slug: "example" },
         {
           label: "Recipes",
