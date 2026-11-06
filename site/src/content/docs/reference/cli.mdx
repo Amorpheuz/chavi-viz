@@ -364,7 +364,7 @@ A keycode's Label reaches it inside other codes too, as in `LGUI(KC_C)`. Vial sp
 **`--split`.** On a board where the matrix rows do not separate left from right, it fails, for example on the one-row `pair` board:
 
 ```text
-pair.definition.json#/matrix/rows  error  split-rows-overlap  Every Key is wired to the first of matrix rows 0 and 1–0, so they don't part the board into a left and a right Half.
+pair.definition.json#/matrix/rows  error  split-rows-overlap  The matrix has 1 row, so its rows can't part the board into a left and a right Half.
 ```
 
 See [`split-rows-overlap`](/reference/issue-codes/#split-rows-overlap).

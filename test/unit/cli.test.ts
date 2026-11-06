@@ -563,6 +563,19 @@ describe("chavi import via", () => {
     });
   });
 
+  test("--split on a matrix of one row says it has one row", () => {
+    // The wording is what's under test here, so it is written out. The
+    // one-row pair board lives with the packed-package tests.
+    const packed = (name: string) => fileURLToPath(new URL(`../packed/${name}`, import.meta.url));
+    const pairDefinition = packed("pair.definition.json");
+    const pairSaved = packed("pair.saved.layout.json");
+    expect(chavi("import", "via", "--split", pairDefinition, pairSaved)).toEqual({
+      status: 1,
+      stdout: "",
+      stderr: `${pairDefinition}#/matrix/rows  error  split-rows-overlap  The matrix has 1 row, so its rows can't part the board into a left and a right Half.\n`,
+    });
+  });
+
   test("an error writes nothing, and --json prints it with its file", () => {
     const short = { ...(read(saved) as object), layers: [[]] };
     const shortPath = writeDocument("short.layout.json", short);
