@@ -55,7 +55,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 
 - **Severity:** error.
 - **Reported by:** `validate`, `render`, `importVia`, `importVial`.
-- **Meaning:** A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number from 0.
+- **Meaning:** A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number, 0 or more.
 - **To fix:** Change the value to one the field allows. The message says which.
 - **Example:** a fractional version, at `/version`.
 
@@ -215,7 +215,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 
 - **Severity:** warning.
 - **Reported by:** `validate`.
-- **Meaning:** Two Keys of one Line stand in a column, one below the other, so they make a column and not a row.
+- **Meaning:** Two Keys of one Line sit one above the other, so the Line reads as a column, not a row.
 - **To fix:** Give the lower Key a Line of its own.
 - **Example:** two Keys of one Line standing in a column, at `/keys/1/line`.
 
@@ -223,7 +223,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 
 - **Severity:** warning.
 - **Reported by:** `validate`.
-- **Meaning:** A Layout or Half with no Lines is read by geometry, and a Key sits close enough to the boundary between two rows that its position alone cannot settle which row it is in. `chavi --strict` does not fail on it.
+- **Meaning:** A Layout or Half with no Lines is read by geometry, and a Key sits close enough to the boundary between two rows that its position alone cannot settle which row it is in. `chavi validate --strict` does not fail on it.
 - **To fix:** Nothing to fix if the reading order is right. To settle it, give every Key of the Layout or Half a `line`; `chavi lines` prints the Lines geometry reads.
 - **Example:** a Key exactly 0.75 units from its row, where a new row starts, at `/keys/1`.
 

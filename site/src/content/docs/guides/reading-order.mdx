@@ -5,7 +5,7 @@ description: How a screen reader hears a board, and how to change it.
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-chavi-viz writes the board's Keys into the page in the order a person should hear them. A screen reader follows the page's structure, not what is drawn where, so that order is what a blind keyboard owner gets. This page explains how the order is decided, how to listen to it, and how to change it with `line` when geometry reads it wrongly.
+chavi-viz writes the board's Keys into the page in the order a person should hear them. A screen reader follows the page's structure, not what is drawn where, so that order is what a screen-reader user hears. This page explains how the order is decided, how to listen to it, and how to change it with `line` when geometry reads it wrongly.
 
 ## What reading order is
 
@@ -66,11 +66,11 @@ In browse mode, in Firefox or Chrome:
 
 Jump to the first list, then step through it item by item. Each item is one Key.
 
-The playground has a "Reading order" view for checking by eye. It numbers each Key with its place and its Line, shades every other Line, and lists the Keys `reading-order-unsure` names.
+The playground will add a "Reading order" view for checking by eye. It will number each Key with its place and its Line, shade every other Line, and list the Keys `reading-order-unsure` names.
 
 ## `line`: say how a Half reads
 
-`line` is a whole number from 0 on a Key. Keys are read from the lowest Line up (gaps are fine), and within a Line left to right by their centres as turned, then top to bottom.
+Each Key can take a `line`: a whole number, 0 or more. Keys are read from the lowest Line up (gaps are fine), and within a Line left to right by their centres as turned, then top to bottom.
 
 ```json
 { "x": 13.5, "y": 0.9, "half": "right", "line": 0 }
@@ -80,7 +80,7 @@ The rules:
 
 - **A Half is all or nothing.** Once one Key of a Half names a `line`, every Key of that Half must. A Key without one is a `missing-field` error. On a one-piece Layout the same holds for all the Keys.
 - **A Half with Lines is read by them alone.** The other rules on this page no longer apply to it.
-- **Halves are numbered separately.** Line 0 of the left Half and line 0 of the right Half have nothing to do with each other.
+- **Halves are numbered separately.** Line 0 of the left Half and Line 0 of the right Half have nothing to do with each other.
 - **A Line is a run of Keys you hear together, left to right.** It is not a matrix row, and it does not need to match one. It does not rename, move or reorder anything: the Layout's Key order is unchanged.
 
 ### Start from what is read now
@@ -92,11 +92,11 @@ npx chavi-viz lines board.layout.json
 npx chavi-viz lines --number right board.layout.json > numbered.json
 ```
 
-The first command prints one output line for each Line: the Half, where the Line comes from (`geometry`, or `line N`), and its Keys by `id`, or `#` and their place in the Layout when a Key has none. A Key marked `?` is one `reading-order-unsure` names. The second prints the whole Layout, which you correct and save. `--number` takes `left`, `right` or `whole` (a one-piece Layout). To number both Halves, run it again on the result.
+The first command prints each Line: its Half, where it comes from (`geometry`, or `line N`), and its Keys by `id`, or by `#` and their place in the Layout when a Key has none. A Key marked `?` is one `reading-order-unsure` names. The second prints the whole Layout, which you correct and save. `--number` takes `left`, `right` or `whole` (a one-piece Layout). To number both Halves, run it again on the result.
 
 ## Example: the Dilemma Max
 
-The Dilemma Max is a split board with a 6 by 4 grid on each Half and a fan of four thumb Keys. Its outer two columns on each Half sit 0.9 units lower than the middle. We import its VIA definition, split by matrix row, with ordinary Keys in the encoder sockets:
+The Dilemma Max is a split board with a 6 by 4 grid on each Half and a fan of four thumb Keys. Its outer two columns on each Half sit 0.9 units lower than the middle. This example imports its VIA definition, split by matrix row, with ordinary Keys in the encoder sockets:
 
 ```sh
 npx chavi-viz import via --split --out layouts \

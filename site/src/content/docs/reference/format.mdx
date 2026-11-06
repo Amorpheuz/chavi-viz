@@ -118,7 +118,7 @@ A missing `x`, `y`, or a missing `rx` or `ry` on a rotated Key is [`missing-fiel
 
 An ISO Enter is two rectangles. Write the second one with `x2`, `y2`, `w2` and `h2`, as Keyboard Layout Editor does. `x2` and `y2` are offsets from the Key's `x` and `y`, and the second rectangle turns with the Key.
 
-Once you write any of the four, the other three take their defaults, and `validate` returns the Key with all four. This Key has `x2` and `y2` only:
+Once you write any of the four, the other three take their defaults, and `validate` returns the Key with all four. This Key leaves out `h2`:
 
 ```json
 { "x": 0, "y": 0, "w": 1.25, "h": 2, "x2": -0.25, "y2": 1, "w2": 1.5, "id": "ent" }
@@ -220,7 +220,7 @@ A Layer action names a Layer by `id`. A name that no Layer has is [`unknown-laye
 
 A `mode` of another value is [`unknown-value`](/reference/issue-codes/#unknown-value), a warning: the Key shows the Layer's name as a plain Label and does nothing more.
 
-A Layer that no Layer action on the base Layer, or on a Layer reached from it, names is [`unreachable-layer`](/reference/issue-codes/#unreachable-layer), a warning. Its tab still shows it.
+A Layer that no Key can reach, from the base Layer or from any Layer reached from it, is [`unreachable-layer`](/reference/issue-codes/#unreachable-layer), a warning. Its tab still shows it.
 
 ### Roles and the Legend
 

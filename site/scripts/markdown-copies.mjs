@@ -5,22 +5,37 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Raw page text to Markdown. `mdx` strips imports and lone component tags outside code fences. */
+const attributes = (tag) =>
+  Object.fromEntries([...tag.matchAll(/(\w+)="([^"]*)"/g)].map(([, name, value]) => [name, value]));
+
+// MDX outside code fences: imports go; a LinkCard becomes a link in a list, a
+// TabItem a bold label, and every other component or wrapper tag on a line of
+// its own goes, leaving what it wraps.
+function plain(text) {
+  return text
+    .replace(/^import\s.+from\s.+;?$/gm, "")
+    .replace(/^[ \t]*<LinkCard\b([^>]*)\/>[ \t]*$/gm, (_, tag) => {
+      const { title, href, description } = attributes(tag);
+      return `- [${title}](${href})${description ? `: ${description}` : ""}`;
+    })
+    .replace(/^[ \t]*<TabItem\b([^>]*)>[ \t]*$/gm, (_, tag) => `**${attributes(tag).label}**`)
+    .replace(/^[ \t]*<\/?(?:[A-Z][\w.]*|div)\b[^>]*>[ \t]*$/gm, "");
+}
+
+/** Raw page text to Markdown. For `mdx`, components and imports outside code fences become plain Markdown. */
 export function toMarkdown(raw, mdx) {
   const [, front = "", rest = raw] = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/) ?? [];
   const field = (name) =>
     front.match(new RegExp(`^${name}:\\s*(.*)$`, "m"))?.[1].replace(/^(["'])(.*)\1$/, "$2");
-  let fenced = false;
-  const body = rest.split("\n").filter((line) => {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    if (fenced || !mdx) return true;
-    return !/^import\s.+from\s.+;?$/.test(line) && !/^<[A-Z][\w.]*(\s[^>]*)?\/>\s*$/.test(line);
-  });
-  const head = [`# ${field("title")}`, field("description")].filter(Boolean).join("\n\n");
-  return `${head}\n\n${body
-    .join("\n")
+  // Split on fenced blocks, kept whole at the odd indices.
+  const parts = rest.split(/^([ \t]*(?:```|~~~)[^\n]*\n[\s\S]*?^[ \t]*(?:```|~~~)[ \t]*$)/m);
+  const body = parts
+    .map((part, i) => (i % 2 === 1 || !mdx ? part : plain(part)))
+    .join("")
     .replace(/\n{3,}/g, "\n\n")
-    .trim()}\n`;
+    .trim();
+  const head = [`# ${field("title")}`, field("description")].filter(Boolean).join("\n\n");
+  return `${head}\n\n${body}\n`;
 }
 
 export function markdownCopies() {

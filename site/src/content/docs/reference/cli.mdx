@@ -1,6 +1,6 @@
 ---
 title: CLI
-description: The chavi command.
+description: Validate, render, migrate, number Lines and import from the command line.
 ---
 
 `chavi` validates, renders and migrates Layouts and Keymaps, numbers a Half's Lines, and imports VIA and Vial boards. It uses Node's built-in modules only.
@@ -152,12 +152,12 @@ chavi render twin.layout.json twin.keymap.json > board.html
 
 The HTML is the same string the `render` function returns. Include `base.css` (and optionally `theme.css`) on the page that shows it.
 
-| Option                  | Default           | Effect                                                      |
-| ----------------------- | ----------------- | ----------------------------------------------------------- |
-| `--heading-level <1-5>` | `2`               | The heading level of the board's title.                     |
-| `--id <id>`             | the Keymap's `id` | The root every `id` on the board grows from. No whitespace. |
-| `--no-legend`           | Legend shown      | Leaves out the Legend of the Keymap's Roles.                |
-| `--json`, `--strict`    |                   | See [shared options](#shared-options).                      |
+| Option                  | Default           | Effect                                         |
+| ----------------------- | ----------------- | ---------------------------------------------- |
+| `--heading-level <1-5>` | `2`               | The heading level of the board's title.        |
+| `--id <id>`             | the Keymap's `id` | Prefixes every id on the board. No whitespace. |
+| `--no-legend`           | Legend shown      | Leaves out the Legend of the Keymap's Roles.   |
+| `--json`, `--strict`    |                   | See [shared options](#shared-options).         |
 
 ```sh
 chavi render --heading-level 3 --id mine twin.layout.json twin.keymap.json | grep -o '<h3[^>]*>'
@@ -206,9 +206,9 @@ chavi migrate twin.keymap.json > twin.keymap.new.json
 chavi lines [--number <left|right|whole>] [--json] <layout>
 ```
 
-Shows how each Half of a Layout is read, one Line to an output line. See [Reading order](/guides/reading-order/) for what a Line is and when to set one.
+Shows how each Half of a Layout is read, Line by Line. See [Reading order](/guides/reading-order/) for what a Line is and when to set one.
 
-Without `--number`, each output line has three columns: the Half (`left`, `right`, or `whole` on a one-piece Layout), where the Line comes from, and its Keys in reading order. The source is `line N` when the Keys name it with `line`, and `geometry` when their positions decide it. Each Key shows by `id`, or `#index` (its place in `keys`) without one. A Key followed by `?` is one that [`reading-order-unsure`](/reference/issue-codes/#reading-order-unsure) names: a close call that a `line` would settle.
+Without `--number`, each Line prints as three columns: the Half (`left`, `right`, or `whole` on a one-piece Layout), where the Line comes from, and its Keys in reading order. The source is `line N` when the Keys name it with `line`, and `geometry` when their positions decide it. Each Key shows by `id`, or `#index` (its place in `keys`) without one. A Key followed by `?` is one that [`reading-order-unsure`](/reference/issue-codes/#reading-order-unsure) names: a close call that a `line` would settle.
 
 On `split.layout.json`, a small split Layout whose last Key sits 0.75 units off its row:
 
@@ -276,10 +276,10 @@ chavi import vial [options] <vial.json> <saved.vil>
 
 Imports a board as a Layout and a Keymap. The arguments, in order:
 
-| Format | First file                                  | Second file                                                  |
-| ------ | ------------------------------------------- | ------------------------------------------------------------ |
-| `via`  | The board's VIA definition, a `.json` file. | A keymap saved from VIA's Save + Load pane (`.layout.json`). |
-| `vial` | The board's `vial.json`.                    | A layout saved from Vial's File menu (`.vil`).               |
+| Format | First file                                  | Second file                                                                              |
+| ------ | ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `via`  | The board's VIA definition, a `.json` file. | The keymap saved from VIA's Save + Load pane, which VIA calls a layout (`.layout.json`). |
+| `vial` | The board's `vial.json`.                    | The keymap saved from Vial's File menu, which Vial calls a layout (`.vil`).              |
 
 A Vial board's `vial.json` is built into its firmware. The repository's [`scripts/extract-vial-definition.py`](https://github.com/Amorpheuz/chavi-viz/tree/main/scripts) recovers it from a firmware file. See [Importers](/reference/importers/) for what each format imports and drops.
 

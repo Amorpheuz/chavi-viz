@@ -37,6 +37,8 @@ export function ReactBoard() {
 }
 ```
 
+The two imports point at this site's example board. Point them at your own Layout and Keymap.
+
 `render` returns a string of HTML, so the component hands it to
 `dangerouslySetInnerHTML`. `render` escapes every Label, so the string is safe to insert.
 The component adds one wrapper `<div>` around the board.
@@ -50,11 +52,11 @@ See the [CSS reference](/reference/css/).
 
 ## Options worth knowing
 
-| Option         | Use it to                                                                                                                         |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | Give the board its own anchor root. Use a different `id` for each board on a page, so two boards never share ids or Layer radios. |
-| `headingLevel` | Set the level of the board's title, 1 to 5, to fit the page's headings.                                                           |
-| `legend`       | Leave out the Legend when several boards share one.                                                                               |
+| Option         | Use it to                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `id`           | Prefix every id on the board. Give each board on a page its own `id`, so their ids and Layer tabs never clash. |
+| `headingLevel` | Set the level of the board's title, 1 to 5, to fit the page's headings.                                        |
+| `legend`       | Leave out the Legend when several boards share one.                                                            |
 
 The full list is in the [API reference](/reference/api/).
 
@@ -63,7 +65,7 @@ The full list is in the [API reference](/reference/api/).
 `render` throws a `ChaviError` when the Layout or Keymap has an error. On a page rendered at build time, as this one is, the error fails the build. See the [API reference](/reference/api/) for the error's shape and
 the [issue codes](/reference/issue-codes/) for what each code means.
 
-## No browser, no client JavaScript
+## No JavaScript in the browser
 
 `render` needs no browser and no DOM. The page ships the board as HTML and CSS.
 The Layer tabs are radio buttons and labels, so they work with scripts turned

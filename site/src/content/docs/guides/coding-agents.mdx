@@ -25,13 +25,13 @@ The formats are described at https://chavi.amorpheuz.dev/reference/format/.
 
 ### Validate after every edit
 
-Run `chavi validate` on both files together. Together, the Keymap is also checked against the Layout.
+Run `chavi validate` with both files at once, so the Keymap is also checked against the Layout.
 
 ```sh
 chavi validate board.layout.json board.keymap.json
 ```
 
-Issues go to stderr, one per line, as `file#/json/pointer  severity  code  message`. The exit status is 0 for no issues or warnings only, 1 for any error, and 2 when chavi cannot run (a bad option, or a file that is missing or not JSON). Add `--json` for an array of issues, and `--strict` to fail on warnings too (all but `reading-order-unsure`, which a `line` settles).
+Issues go to stderr, one per line, as `file#/json/pointer  severity  code  message`. The exit status is 0 for no issues or warnings only, 1 for any error, and 2 when chavi cannot run (a bad option, or a file that is missing or not JSON). Add `--json` for an array of issues, and `--strict` to fail on warnings too (except `reading-order-unsure`: give the Half Lines to settle it).
 
 In code, `validate(document)` returns `{ ok, value, issues }` and does not throw. `render(layout, keymap)` throws a `ChaviError` whose `issues` hold the same objects.
 
@@ -63,7 +63,7 @@ An issue about an input file has a `path` that starts with that file's name in t
 
 ### Re-import with `merge`, never from scratch
 
-The owner edits the written files by hand. A fresh import over them discards the edits. Pass the earlier files as `previous`:
+People edit the written files by hand. A fresh import over them discards the edits. Pass the earlier files as `previous`:
 
 ```js
 const result = importVia(
@@ -72,7 +72,7 @@ const result = importVia(
 );
 ```
 
-From the command line, `--out <dir>` re-imports in place. If `<id>.layout.json` and `<id>.keymap.json` are already in `<dir>`, they are the previous import and are rewritten:
+From the command line, `--out <dir>` re-imports in place. If `<layout-id>.layout.json` and `<keymap-id>.keymap.json` are already in `<dir>`, they are the previous import and are rewritten:
 
 ```sh
 chavi import via board.json saved.layout.json --out boards
@@ -92,7 +92,7 @@ Screen readers read a Half Line by Line. Check how it reads:
 chavi lines board.layout.json
 ```
 
-Each output line is a Half, where its Line came from (`geometry` or `line N`), and its Keys by `id`. A `?` after a Key means `reading-order-unsure`. If a few Keys are in the wrong Line, number the Half and fix those Keys' `line` by hand:
+Each Line prints as its Half, where it came from (`geometry` or `line N`), and its Keys by `id`. A `?` after a Key means `reading-order-unsure`. If a few Keys are in the wrong Line, number the Half and fix those Keys' `line` by hand:
 
 ```sh
 chavi lines board.layout.json --number left > numbered.json

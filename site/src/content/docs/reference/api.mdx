@@ -185,7 +185,7 @@ Every option is optional.
 | Option         | Type       | Default           | Meaning                                                                                                                                                                                                        |
 | -------------- | ---------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `headingLevel` | `1` to `5` | `2`               | The heading level of the board's title. Each Layer gets a visually hidden heading one level down.                                                                                                              |
-| `id`           | `string`   | The Keymap's `id` | The anchor root every id on the board grows from. Non-empty, with no whitespace. Give each board on a page its own, so two copies of one Keymap never share ids or Layer radios.                               |
+| `id`           | `string`   | The Keymap's `id` | The prefix of every id on the board. Non-empty, with no whitespace. Give each board on a page its own, so two copies of one Keymap never share ids or Layer tabs.                                              |
 | `legend`       | `boolean`  | `true`            | Whether the Keymap's Roles are listed as a Legend after the Layers. Set it to `false` when several boards on a page share one Legend. Keys carry their Roles either way. A Keymap with no Roles has no Legend. |
 
 ```js
@@ -199,7 +199,7 @@ console.log(html.slice(0, 520));
 <section class="chavi" id="twin-main" aria-labelledby="twin-main-title"><h2 class="chavi-title" id="twin-main-title"><span class="chavi-layout-name">Twin</span> <span class="chavi-keymap-name">Daily</span></h2><div class="chavi-layers" style="--chavi-layers:2"><input class="chavi-switch" type="radio" name="twin-main-layer" id="twin-main-layer-base" value="base" checked aria-labelledby="twin-main-layer-base-tab"><label class="chavi-tab" id="twin-main-layer-base-tab" for="twin-main-layer-base">Base</label>…
 ```
 
-With options, the title becomes an `h3` and the anchor root changes:
+With options, the title becomes an `h3` and the ids take the new prefix:
 
 ```js
 render(layout, keymap, { headingLevel: 3, id: "daily", legend: false });

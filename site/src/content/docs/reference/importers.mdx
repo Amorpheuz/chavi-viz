@@ -50,7 +50,7 @@ type ImportResult =
   | { ok: false; issues: Issue[] };
 ```
 
-On `ok: true` the `layout` and `keymap` are valid documents, written in the newest format version with a `$schema` line. Pass them to [`render`](/reference/api/#render). `issues` holds warnings. On `ok: false` there are no documents, and `issues` holds at least one error. The Layout's Keys carry `line` from their matrix rows. A Keymap holds every Layer that does something or that a Key turns on, with ids `layer-0`, `layer-1` and so on.
+On `ok: true` the `layout` and `keymap` are valid documents, written in the newest format version with a `$schema` field. Pass them to [`render`](/reference/api/#render). `issues` holds warnings. On `ok: false` there are no documents, and `issues` holds at least one error. The Layout's Keys carry `line` from their matrix rows. A Keymap holds every Layer that does something or that a Key turns on, with ids `layer-0`, `layer-1` and so on.
 
 ```js
 import { importVia } from "chavi-viz/importers/via";
@@ -84,7 +84,7 @@ true []
 
 ### Problems are issues
 
-An Importer reports problems as issues and does not throw. Whatever you pass in, including `undefined`, a number, or options that are not an object, comes back as `{ ok: false, issues }` or as documents with warnings.
+An Importer reports problems as issues and does not throw. Whatever you pass in, including `undefined` or a number, comes back as `{ ok: false, issues }` or as documents. Options that are not an object count as no options.
 
 ```js
 importVia({ definition, keymap: { layers: [["KC_A"]] } });
@@ -172,12 +172,12 @@ interface Fresh {
 
 `previous` can hold the Layout, the Keymap or both, in any format version. `fresh` is an Importer's own `layout` and `keymap`. The result is validated as an import's is. `merge` keeps:
 
-- **Ids.** The Layout's `id`, each Key's `id` by its place, the Keymap's `id`, and each Layer's `id`. They win over `id` and the ones made up.
+- **Ids.** The Layout's `id`, each Key's `id` by its place, the Keymap's `id`, and each Layer's `id`. They win over the `id` option and the ids made from the definition's name.
 - **Names and Roles.** The Keymap's `name` and `roles`, and each Layer's `name`.
 - **Bindings.** A Binding stays as you edited it where its `code` is still the firmware's code at its place. Your `tap`, `name` and `role` stay. Layer actions keep naming the Layer their code reaches.
 - **Lines.** A Half's Lines carry over Key by Key. Each fresh Key takes the Line of a previous Key of the same Half with the same `x y w h r rx ry` and second rectangle, wherever it sits in the order. The fresh import's own Lines are used only for a Half that had none, so your numbering always wins.
 
-Layers are matched by id. The base Layers match, so do Layers a Layer action reaches from a Binding whose code is the same on both sides, and the rest match in order.
+Layers are matched by id. The base Layers match; so do Layers a Layer action reaches from a Binding whose code is the same on both sides, and the rest match in order.
 
 Elsewhere the fresh Binding wins:
 

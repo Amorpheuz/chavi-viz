@@ -24,7 +24,7 @@
   --sl-color-accent: hsl(0, 0%, 88%);
   --sl-color-accent-high: hsl(0, 0%, 100%);
 
-  /* Ink draws Labels on solid Keys in the page's ground. */
+  /* Ink draws Labels on solid Keys in the page's background. */
   --chavi-paper: var(--sl-color-bg);
 }
 

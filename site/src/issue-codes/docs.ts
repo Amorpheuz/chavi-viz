@@ -37,7 +37,7 @@ export const issueDocs = {
     severity: ["error"],
     reportedBy: ["validate", "render", "importVia", "importVial"],
     meaning:
-      "A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number from 0.",
+      "A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number, 0 or more.",
     fix: "Change the value to one the field allows. The message says which.",
   },
   "unknown-kind": {
@@ -183,7 +183,7 @@ export const issueDocs = {
     severity: ["warning"],
     reportedBy: ["validate"],
     meaning:
-      "Two Keys of one Line stand in a column, one below the other, so they make a column and not a row.",
+      "Two Keys of one Line sit one above the other, so the Line reads as a column, not a row.",
     fix: "Give the lower Key a Line of its own.",
   },
   "reading-order-unsure": {
@@ -191,7 +191,7 @@ export const issueDocs = {
     severity: ["warning"],
     reportedBy: ["validate"],
     meaning:
-      "A Layout or Half with no Lines is read by geometry, and a Key sits close enough to the boundary between two rows that its position alone cannot settle which row it is in. `chavi --strict` does not fail on it.",
+      "A Layout or Half with no Lines is read by geometry, and a Key sits close enough to the boundary between two rows that its position alone cannot settle which row it is in. `chavi validate --strict` does not fail on it.",
     fix: "Nothing to fix if the reading order is right. To settle it, give every Key of the Layout or Half a `line`; `chavi lines` prints the Lines geometry reads.",
   },
   "invalid-kle-row": {

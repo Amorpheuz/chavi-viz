@@ -17,19 +17,19 @@ A board needs two files: a Layout and a Keymap. Import them from what your firmw
 
 ### From VIA or Vial
 
-For VIA, you need the board's definition JSON and a keymap saved from VIA's Save + Load pane (a `.layout.json`):
+For VIA, you need the board's definition JSON and the keymap you save from VIA's Save + Load pane. VIA calls that file a layout and names it `.layout.json`, but it holds your keymap, not a chavi Layout. For example, for an MNK65:
 
 ```sh
 npx chavi-viz import via --out keymaps mnk65.json saved.layout.json
 ```
 
-For Vial, you need the board's `vial.json` and a `.vil` saved from Vial's File menu:
+For Vial, you need the board's `vial.json` and the `.vil` you save from Vial's File menu, which Vial also calls a layout:
 
 ```sh
 npx chavi-viz import vial --out keymaps vial.json saved.vil
 ```
 
-[Importers](/reference/importers/#where-the-files-come-from) says where to find each file. The VIA command above printed one warning, because VIA does not save which layout options are fitted:
+[Importers](/reference/importers/#where-the-files-come-from) says where to find each file. The MNK65 import above printed one warning, because VIA does not save which layout options are fitted:
 
 ```text
 mnk65.json#/layouts/labels  warning  layout-options-defaulted  VIA doesn't save which layout options are fitted, and none were named, so each takes its first choice.
@@ -42,7 +42,7 @@ keymaps/mnk65.layout.json
 keymaps/mnk65-keymap.keymap.json
 ```
 
-Add `--option <name[=choice]>` to name a layout option the board has. Add `--split` for a split board, which splits it into Halves by matrix row.
+Add `--option <name[=choice]>` to name a layout option the board has. Add `--split` for a split board: it divides the Keys into Halves by matrix row.
 
 Run the same command again later and your hand edits to those files stay. The importer lays the fresh import over the files already in `keymaps/`. See [Re-importing](/reference/importers/#re-importing) and the [CLI reference](/reference/cli/#import).
 
@@ -56,7 +56,7 @@ Write both files yourself, starting from the `twin` pair. The [format reference]
 npx chavi-viz validate keymaps/mnk65.layout.json keymaps/mnk65-keymap.keymap.json
 ```
 
-Good files print nothing and exit 0. Each issue prints one line to stderr; any error makes it exit 1, while warnings alone still exit 0. For example, a Layer with a Binding too few:
+If both files are valid, it prints nothing and exits 0. Each issue prints one line to stderr; any error makes it exit 1, while warnings alone still exit 0. For example, a Layer with a Binding too few:
 
 ```text
 bad.keymap.json#/layers/0/bindings  error  binding-count-mismatch  The Layer "layer-0" has 66 Bindings, but the Layout has 67 Keys.

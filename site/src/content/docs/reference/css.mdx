@@ -99,14 +99,14 @@ Set a setting on any ancestor of the board, such as `:root`, `body` or a wrapper
 
 Read by `base.css`.
 
-| Property            | What it does                                                                                                                                      | Default                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `--chavi-unit`      | The size of one key unit. A board never grows past it.                                                                                            | `3rem`                    |
-| `--chavi-unit-min`  | How far a board may shrink to fit its box. Lower it and a narrow board shrinks instead of scrolling, which gives up Labels doubling at 200% zoom. | `--chavi-unit`            |
-| `--chavi-gap`       | The space between neighbouring Keys.                                                                                                              | `0.25rem`                 |
-| `--chavi-split-gap` | Space added between a split board's Halves. One-piece boards ignore it.                                                                           | `0px` (Ink sets `1.5rem`) |
-| `--chavi-wrap`      | Set to `wrap` to stack a split board's Halves once they no longer fit side by side.                                                               | `nowrap`                  |
-| `--chavi-stack-gap` | The space between stacked Halves.                                                                                                                 | `1.5rem`                  |
+| Property            | What it does                                                                                                                                                        | Default                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `--chavi-unit`      | The size of one key unit. A board never grows past it.                                                                                                              | `3rem`                    |
+| `--chavi-unit-min`  | How far a board may shrink to fit its box. Lower it to let a narrow board shrink instead of scrolling. Labels then no longer grow to twice their size at 200% zoom. | `--chavi-unit`            |
+| `--chavi-gap`       | The space between neighbouring Keys.                                                                                                                                | `0.25rem`                 |
+| `--chavi-split-gap` | Space added between a split board's Halves. One-piece boards ignore it.                                                                                             | `0px` (Ink sets `1.5rem`) |
+| `--chavi-wrap`      | Set to `wrap` to stack a split board's Halves once they no longer fit side by side.                                                                                 | `nowrap`                  |
+| `--chavi-stack-gap` | The space between stacked Halves.                                                                                                                                   | `1.5rem`                  |
 
 A board wider than its box at `--chavi-unit-min` keeps that size, and its Layer scrolls sideways.
 
@@ -114,16 +114,16 @@ A board wider than its box at `--chavi-unit-min` keeps that size, and its Layer 
 
 Read by Ink.
 
-| Property        | What it does                                                                                                                  | Default                                          |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `--chavi-paper` | The page's ground. Ink uses it for Labels on a Key of solid ink (Role slot 2). Set it when your page's ground isn't `Canvas`. | `Canvas`                                         |
-| `--chavi-line`  | The ink of Key and tab edges.                                                                                                 | 55% of the current ink                           |
-| `--chavi-font`  | The font stack.                                                                                                               | `system-ui`, then the symbol faces each OS ships |
-| `--chavi-on`    | The ink of a Key's Labels. Role slot 2 sets it to `--chavi-paper`.                                                            | The current ink                                  |
+| Property        | What it does                                                                                                                                 | Default                                          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `--chavi-paper` | The page's background colour. Ink uses it for Labels on a Key of solid ink (Role slot 2). Set it when your page's background isn't `Canvas`. | `Canvas`                                         |
+| `--chavi-line`  | The ink of Key and tab edges.                                                                                                                | 55% of the current ink                           |
+| `--chavi-font`  | The font stack.                                                                                                                              | `system-ui`, then the symbol faces each OS ships |
+| `--chavi-on`    | The ink of a Key's Labels. Role slot 2 sets it to `--chavi-paper`.                                                                           | The current ink                                  |
 
 ### Light and dark
 
-Ink names no colours of its own. It draws with the page's text colour (`currentColor`) over the page's ground, and it sets no background and no `color-scheme`. It follows the page in light and dark, and a page that has a dark mode needs no change.
+Ink names no colours of its own. It draws with the page's text colour (`currentColor`) over the page's background, and it sets no background of its own and no `color-scheme`. It follows the page in light and dark, and a page that has a dark mode needs no change.
 
 To force one scheme, set `color-scheme` on an ancestor so that `Canvas` and the default text colour follow it:
 
@@ -135,7 +135,7 @@ To force one scheme, set `color-scheme` on an ancestor so that `Canvas` and the 
 }
 ```
 
-If your ground is a colour of your own, set the text colour to suit it, and give Ink the ground for solid-ink Labels:
+If your background is a colour of your own, set the text colour to suit it, and give Ink the background for solid-ink Labels:
 
 ```css
 .keyboard {
@@ -180,7 +180,7 @@ Your site's font and a lighter edge:
 
 A Role reaches the DOM as `data-role` (its `id`) and `data-role-slot` (its place in the Legend) on each Key that has it, and on its Legend item. Select by `data-role` to style a Role by name.
 
-Ink draws six slots without colour, and slot 7 onwards plain:
+Ink gives the first six slots a mark each, in ink alone, and leaves slot 7 onwards plain:
 
 | Slot | Mark                                  |
 | ---- | ------------------------------------- |
