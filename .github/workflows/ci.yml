@@ -25,6 +25,10 @@ jobs:
       - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
         with:
           require-lockfile: true
+      # The site's sources import chavi-viz, which the site takes from a
+      # tarball rather than the workspace, so type-aware lint needs it there.
+      - run: pnpm pack --pack-destination packed
+      - run: node site/scripts/install-tarball.mjs packed/*.tgz
       - run: pnpm exec vp check
 
   reuse:
