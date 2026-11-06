@@ -7,15 +7,15 @@ import { importVia } from "../../src/importers/via.ts";
 import { issueCodes, type IssueCode } from "../../src/issues.ts";
 import { validateWith } from "../../src/validate.ts";
 import { issueDocs } from "../../site/src/issue-codes/docs.ts";
-import { issueCodesPage, sections } from "../../site/src/issue-codes/markdown.ts";
+import { issueCodesPage, pageOrder } from "../../site/src/issue-codes/markdown.ts";
 import { badDocuments, badImports, badPairs, badVialImports } from "../corpus/bad.ts";
 
 // The committed page, as Vite reads it: no node:fs, so the test stays runtime-neutral.
 import committedPage from "../../site/src/content/docs/reference/issue-codes.md?raw";
 
 /** Every severity the corpus produces each code with, running the cases as catalogue.test.ts does. */
-function seenSeverities(): Map<string, Set<string>> {
-  const seen = new Map<string, Set<string>>();
+function seenSeverities(): Map<IssueCode, Set<Issue["severity"]>> {
+  const seen = new Map<IssueCode, Set<Issue["severity"]>>();
   const note = (issues: readonly Issue[]) => {
     for (const { code, severity } of issues) {
       seen.set(code, (seen.get(code) ?? new Set()).add(severity));
@@ -64,7 +64,7 @@ test("each code says when it is reported and how to deal with it", () => {
 test("the committed issue-codes page is current", () => {
   expect(
     committedPage,
-    "site/src/content/docs/reference/issue-codes.md is stale: run pnpm exec vpx scripts/gen-issue-codes.ts",
+    "site/src/content/docs/reference/issue-codes.md is stale: run vpx scripts/gen-issue-codes.ts",
   ).toBe(issueCodesPage());
 });
 
@@ -72,11 +72,5 @@ test("each code has a heading whose anchor is the code", () => {
   // Starlight slugs a heading with github-slugger, which drops the backticks
   // and keeps letters, digits and hyphens: `unknown-field` becomes unknown-field.
   const anchors = [...committedPage.matchAll(/^### `([a-z-]+)`$/gm)].map((match) => match[1]);
-  expect(anchors).toEqual([...issueCodes].toSorted((a, b) => sortKey(a) - sortKey(b)));
+  expect(anchors).toEqual(pageOrder);
 });
-
-/** A code's place on the page, as a sort key: by group, then catalogue order. */
-function sortKey(code: IssueCode): number {
-  const groups = sections.map(({ group }) => group);
-  return groups.indexOf(issueDocs[code].group) * 100 + issueCodes.indexOf(code);
-}

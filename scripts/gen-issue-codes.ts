@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { issueCodesPage } from "../site/src/issue-codes/markdown.ts";
 
-export const pagePath = fileURLToPath(
+const pagePath = fileURLToPath(
   new URL("../site/src/content/docs/reference/issue-codes.md", import.meta.url),
 );
 

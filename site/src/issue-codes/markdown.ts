@@ -1,7 +1,7 @@
 // The issue-codes page as plain Markdown, so the table of contents and
 // llms-full.txt keep every code. scripts/gen-issue-codes.ts writes it to
 // site/src/content/docs/reference/issue-codes.md.
-import { issueCodes } from "../../../src/issues.ts";
+import { issueCodes, type IssueCode } from "../../../src/issues.ts";
 import { issueDocs, type Group, type IssueDoc } from "./docs.ts";
 import { examples } from "./examples.ts";
 
@@ -67,7 +67,7 @@ An error stops a document from rendering, and an Importer that finds one returns
 The [API reference](/reference/api/) shows which calls return issues and how. Each entry below lists its severity, the calls that report it, what it means and what to do. It ends with a known-bad case from the test corpus that raises it.
 `;
 
-function entry(code: string, doc: IssueDoc): string {
+function entry(code: IssueCode, doc: IssueDoc): string {
   const example = examples.get(code);
   const lines = [
     `### \`${code}\``,
@@ -84,15 +84,17 @@ function entry(code: string, doc: IssueDoc): string {
   return lines.join("\n");
 }
 
+/** The codes of one group, in catalogue order. */
+const codesIn = (group: Group): IssueCode[] =>
+  issueCodes.filter((code) => issueDocs[code].group === group);
+
+/** Every code in the order the page lists it: by group, then catalogue order. */
+export const pageOrder: readonly IssueCode[] = sections.flatMap(({ group }) => codesIn(group));
+
 /** The whole page, frontmatter first, ending in one newline. */
 export function issueCodesPage(): string {
-  const docs: Record<string, IssueDoc | undefined> = issueDocs;
-  const missing = issueCodes.filter((code) => docs[code] === undefined);
-  if (missing.length > 0) throw new Error(`Issue codes with no docs: ${missing.join(", ")}`);
   const parts = sections.map(({ group, title, intro }) => {
-    const entries = issueCodes.flatMap((code) =>
-      docs[code]!.group === group ? [entry(code, docs[code]!)] : [],
-    );
+    const entries = codesIn(group).map((code) => entry(code, issueDocs[code]));
     return [`## ${title}`, intro, ...entries].join("\n\n");
   });
   return `${head}\n${parts.join("\n\n")}\n`;

@@ -90,6 +90,8 @@ export function checkDist(dist, installedPackage) {
 
   const agents = read(path.join(dist, "guides/coding-agents.md"))?.toString();
   if (agents === undefined) errors.push("dist/guides/coding-agents.md is missing.");
+  // `merge` is in the body, past the title and description, so finding it
+  // shows the copy holds the page and not only its frontmatter.
   else if (!agents.includes("merge")) {
     errors.push("dist/guides/coding-agents.md does not mention merge.");
   }

@@ -1,4 +1,4 @@
-import type { IssueCode } from "chavi-viz";
+import type { IssueCode } from "../../../src/issues.ts";
 
 /** Where the page files a code. */
 export type Group = "format" | "join" | "warning" | "importer";

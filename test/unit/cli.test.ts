@@ -767,7 +767,7 @@ describe("when chavi can't run", () => {
       status: 2,
       stdout: "",
       stderr:
-        'chavi: option "--id" needs a value. Write --id=--strict for one that starts with "-". Run chavi render --help for usage.\n',
+        'chavi: option "--id" needs a value, but the next argument is "--strict". If that is the value, write --id=--strict. Run chavi render --help for usage.\n',
     });
     expect(chavi("validate", "--strict=yes", "a.json")).toEqual({
       status: 2,

@@ -99,6 +99,30 @@ function read(file: string): unknown {
   }
 }
 
+/** The parts of one of parseArgs' option tokens that say how it was written. */
+interface OptionToken {
+  rawName: string;
+  value?: string | undefined;
+  inlineValue?: boolean | undefined;
+}
+
+/** What is wrong with one option as written, or undefined when nothing is. */
+function optionProblem(
+  token: OptionToken,
+  option: ParseArgsOptionDescriptor | undefined,
+): string | undefined {
+  const name = token.rawName;
+  if (option === undefined) return `unknown option "${name}".`;
+  if (option.type === "boolean") {
+    return token.value === undefined ? undefined : `option "${name}" takes no value.`;
+  }
+  if (token.value === undefined) return `option "${name}" needs a value.`;
+  if (!token.inlineValue && token.value.startsWith("-")) {
+    return `option "${name}" needs a value, but the next argument is "${token.value}". If that is the value, write ${name}=${token.value}.`;
+  }
+  return undefined;
+}
+
 /** Reads a command's options and files, taking a bad option as a {@link UsageError}. */
 function parse<const O extends Record<string, ParseArgsOptionDescriptor>>(
   command: string,
@@ -116,19 +140,14 @@ function parse<const O extends Record<string, ParseArgsOptionDescriptor>>(
   });
   for (const token of tokens) {
     if (token.kind !== "option") continue;
-    const option = Object.hasOwn(options, token.name) ? options[token.name] : undefined;
-    const problem =
-      option === undefined
-        ? `unknown option "${token.rawName}".`
-        : option.type === "string" && token.value === undefined
-          ? `option "${token.rawName}" needs a value.`
-          : option.type === "string" && !token.inlineValue && token.value?.startsWith("-")
-            ? `option "${token.rawName}" needs a value. Write ${token.rawName}=${token.value} for one that starts with "-".`
-            : option.type === "boolean" && token.value !== undefined
-              ? `option "${token.rawName}" takes no value.`
-              : undefined;
+    const problem = optionProblem(
+      token,
+      Object.hasOwn(options, token.name) ? options[token.name] : undefined,
+    );
     if (problem !== undefined) throw new UsageError(problem, `chavi ${command}`);
   }
+  // The checks above cover every option error Node raises today. This catch
+  // keeps any it adds later a usage error too.
   try {
     return parseArgs<{ args: string[]; options: O; allowPositionals: true }>({
       args,
