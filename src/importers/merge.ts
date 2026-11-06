@@ -20,13 +20,17 @@ import type { ImportResult } from "./pipeline.ts";
 
 /** An earlier import of the board, either document or both, in any format version. */
 export interface Previous {
+  /** The earlier Layout, as the owner has it now. */
   layout?: unknown;
+  /** The earlier Keymap, as the owner has it now. */
   keymap?: unknown;
 }
 
 /** The documents an Importer has just written. */
 export interface Fresh {
+  /** The Layout the Importer wrote. */
   layout: LayoutInput;
+  /** The Keymap the Importer wrote. */
   keymap: KeymapInput;
 }
 

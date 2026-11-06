@@ -992,3 +992,9 @@ export const badVialImports: BadVialImport[] = [
     issues: [["keymap-matrix-mismatch", "/keymap/layout/0"]],
   },
 ];
+
+/** Every known-bad case, documents first, each with the issues it produces. */
+export const badCases: readonly {
+  name: string;
+  issues: readonly (readonly [IssueCode, string])[];
+}[] = [...badDocuments, ...badPairs, ...badImports, ...badVialImports];

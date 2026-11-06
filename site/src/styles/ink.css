@@ -1,0 +1,45 @@
+/*
+ * The site in Ink's manner: ink on paper with no hue, the platform's UI face,
+ * and greys for every rule and fill, so the pages and the boards on them read
+ * as one thing. Starlight's styles sit in a cascade layer, so these win.
+ *
+ * The greys keep Starlight's lightness steps and drop their blue tint. The
+ * accent, which Starlight colours, is the ink itself: links and the current
+ * page read in full ink, as Ink's current Layer tab does.
+ */
+
+:root {
+  --sl-font: system-ui;
+
+  --sl-color-white: hsl(0, 0%, 100%);
+  --sl-color-gray-1: hsl(0, 0%, 94%);
+  --sl-color-gray-2: hsl(0, 0%, 79%);
+  --sl-color-gray-3: hsl(0, 0%, 60%);
+  --sl-color-gray-4: hsl(0, 0%, 38%);
+  --sl-color-gray-5: hsl(0, 0%, 24%);
+  --sl-color-gray-6: hsl(0, 0%, 15%);
+  --sl-color-black: hsl(0, 0%, 9%);
+
+  --sl-color-accent-low: hsl(0, 0%, 24%);
+  --sl-color-accent: hsl(0, 0%, 88%);
+  --sl-color-accent-high: hsl(0, 0%, 100%);
+
+  /* Ink draws Labels on solid Keys in the page's background. */
+  --chavi-paper: var(--sl-color-bg);
+}
+
+:root[data-theme="light"] {
+  --sl-color-white: hsl(0, 0%, 9%);
+  --sl-color-gray-1: hsl(0, 0%, 15%);
+  --sl-color-gray-2: hsl(0, 0%, 24%);
+  --sl-color-gray-3: hsl(0, 0%, 38%);
+  --sl-color-gray-4: hsl(0, 0%, 58%);
+  --sl-color-gray-5: hsl(0, 0%, 79%);
+  --sl-color-gray-6: hsl(0, 0%, 94%);
+  --sl-color-gray-7: hsl(0, 0%, 97%);
+  --sl-color-black: hsl(0, 0%, 100%);
+
+  --sl-color-accent-low: hsl(0, 0%, 90%);
+  --sl-color-accent: hsl(0, 0%, 9%);
+  --sl-color-accent-high: hsl(0, 0%, 9%);
+}

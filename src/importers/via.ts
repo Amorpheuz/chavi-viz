@@ -33,7 +33,7 @@ export interface ViaInput {
 export interface ViaOptions extends ImporterOptions {
   /**
    * The layout options fitted, named by the definition's labels: a toggle
-   * by `true` or `false`, or by a word git reads as one (`"yes"`, `"off"`,
+   * by `true` or `false`, or by a word for one (`"yes"`, `"off"`,
    * …); a list by the name of its choice, as in `{ "ISO Enter": true,
    * "Bottom Row": "6.25U" }`. VIA doesn't save them, so each one left out
    * takes its first choice.

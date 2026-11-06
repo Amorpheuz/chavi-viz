@@ -53,7 +53,7 @@ export function check(layout: Layout, keymap: KeymapInput): Result<Keymap> {
         issues.error(
           "transparent-on-base",
           at,
-          `The base Layer has nothing below it to fall through to, but it leaves ${count(missing.length, "Key")} out: ${missing.join(", ")}.`,
+          `The base Layer has nothing below it to fall through to, but it leaves ${count(missing.length, "Key")} out: ${missing.join(", ")}. Give each a Binding, or { "none": true }.`,
         );
       }
     }

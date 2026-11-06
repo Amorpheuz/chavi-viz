@@ -18,7 +18,9 @@ export interface ImportedBoard {
 
 /** The ids a caller gives the documents in place of the ones an Importer makes up. */
 export interface ImportIds {
+  /** The Layout's `id`, and the `layout` its Keymap names. */
   layout?: string;
+  /** The Keymap's `id`. */
   keymap?: string;
 }
 

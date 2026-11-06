@@ -1,0 +1,269 @@
+---
+title: The format
+description: Every field of a Layout and a Keymap.
+---
+
+A Layout and a Keymap are two JSON documents. A Layout says where the Keys are. A Keymap says what each Key does on each Layer. This page lists every field of both, as `validate` reads them.
+
+## A minimal pair
+
+This Layout has three Keys:
+
+```json title="pad.layout.json"
+{
+  "$schema": "https://chavi.amorpheuz.dev/schema/v1/layout.json",
+  "kind": "layout",
+  "version": 1,
+  "id": "pad",
+  "name": "Pad",
+  "keys": [
+    { "x": 0, "y": 0, "id": "a" },
+    { "x": 1, "y": 0, "id": "b" },
+    { "x": 0, "y": 1, "w": 2, "id": "space" }
+  ]
+}
+```
+
+This Keymap puts two Layers on it. The first Layer lists its Bindings in Key order. The second names a Key by its `id` and leaves the others transparent:
+
+```json title="pad.keymap.json"
+{
+  "$schema": "https://chavi.amorpheuz.dev/schema/v1/keymap.json",
+  "kind": "keymap",
+  "version": 1,
+  "id": "pad-main",
+  "layout": "pad",
+  "layers": [
+    { "id": "base", "bindings": ["A", "B", { "tap": "Space", "hold": { "layer": "fn" } }] },
+    { "id": "fn", "name": "Fn", "bindings": { "a": "1" } }
+  ]
+}
+```
+
+`validate` accepts both with no issues, and `check` joins them. In the Keymap `check` returns, the `fn` Layer is a list of three Bindings in Key order, and its second and third are `{ "transparent": true }`.
+
+## Fields every document has
+
+| Field     | Type         | Required | Notes                                                                                                  |
+| --------- | ------------ | -------- | ------------------------------------------------------------------------------------------------------ |
+| `$schema` | string       | no       | The [JSON Schema](/reference/schemas/) the document is written against, for editors. Nothing reads it. |
+| `kind`    | string       | yes      | `"layout"` or `"keymap"`. Anything else is [`unknown-kind`](/reference/issue-codes/#unknown-kind).     |
+| `version` | whole number | yes      | The format's major version. It is `1`.                                                                 |
+| `id`      | string       | yes      | A handle other things refer to. See [Ids](#ids).                                                       |
+| `name`    | string       | no       | Human text, shown in the board's title. The board shows `id` when there is no `name`.                  |
+
+A document that isn't an object is [`invalid-type`](/reference/issue-codes/#invalid-type). A missing `kind` or `version` is [`missing-field`](/reference/issue-codes/#missing-field).
+
+### Versions
+
+The format has one integer, a major `version`. Adding an optional field or a value doesn't change it; removing or renaming a field, or changing a meaning or default, does.
+
+| The document's `version` is    | What `validate` does                                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The package's own              | Reads it.                                                                                                                                                                             |
+| Older, and still readable      | Upgrades it through forward-only steps as it reads, and adds an [`outdated-version`](/reference/issue-codes/#outdated-version) warning. Issue paths point into the upgraded document. |
+| Above the package's            | Stops with an [`unsupported-version`](/reference/issue-codes/#unsupported-version) error. Update chavi-viz to read it.                                                                |
+| Below 1, or not a whole number | [`invalid-value`](/reference/issue-codes/#invalid-value).                                                                                                                             |
+| Not a number                   | [`invalid-type`](/reference/issue-codes/#invalid-type).                                                                                                                               |
+
+Format version 1 is the first, so no older version exists yet. The format has no minor version. A field a newer minor release of the package added to version 1 shows up in an older package as an [`unknown-field`](/reference/issue-codes/#unknown-field) warning, and the older package leaves it out.
+
+To rewrite an old document in the current version, use `migrate` ([API reference](/reference/api/)) or `chavi migrate` ([CLI reference](/reference/cli/)). It keeps shorthand, Key order and unknown fields, and changes only what the version step needs, plus `version`. It rewrites `$schema` only when that is the URL of a chavi schema.
+
+### Ids
+
+An id is a handle, not text for people: other fields refer to it, and Keymap and Layer ids become part of the board's HTML ids. A Key's id never does, so it may hold spaces.
+
+| Id of            | Allowed                       | Unique within |
+| ---------------- | ----------------------------- | ------------- |
+| A Layout, Keymap | Non-empty, no whitespace      | —             |
+| A Layer          | Non-empty, no whitespace      | its Keymap    |
+| A Role           | Non-empty, no whitespace      | its Keymap    |
+| A Key            | Non-empty; spaces are allowed | its Layout    |
+
+A repeat is [`duplicate-id`](/reference/issue-codes/#duplicate-id). An id with whitespace, or an empty one, is [`invalid-value`](/reference/issue-codes/#invalid-value).
+
+## Layout
+
+| Field  | Type         | Required | Notes                                                                                                                            |
+| ------ | ------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `keys` | list of Keys | yes      | At least one, else [`empty-list`](/reference/issue-codes/#empty-list). Their order is how every Keymap matches Bindings to Keys. |
+
+The Layout describes one build of one keyboard. The order of `keys` is the join key with every Keymap, so changing it changes which Binding lands on which Key. `line` never changes that order.
+
+### Keys
+
+Positions and sizes are in key units. Rotation is in clockwise degrees.
+
+| Field  | Type         | Required          | Default | Constraints                                                         |
+| ------ | ------------ | ----------------- | ------- | ------------------------------------------------------------------- |
+| `x`    | number       | yes               |         | Finite. Distance from the Layout's left edge.                       |
+| `y`    | number       | yes               |         | Finite. Distance from the Layout's top edge.                        |
+| `w`    | number       | no                | `1`     | Above 0.                                                            |
+| `h`    | number       | no                | `1`     | Above 0.                                                            |
+| `r`    | number       | no                | `0`     | Finite. Degrees, clockwise.                                         |
+| `rx`   | number       | when `r` is not 0 |         | Finite. The x of the point the Key turns about.                     |
+| `ry`   | number       | when `r` is not 0 |         | Finite. The y of the point the Key turns about.                     |
+| `x2`   | number       | no                | `0`     | Finite. See [A second rectangle](#a-second-rectangle).              |
+| `y2`   | number       | no                | `0`     | Finite.                                                             |
+| `w2`   | number       | no                | `w`     | Above 0.                                                            |
+| `h2`   | number       | no                | `h`     | Above 0.                                                            |
+| `half` | string       | no                |         | `"left"` or `"right"`.                                              |
+| `line` | whole number | no                |         | 0 or more. See [Lines](#lines).                                     |
+| `id`   | string       | no                |         | Non-empty, unique in the Layout. Keyed Bindings name the Key by it. |
+
+A missing `x`, `y`, or a missing `rx` or `ry` on a rotated Key is [`missing-field`](/reference/issue-codes/#missing-field), at the Key's own path.
+
+#### A second rectangle
+
+An ISO Enter is two rectangles. Write the second one with `x2`, `y2`, `w2` and `h2`, as Keyboard Layout Editor does. `x2` and `y2` are offsets from the Key's `x` and `y`, and the second rectangle turns with the Key.
+
+Once you write any of the four, the other three take their defaults, and `validate` returns the Key with all four. This Key leaves out `h2`:
+
+```json
+{ "x": 0, "y": 0, "w": 1.25, "h": 2, "x2": -0.25, "y2": 1, "w2": 1.5, "id": "ent" }
+```
+
+`validate` returns it as:
+
+```json
+{ "x": 0, "y": 0, "w": 1.25, "h": 2, "r": 0, "x2": -0.25, "y2": 1, "w2": 1.5, "h2": 2, "id": "ent" }
+```
+
+There are no other shapes, such as general polygons.
+
+#### Halves
+
+`half` marks a Key as on the `left` or `right` half of a split keyboard. A Layout is split or one piece, never partly both: once one Key names a Half, every Key must, and each Key without one is [`missing-field`](/reference/issue-codes/#missing-field) at `/keys/<i>/half`. An unknown value is [`invalid-value`](/reference/issue-codes/#invalid-value).
+
+#### Lines
+
+`line` is the Line a reader meets the Key in, a whole number from 0. A Half with Lines is read from the lowest number up, and left to right within a Line. Gaps are allowed.
+
+- Once one Key of a Half names a Line, every Key of that Half must. On a one-piece Layout, once one Key does, every Key must. Each Key without one is [`missing-field`](/reference/issue-codes/#missing-field) at `/keys/<i>/line`.
+- Each Half is numbered on its own.
+- A Half without Lines is read by where its Keys sit.
+- `line` never changes the Layout's Key order.
+
+Three warnings concern Lines and reading order: [`lines-out-of-order`](/reference/issue-codes/#lines-out-of-order), [`column-in-line`](/reference/issue-codes/#column-in-line) and [`reading-order-unsure`](/reference/issue-codes/#reading-order-unsure). None of them stops `render`. [Reading order](/guides/reading-order/) explains how a Half reads and how to choose Lines.
+
+## Keymap
+
+| Field    | Type           | Required | Notes                                                                                               |
+| -------- | -------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `layout` | string         | yes      | The `id` of the Layout it sits on. No whitespace.                                                   |
+| `roles`  | list of Roles  | no       | In order. The list is the Legend. Without it, the Keymap has no Roles.                              |
+| `layers` | list of Layers | yes      | At least one, else [`empty-list`](/reference/issue-codes/#empty-list). The first Layer is the base. |
+
+### Layers
+
+| Field      | Type                              | Required | Notes                                                                                                                                   |
+| ---------- | --------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | string                            | yes      | Unique in the Keymap. No whitespace.                                                                                                    |
+| `name`     | string                            | no       | Shown on the Layer's tab and heading, and as the Label of any Key that reaches the Layer. The board shows `id` when there is no `name`. |
+| `bindings` | list, or object keyed by Key `id` | yes      | See below.                                                                                                                              |
+
+`bindings` takes either form:
+
+- **A list** with one Binding per Key, in the Layout's Key order. A list of the wrong length is [`binding-count-mismatch`](/reference/issue-codes/#binding-count-mismatch), reported by `check`.
+- **An object** keyed by Key `id`. A Key left out is transparent. A name that no Key has is [`unknown-key`](/reference/issue-codes/#unknown-key), reported by `check`.
+
+`check` turns an object into a list in Key order, so a Keymap that has passed `check` has only lists.
+
+### Bindings
+
+A Binding says what one Key does on one Layer.
+
+| Written as                     | Means                                                                                                                                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"A"`                          | A tap Label. Short for `{ "tap": "A" }`.                                                                                                        |
+| `null`                         | Transparent: the Layer below shows through. On the base Layer it is [`transparent-on-base`](/reference/issue-codes/#transparent-on-base).       |
+| `{ "none": true }`             | Does nothing. It can't carry `tap`, `hold`, `role`, `name` or `code`: each is [`conflicting-field`](/reference/issue-codes/#conflicting-field). |
+| An object with `tap` or `hold` | A tap, a hold, or both.                                                                                                                         |
+
+`{ "transparent": true }` is not input. It is how a transparent Binding looks in the Keymap `check` returns.
+
+In the object form:
+
+| Field  | Type                                     | Notes                                                                                               |
+| ------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `tap`  | string, or a Layer action with `mode`    | The tap Label, as plain Unicode text.                                                               |
+| `hold` | string, or a Layer action without `mode` | A modifier's Label such as `"Shift"`, or `{ "layer": "<id>" }` while the Key is held.               |
+| `role` | string                                   | The `id` of one of the Keymap's Roles. Else [`unknown-role`](/reference/issue-codes/#unknown-role). |
+| `name` | string                                   | The spoken name of the first Label the Key shows.                                                   |
+| `code` | string                                   | The firmware code the Binding came from. Never rendered.                                            |
+
+A Binding with neither `tap` nor `hold` is [`missing-field`](/reference/issue-codes/#missing-field) at `<binding>/tap`.
+
+#### Labels and spoken names
+
+A Label is the text drawn on a Key. A screen reader hears the Label, unless you give `name`. Use `name` for a Label that reads badly aloud:
+
+```json
+{ "tap": "⏯", "name": "Play/Pause" }
+```
+
+`name` belongs to the first Label the Key shows: the tap's, or for a Binding that only holds, the hold's. A Layer action reads as its Layer's name and never takes `name`.
+
+#### Layer actions
+
+A Layer action names a Layer by `id`. A name that no Layer has is [`unknown-layer`](/reference/issue-codes/#unknown-layer), which `validate` reports once it has read every Layer.
+
+| Written as                                     | Means                                             |
+| ---------------------------------------------- | ------------------------------------------------- |
+| `"tap": { "layer": "nav", "mode": "toggle" }`  | Turns the Layer on until the Key is tapped again. |
+| `"tap": { "layer": "nav", "mode": "to" }`      | Switches to the Layer and leaves it on.           |
+| `"tap": { "layer": "nav", "mode": "oneshot" }` | Keeps the Layer on for the next keypress only.    |
+| `"hold": { "layer": "nav" }`                   | Keeps the Layer on while the Key is held.         |
+
+`mode` is required on a tap, else [`missing-field`](/reference/issue-codes/#missing-field). On the board the Key is labelled with the Layer's `name`, and clicking it switches to the Layer.
+
+Any other `mode` string is [`unknown-value`](/reference/issue-codes/#unknown-value), a warning: the Key shows the Layer's name as a plain Label and does nothing more.
+
+A Layer that no Key can reach, from the base Layer or from any Layer reached from it, is [`unreachable-layer`](/reference/issue-codes/#unreachable-layer), a warning. Its tab still shows it.
+
+### Roles and the Legend
+
+A Role is a name for a kind of Binding, such as modifier or navigation. Keys carry their Role as `data-role`, so you can style them ([CSS reference](/reference/css/)). The Keymap's `roles`, in order, are the Legend.
+
+| Field   | Type            | Required | Notes                                 |
+| ------- | --------------- | -------- | ------------------------------------- |
+| `id`    | string          | yes      | Unique in the Keymap. No whitespace.  |
+| `label` | string          | yes      | The text the Legend shows. Non-empty. |
+| `match` | list of strings | no       | Labels that give a Binding this Role. |
+
+A Binding gets its Role by these rules:
+
+- A Binding's own `role` wins over every `match`.
+- Otherwise a `match` applies to the first Label the Binding shows: its tap's, or for a Binding that only holds, its hold's. The comparison is exact.
+- A Layer action has no Label of its own, so no `match` reaches it. A spoken `name` is never matched.
+- If two Roles list the same Label, the first one declared wins. A Binding has at most one Role.
+- A `match` that gives its Role to no Binding is [`unused-match`](/reference/issue-codes/#unused-match), a warning at `/roles/<i>/match`. That includes a `match` whose Labels all carry their own `role`, or are taken by an earlier Role.
+
+`check` returns each Binding with the Role it ends up with, however it got it.
+
+## Unknown fields and values
+
+The validator tolerates what a newer release of the package may have added.
+
+| Case                                  | Result                                                                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| A field the format doesn't have       | [`unknown-field`](/reference/issue-codes/#unknown-field), a warning. `validate` leaves the field out of the value it returns. |
+| A Layer action `mode` it doesn't know | [`unknown-value`](/reference/issue-codes/#unknown-value), a warning. The Key shows the Layer's name as a plain Label.         |
+
+Check the spelling first: a misspelt field is an unknown field. Other values the format lists, such as `kind`, `half` and `line`, are errors when they are wrong, not warnings.
+
+## What `check` and `render` add
+
+`validate` reads one document at a time. `check(layout, keymap)` joins a Keymap to its Layout, and `render` runs `validate` on both and then `check`. They add these errors, all pointing into the Keymap:
+
+| Issue                                                                      | When                                                                                           |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [`layout-mismatch`](/reference/issue-codes/#layout-mismatch)               | The Keymap's `layout` isn't the Layout's `id`.                                                 |
+| [`binding-count-mismatch`](/reference/issue-codes/#binding-count-mismatch) | A Layer written as a list doesn't have one Binding per Key.                                    |
+| [`unknown-key`](/reference/issue-codes/#unknown-key)                       | A Layer written as an object names a Key `id` the Layout doesn't have.                         |
+| [`transparent-on-base`](/reference/issue-codes/#transparent-on-base)       | The base Layer is an object that leaves out a Key, or a Key with no `id`. Nothing is below it. |
+
+`render` adds [`wrong-kind`](/reference/issue-codes/#wrong-kind) when its first document isn't a Layout or its second isn't a Keymap. The `chavi validate` command also runs `check` on every Keymap whose `layout` matches a Layout among the files you give it ([CLI reference](/reference/cli/)).
+
+Every issue code is listed on the [issue codes](/reference/issue-codes/) page.

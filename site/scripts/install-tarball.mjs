@@ -25,3 +25,11 @@ export async function installTarball(tarball) {
   }
   return target;
 }
+
+// `node scripts/install-tarball.mjs <tarball>`, for CI jobs that type-check
+// the site's sources without building it.
+if (import.meta.main) {
+  const [tarball] = process.argv.slice(2);
+  if (tarball === undefined) throw new Error("Usage: install-tarball.mjs <tarball>");
+  await installTarball(tarball);
+}

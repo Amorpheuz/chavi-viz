@@ -99,12 +99,55 @@ function read(file: string): unknown {
   }
 }
 
+/** The parts of one of parseArgs' option tokens that say how it was written. */
+interface OptionToken {
+  rawName: string;
+  value?: string | undefined;
+  inlineValue?: boolean | undefined;
+}
+
+/** What is wrong with one option as written, or undefined when nothing is. */
+function optionProblem(
+  token: OptionToken,
+  option: ParseArgsOptionDescriptor | undefined,
+): string | undefined {
+  const name = token.rawName;
+  if (option === undefined) return `unknown option "${name}".`;
+  if (option.type === "boolean") {
+    return token.value === undefined ? undefined : `option "${name}" takes no value.`;
+  }
+  if (token.value === undefined) return `option "${name}" needs a value.`;
+  if (!token.inlineValue && token.value.startsWith("-")) {
+    return `option "${name}" needs a value, but the next argument is "${token.value}". If that is the value, write ${name}=${token.value}.`;
+  }
+  return undefined;
+}
+
 /** Reads a command's options and files, taking a bad option as a {@link UsageError}. */
 function parse<const O extends Record<string, ParseArgsOptionDescriptor>>(
   command: string,
   args: string[],
   options: O,
 ) {
+  // Node's own messages for a bad option are long and some drop a quote, so
+  // bad options are found first, without strict mode, and named in ours.
+  const { tokens } = parseArgs({
+    args,
+    options,
+    allowPositionals: true,
+    strict: false,
+    tokens: true,
+  });
+  for (const token of tokens) {
+    if (token.kind !== "option") continue;
+    const problem = optionProblem(
+      token,
+      Object.hasOwn(options, token.name) ? options[token.name] : undefined,
+    );
+    if (problem !== undefined) throw new UsageError(problem, `chavi ${command}`);
+  }
+  // The checks above cover every option error Node raises today. This catch
+  // keeps any it adds later a usage error too.
   try {
     return parseArgs<{ args: string[]; options: O; allowPositionals: true }>({
       args,
@@ -321,7 +364,7 @@ function importCommand(args: string[]): number {
   }
   if (format !== "via" && format !== "vial") {
     throw new UsageError(
-      `import can't read ${JSON.stringify(format)}; it reads via or vial.`,
+      `import takes via or vial, not ${JSON.stringify(format)}.`,
       "chavi import",
     );
   }
@@ -448,7 +491,8 @@ const reportingHelp = `  --json                 Print the issues to stderr as on
 
 const help = `Usage: chavi <command> [options]
 
-Validates, renders and migrates chavi-viz Layouts and Keymaps.
+Validates, renders and migrates Layouts and Keymaps, numbers a Half's Lines,
+and imports VIA and Vial boards.
 
 Commands:
   validate <file>...           Validate Layout and Keymap files
@@ -461,7 +505,7 @@ Commands:
                                Import a VIA board's definition and a keymap
                                saved from VIA as a Layout and a Keymap
   import vial <vial.json> <saved.vil>
-                               Import a Vial board's definition and a layout
+                               Import a Vial board's definition and a keymap
                                saved from Vial as a Layout and a Keymap
 
 Run chavi <command> --help for a command's options.
@@ -494,8 +538,8 @@ writes the board's HTML to stdout. Nothing is written when an error, or with
 
 Options:
   --heading-level <1-5>  The heading level of the board's title (default 2)
-  --id <id>              The anchor root every id on the board grows from
-                         (default the Keymap's id)
+  --id <id>              A prefix for every id on the board (default the
+                         Keymap's id)
   --no-legend            Leave out the Legend of the Keymap's Roles
 ${reportingHelp}
 
@@ -507,9 +551,9 @@ ${exitStatus}`,
 
 Upgrades a Layout or Keymap file to the newest format version and writes it
 to stdout, leaving the file alone. Only what each version changed is
-rewritten, with "version" and any chavi-viz "$schema": shorthand, field order
-and unknown fields are kept. A file already in the newest version comes out
-with the same fields, indented by two spaces. Nothing is written when its
+rewritten, along with "version" and any chavi-viz "$schema"; shorthand, field
+order and unknown fields are kept. A file already in the newest version comes
+out with the same fields, indented by two spaces. Nothing is written when its
 "kind" or "version" has an error; run chavi validate to check the rest.
 
 Options:
@@ -532,8 +576,8 @@ marked ? is one reading-order-unsure names: a Line would settle it.
   left   line 0    esc q w e r t
   right  geometry  y u i? o p
 
-A row geometry reads out of left-to-right order, as Keys turned together
-can be, prints as more than one Line, so that numbering keeps its order.
+Keys turned together can make geometry read a row out of left-to-right order.
+Such a row prints as more than one Line, so that numbering keeps its order.
 
 Options:
   --number <half>        Write the Layout to stdout instead, every Key of that
@@ -571,8 +615,8 @@ Options:
   --option <name[=choice]>
                          A layout option fitted, by the definition's label:
                          a toggle by its name, or name=true|false (or
-                         yes|no, on|off, 1|0, as git -c takes; an empty
-                         value is false), a list by name=choice, as in
+                         yes|no, on|off or 1|0; an empty value is
+                         false), a list by name=choice, as in
                          --option "ISO Enter" --option "Bottom Row=6.25U".
                          Repeat it for each. VIA doesn't save them, so any
                          left out takes its first choice; Vial does, so any

@@ -12,7 +12,7 @@ import { importVial } from "../../src/importers/vial.ts";
 import { importVia } from "../../src/importers/via.ts";
 import { issueCodes } from "../../src/issues.ts";
 import { validateWith } from "../../src/validate.ts";
-import { badDocuments, badImports, badPairs, badVialImports } from "../corpus/bad.ts";
+import { badCases, badDocuments, badImports, badPairs, badVialImports } from "../corpus/bad.ts";
 
 const pairs = (issues: { code: string; path: string }[]) =>
   issues.map(({ code, path }): [string, string] => [code, path]);
@@ -58,11 +58,7 @@ describe("each known-bad document produces exactly its issues", () => {
 });
 
 test("every stable code is produced by at least one known-bad document", () => {
-  const produced = new Set(
-    [...badDocuments, ...badPairs, ...badImports, ...badVialImports].flatMap((c) =>
-      c.issues.map(([code]) => code),
-    ),
-  );
+  const produced = new Set(badCases.flatMap((c) => c.issues.map(([code]) => code)));
   expect(issueCodes.filter((code) => !produced.has(code))).toEqual([]);
 });
 

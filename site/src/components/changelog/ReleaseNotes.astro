@@ -1,0 +1,17 @@
+---
+// Renders the root CHANGELOG.md that release-please writes with each release.
+// The glob is eager and matches nothing before the first release, so a
+// missing file leaves `file` undefined instead of failing the build.
+import type { MarkdownInstance } from "astro";
+
+const files = import.meta.glob<MarkdownInstance<Record<string, unknown>>>("../../../../CHANGELOG.md", { eager: true });
+const file = Object.values(files)[0];
+---
+
+{
+  file ? (
+    <file.Content />
+  ) : (
+    <p>chavi-viz has not been released yet. The changelog appears here after the first release.</p>
+  )
+}

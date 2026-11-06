@@ -1,0 +1,72 @@
+---
+title: React
+description: Render a board in a React component on the server.
+---
+
+import { ReactBoard } from "../../../components/recipes/ReactBoard.tsx";
+
+The board below is a React component, rendered when the site was built.
+
+<div class="not-content">
+  <ReactBoard />
+</div>
+
+## Install
+
+```sh
+npm install chavi-viz
+```
+
+## The component
+
+```tsx title="ReactBoard.tsx"
+import { render, type KeymapInput, type LayoutInput } from "chavi-viz";
+import "chavi-viz/base.css";
+import "chavi-viz/theme.css";
+
+import keymap from "../../../../test/fixtures/twin/twin.keymap.json";
+import layout from "../../../../test/fixtures/twin/twin.layout.json";
+
+const html = render(layout as LayoutInput, keymap as KeymapInput, {
+  id: "react-twin",
+  headingLevel: 3,
+});
+
+export function ReactBoard() {
+  return <div dangerouslySetInnerHTML={{ __html: html }} />;
+}
+```
+
+The two imports point at this site's example board. Point them at your own Layout and Keymap.
+
+`render` returns a string of HTML, so the component hands it to
+`dangerouslySetInnerHTML`. `render` escapes every Label, so the string is safe to insert.
+The component adds one wrapper `<div>` around the board.
+
+## Where the CSS comes from
+
+The component imports `chavi-viz/base.css` and `chavi-viz/theme.css`. Your
+bundler adds them to the page. `base.css` carries the layout and the Layer
+tabs; `theme.css` is Ink, the optional look, and you can replace it with your own.
+See the [CSS reference](/reference/css/).
+
+## Options worth knowing
+
+| Option         | Use it to                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `id`           | Prefix every id on the board. Give each board on a page its own `id`, so their ids and Layer tabs never clash. |
+| `headingLevel` | Set the level of the board's title, 1 to 5, to fit the page's headings.                                        |
+| `legend`       | Leave out the Legend when several boards share one.                                                            |
+
+The full list is in the [API reference](/reference/api/).
+
+## Errors
+
+`render` throws a `ChaviError` when the Layout or Keymap has an error. On a page rendered at build time, as this one is, the error fails the build. See the [API reference](/reference/api/) for the error's shape and
+the [issue codes](/reference/issue-codes/) for what each code means.
+
+## No JavaScript in the browser
+
+`render` needs no browser and no DOM. The page ships the board as HTML and CSS.
+The Layer tabs are radio buttons and labels, so they work with scripts turned
+off. Render the component on the server: in Astro with no `client:` directive, as this page does, or as a Server Component in Next.js. It then renders once and sends no framework code to the browser.

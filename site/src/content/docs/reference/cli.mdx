@@ -1,0 +1,410 @@
+---
+title: CLI
+description: Validate, render, migrate, number Lines and import from the command line.
+---
+
+`chavi` validates, renders and migrates Layouts and Keymaps, numbers a Half's Lines, and imports VIA and Vial boards. It uses Node's built-in modules only.
+
+## Install
+
+Run it without installing:
+
+```sh
+npx chavi-viz validate board.layout.json board.keymap.json
+```
+
+Or add it to a project, so scripts and CI use the version you chose:
+
+```sh
+npm install --save-dev chavi-viz
+npx chavi-viz --help
+```
+
+The package installs one command, `chavi`. `npx chavi-viz` runs it, using your project's copy when there is one; in `package.json` scripts, write `chavi`. Don't type `npx chavi`: outside a project that has chavi-viz installed, npx would fetch a different package of that name. Every example below was run on `twin.layout.json` and `twin.keymap.json` (the [example board](/example/)) or on small files made for the page.
+
+## Commands
+
+| Command                                                | What it does                                                    |
+| ------------------------------------------------------ | --------------------------------------------------------------- |
+| [`chavi validate <file>...`](#validate)                | Checks Layout and Keymap files.                                 |
+| [`chavi render <layout> <keymap>`](#render)            | Writes a Keymap on its Layout as HTML to stdout.                |
+| [`chavi migrate <file>`](#migrate)                     | Writes a file in the newest format version to stdout.           |
+| [`chavi lines <layout>`](#lines)                       | Shows how each Half reads, or writes the Layout with Lines set. |
+| [`chavi import via <definition> <saved>`](#import)     | Imports a VIA board as a Layout and a Keymap.                   |
+| [`chavi import vial <vial.json> <saved.vil>`](#import) | Imports a Vial board as a Layout and a Keymap.                  |
+
+`chavi --help`, `chavi help` and `chavi <command> --help` print usage to stdout and exit 0. Running `chavi` alone prints usage to stderr and exits 2.
+
+## Issues and exit codes
+
+Every command that checks a document prints its issues to **stderr**, one per line:
+
+```text
+file#/json/pointer  severity  code  message
+```
+
+The columns are separated by two spaces. For example:
+
+```text
+bad.keymap.json#/layers/0/bindings  error  binding-count-mismatch  The Layer "base" has 28 Bindings, but the Layout has 30 Keys.
+```
+
+`severity` is `error` or `warning`. `code` is a stable name; each one is explained on the [issue codes](/reference/issue-codes/) page, for example [`binding-count-mismatch`](/reference/issue-codes/#binding-count-mismatch) and [`unknown-field`](/reference/issue-codes/#unknown-field). The pointer is a JSON Pointer into the file. A file that is not valid JSON, or that you cannot read, is not an issue: the command stops with exit 2.
+
+Normal output (HTML, JSON, the Lines table) goes to **stdout**, so you can redirect it without catching issues.
+
+| Exit code | Meaning                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `0`       | No issues, or warnings alone.                                                                                               |
+| `1`       | At least one error, or with `--strict` at least one warning other than `reading-order-unsure`.                              |
+| `2`       | `chavi` could not run: an unknown command or option, a missing or extra argument, or a file that is unreadable or not JSON. |
+
+Commands write nothing to stdout when they exit 1.
+
+### Shared options
+
+| Option         | Commands                                           | Effect                                                                                                                                  |
+| -------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `--json`       | `validate`, `render`, `migrate`, `lines`, `import` | Prints the issues to stderr as one JSON array instead of lines. Each issue has `file`, `severity`, `code`, `path` and `message`.        |
+| `--strict`     | `validate`, `render`, `import`                     | Fails on warnings too. [`reading-order-unsure`](/reference/issue-codes/#reading-order-unsure) is exempt: numbering the Half settles it. |
+| `-h`, `--help` | every command                                      | Prints that command's usage to stdout and exits 0.                                                                                      |
+
+`--json` on the bad Keymap above:
+
+```json
+[
+  {
+    "file": "bad.keymap.json",
+    "severity": "error",
+    "code": "binding-count-mismatch",
+    "path": "/layers/0/bindings",
+    "message": "The Layer \"base\" has 28 Bindings, but the Layout has 30 Keys."
+  }
+]
+```
+
+With no issues, `--json` prints `[]`.
+
+## validate
+
+```sh
+chavi validate [--json] [--strict] <file>...
+```
+
+Validates each file on its own. The `kind` field says whether it is a Layout or a Keymap. When you give a Keymap together with the Layout it names, `validate` also checks the Keymap against that Layout: one Binding per Key, and only Key ids the Layout has. A Layout you do not pass is not looked for.
+
+```sh
+chavi validate test/fixtures/twin/twin.layout.json test/fixtures/twin/twin.keymap.json
+echo $?
+```
+
+```text
+0
+```
+
+A valid set prints nothing. A Keymap that is two Bindings short fails:
+
+```sh
+chavi validate twin.layout.json bad.keymap.json
+echo $?
+```
+
+```text
+bad.keymap.json#/layers/0/bindings  error  binding-count-mismatch  The Layer "base" has 28 Bindings, but the Layout has 30 Keys.
+1
+```
+
+A file missing required fields reports each one:
+
+```text
+bad2.json#/id  error  missing-field  "id" is required.
+bad2.json#/layout  error  missing-field  "layout" is required.
+bad2.json#/layers  error  missing-field  "layers" is required.
+```
+
+A warning prints but does not fail the command, unless you pass `--strict`:
+
+```sh
+chavi validate colour.layout.json; echo $?
+chavi validate --strict colour.layout.json; echo $?
+```
+
+```text
+colour.layout.json#/keys/4/colour  warning  unknown-field  A Key has no field "colour", so it is left out. Check its spelling, or update chavi-viz if a newer version added it.
+0
+colour.layout.json#/keys/4/colour  warning  unknown-field  A Key has no field "colour", so it is left out. Check its spelling, or update chavi-viz if a newer version added it.
+1
+```
+
+(The file also carries a `reading-order-unsure` warning, trimmed here; it does not count towards `--strict`.)
+
+## render
+
+```sh
+chavi render [options] <layout> <keymap>
+```
+
+Give the Layout first, then the Keymap. `render` validates both, checks the Keymap against the Layout, and writes the board's HTML to stdout, followed by a newline. Warnings go to stderr and the HTML is still written. An error, or with `--strict` a warning, writes no HTML and exits 1.
+
+```sh
+chavi render twin.layout.json twin.keymap.json > board.html
+```
+
+The HTML is the same string the `render` function returns. Include `base.css` (and optionally `theme.css`) on the page that shows it.
+
+| Option                  | Default           | Effect                                         |
+| ----------------------- | ----------------- | ---------------------------------------------- |
+| `--heading-level <1-5>` | `2`               | The heading level of the board's title.        |
+| `--id <id>`             | the Keymap's `id` | Prefixes every id on the board. No whitespace. |
+| `--no-legend`           | Legend shown      | Leaves out the Legend of the Keymap's Roles.   |
+| `--json`, `--strict`    |                   | See [shared options](#shared-options).         |
+
+```sh
+chavi render --heading-level 3 --id mine twin.layout.json twin.keymap.json | grep -o '<h3[^>]*>'
+```
+
+```text
+<h3 class="chavi-title" id="mine-title">
+```
+
+A bad `--heading-level` or `--id` exits 2:
+
+```text
+chavi: --heading-level must be a whole number from 1 to 5, not 9. Run chavi render --help for usage.
+```
+
+When a document fails, each issue names the file it points into, the Layout or the Keymap. Rendering the bad Keymap prints the same `binding-count-mismatch` line as `validate`, nothing on stdout, and exits 1.
+
+## migrate
+
+```sh
+chavi migrate [--json] <file>
+```
+
+Writes a Layout or Keymap in the newest format version to stdout, as JSON indented by two spaces. The file is left alone. Only what each version changed is rewritten; `$schema` is updated, and field order, shorthand and unknown fields are kept. A file already in the newest version comes out with the same fields.
+
+```sh
+chavi migrate twin.keymap.json > twin.keymap.new.json
+```
+
+```json
+{
+  "$schema": "https://chavi.amorpheuz.dev/schema/v1/keymap.json",
+  "kind": "keymap",
+  "version": 1,
+  "id": "twin-main",
+  "name": "Daily",
+  "layout": "twin",
+  ...
+```
+
+`migrate` stops (exit 1, nothing on stdout) only when `kind` or `version` has an error, such as a `version` newer than the one chavi-viz knows. It does not check the rest of the document; run `validate` on the result. It does not take `--strict`.
+
+## lines
+
+```sh
+chavi lines [--number <left|right|whole>] [--json] <layout>
+```
+
+Shows how each Half of a Layout is read, Line by Line. See [Reading order](/guides/reading-order/) for what a Line is and when to set one.
+
+Without `--number`, each Line prints as three columns: the Half (`left`, `right`, or `whole` on a one-piece Layout), where the Line comes from, and its Keys in reading order. The source is `line N` when the Keys name it with `line`, and `geometry` when their positions decide it. Each Key shows by `id`, or `#index` (its place in `keys`, counting from 0) without one. A Key followed by `?` is one that [`reading-order-unsure`](/reference/issue-codes/#reading-order-unsure) names: a close call that a `line` would settle.
+
+On `split.layout.json`, a small split Layout whose last Key sits 0.75 units off its row:
+
+```sh
+chavi lines split.layout.json
+```
+
+```text
+left   geometry  a b
+right  geometry  y u
+right  geometry  n?
+```
+
+The warning goes to stderr as for `validate`; `lines` exits 0 on it. Keys turned together can make geometry read a row out of left-to-right order. Such a row prints as more than one Line, so that numbering it keeps the reading order.
+
+### Number a Half
+
+`--number <half>` writes the whole Layout to stdout, with every Key of that Half given the `line` it is read in now: geometry's Lines count from 0, top first, and a Key that already names a Line keeps it. Key order, shorthand and unknown fields are kept, and the file is left alone. The output is the newest format version, as `migrate` writes it.
+
+```sh
+chavi lines --number right split.layout.json > numbered.json
+```
+
+The right Half's Keys in `numbered.json`:
+
+```json
+{ "x": 5, "y": 0, "half": "right", "id": "y", "line": 0 },
+{ "x": 6, "y": 0, "half": "right", "id": "u", "line": 0 },
+{ "x": 7, "y": 0.75, "half": "right", "id": "n", "line": 1 }
+```
+
+(`chavi` prints each field on its own line; the output is shortened here.) The left Half is untouched. Reading it back shows the Lines named and the warning gone:
+
+```sh
+chavi lines numbered.json
+```
+
+```text
+left   geometry  a b
+right  line 0    y u
+right  line 1    n
+```
+
+`--number` takes `left` or `right` on a split Layout and `whole` on a one-piece one. The wrong name exits 2 and says which to use:
+
+```text
+chavi: twin.layout.json is split, so --number takes left or right, not whole. Run chavi lines --help for usage.
+```
+
+### Workflow
+
+1. Run `chavi lines board.layout.json`. Listen to, or read, each Half's order.
+2. Run `chavi lines --number right board.layout.json > numbered.json` for a Half that reads wrong, or that has a `?`.
+3. Open `numbered.json` and change the `line` of the few Keys that are wrong, such as a thumb Key that belongs with the row above.
+4. Run `chavi lines numbered.json` to check, then keep the file in place of the old Layout.
+
+`lines` reads a Layout; given a Keymap it exits 2. It takes `--json` but not `--strict`.
+
+## import
+
+```sh
+chavi import via [options] <definition> <saved>
+chavi import vial [options] <vial.json> <saved.vil>
+```
+
+Imports a board as a Layout and a Keymap. The arguments, in order:
+
+| Format | First file                                  | Second file                                                                              |
+| ------ | ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `via`  | The board's VIA definition, a `.json` file. | The keymap saved from VIA's Save + Load pane, which VIA calls a layout (`.layout.json`). |
+| `vial` | The board's `vial.json`.                    | The keymap saved from Vial's File menu, which Vial calls a layout (`.vil`).              |
+
+A Vial board's `vial.json` is built into its firmware. The repository's [`scripts/extract-vial-definition.py`](https://github.com/Amorpheuz/chavi-viz/tree/main/scripts) recovers it from a firmware file. See [Importers](/reference/importers/) for what each format imports and drops.
+
+Without `--out`, `{ "layout": …, "keymap": … }` goes to stdout:
+
+```sh
+chavi import via pair.definition.json pair.saved.layout.json
+```
+
+```json
+{
+  "layout": {
+    "$schema": "https://chavi.amorpheuz.dev/schema/v1/layout.json",
+    "kind": "layout",
+    "version": 1,
+    "id": "pair",
+    "name": "Pair",
+    "keys": [
+      { "x": 0, "y": 0, "line": 0 },
+      { "x": 1, "y": 0, "line": 0 }
+    ]
+  },
+  "keymap": {
+    "kind": "keymap",
+    "id": "pair-keymap",
+    "layout": "pair",
+    "layers": [ ... ]
+  }
+}
+```
+
+(Shortened. `chavi` indents every level.) `chavi import vial pair.definition.json pair.vil` gives the same Layout and Keymap for this board.
+
+### Options
+
+| Option                     | Effect                                                                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--option <name[=choice]>` | Fits a layout option by the definition's label. Repeat it for each option. See below.                                                                 |
+| `--labels <file>`          | A JSON file of your own Labels by keycode, read before chavi-viz's.                                                                                   |
+| `--split`                  | Splits the board into Halves by matrix row: the first half of the rows is the left Half. It fails when those rows do not sit wholly left of the rest. |
+| `--previous-layout <file>` | An earlier import of the Layout that you have edited since.                                                                                           |
+| `--previous-keymap <file>` | An earlier import of the Keymap that you have edited since.                                                                                           |
+| `--out <dir>`              | Writes `<layout-id>.layout.json` and `<keymap-id>.keymap.json` into the folder instead of stdout. The folder is created if it is missing.             |
+| `--json`, `--strict`       | See [shared options](#shared-options).                                                                                                                |
+
+**`--option`.** A toggle is `--option "ISO Enter"`, or `name=true` / `name=false` (also `yes`/`no`, `on`/`off`, `1`/`0`; an empty value is false). A list takes a choice: `--option "Bottom Row=6.25U"`. VIA does not save which options are fitted, so any you leave out take their first choice, with a [`layout-options-defaulted`](/reference/issue-codes/#layout-options-defaulted) warning. Vial does save them, so any you leave out keep the choice in the `.vil`.
+
+```sh
+chavi import via opt.definition.json opt.saved.json > /dev/null
+```
+
+```text
+opt.definition.json#/layouts/labels  warning  layout-options-defaulted  VIA doesn't save which layout options are fitted, and none were named, so each takes its first choice.
+```
+
+Adding `--option "Extra Key"` silences it. With `--strict`, the first command exits 1 and writes nothing. A name the definition does not have is an error, [`unknown-layout-option`](/reference/issue-codes/#unknown-layout-option).
+
+**`--labels`.** The file maps keycodes, as the saved keymap spells them, to a Label. A Label is text, or an object with a spoken `name`:
+
+```json
+{
+  "KC_A": "Alpha",
+  "KC_LGUI": "⌘",
+  "KC_LALT": { "label": "⌥", "name": "Option" }
+}
+```
+
+A keycode's Label reaches it inside other codes too, as in `LGUI(KC_C)`. Vial spells a macro `M0`, and a code it saved as hex is read in QMK's spelling, as `LM(1,MOD_LSFT)`. With the file above, the first Binding of `pair` becomes `{ "tap": "Alpha", "code": "KC_A" }`.
+
+**`--split`.** On a board where the matrix rows do not separate left from right, it fails, for example on the one-row `pair` board:
+
+```text
+pair.definition.json#/matrix/rows  error  split-rows-overlap  Every Key is wired to the first of matrix rows 0 and 1–0, so they don't part the board into a left and a right Half.
+```
+
+See [`split-rows-overlap`](/reference/issue-codes/#split-rows-overlap).
+
+### Re-import in place
+
+Importing again after you have edited the Layout or Keymap should not lose your edits. Pass the earlier files as `--previous-layout` and `--previous-keymap`. What carries over:
+
+- The ids you gave the Layout, its Keys and the Keymap.
+- The Keymap's name and Roles, and each Layer's id and name.
+- Each Binding whose keycode the saved keymap still has. Where the keycode changed, the fresh Binding wins, with a [`binding-replaced`](/reference/issue-codes/#binding-replaced) warning.
+- A Half's Lines, kept Key by Key and matched by place, size and turn. A new Key takes the Line of the row it reads in among them, with a [`lines-guessed`](/reference/issue-codes/#lines-guessed) warning.
+
+With `--out`, you do not need to name them. Files in the folder with the same ids a fresh import would write (`<layout-id>.layout.json`, `<keymap-id>.keymap.json`) are used as `previous`, unless you name one with `--previous-layout` or `--previous-keymap`. The file used as `previous` is written back where it was read, even if you have since changed the id inside it, so the next run finds it again. Running the same command again re-imports in place:
+
+```sh
+chavi import vial --out board pair.definition.json pair.vil
+ls board
+```
+
+```text
+pair-keymap.keymap.json
+pair.layout.json
+```
+
+Edit `board/pair.layout.json` to give the Layout the id `my-pair`, and `board/pair-keymap.keymap.json` to name its first Layer `base`. Then run the same command again:
+
+```sh
+chavi import vial --out board pair.definition.json pair.vil
+ls board
+```
+
+```text
+pair-keymap.keymap.json
+pair.layout.json
+```
+
+No `my-pair.layout.json` appears. The files are rewritten in place, and they keep the ids and Layer name you gave them. To keep the earlier import somewhere else, name it with the `--previous-*` options and write to a new folder.
+
+Issues from an import name the file they point into (the definition, the saved keymap, or a `previous` file), or the document written, `layout` or `keymap`.
+
+## Usage errors
+
+Exit 2 is for a command that could not run. The message goes to stderr, starts with `chavi:`, and names the help to read:
+
+```text
+chavi: unknown command "bogus". Run chavi --help for usage.
+chavi: validate needs at least one file. Run chavi validate --help for usage.
+chavi: render needs a Layout file and a Keymap file, in that order. Run chavi render --help for usage.
+chavi: import needs a format: via or vial. Run chavi import --help for usage.
+chavi: can't read nope.json: ENOENT: no such file or directory, open 'nope.json'.
+chavi: broken.json isn't JSON: Expected property name or '}' in JSON at position 2 (line 2 column 1).
+```
+
+An option a command does not take, such as `--strict` on `migrate`, is a usage error too.

@@ -5,7 +5,7 @@ import { corners, halvesOf, readingOrder } from "../reading.ts";
 import type { Binding, Half, Key, Keymap, LayerMode, Layout, TapHoldBinding } from "../types.ts";
 
 export interface BoardNode {
-  /** The anchor root every id on the board grows from. */
+  /** The prefix for every id on the board. */
   id: string;
   headingLevel: HeadingLevel;
   layoutName: string;
@@ -23,6 +23,7 @@ export interface LegendItemNode {
   label: string;
 }
 
+/** A heading level, `h1` to `h5`, as {@link RenderOptions.headingLevel} takes it. */
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5;
 
 export interface LayerNode {

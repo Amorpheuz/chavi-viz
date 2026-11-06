@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { checkDist, marker } from "./check-dist.mjs";
+import { checkDist, marker, recipes } from "./check-dist.mjs";
 import { headersFile, schemaNames } from "./schemas-integration.mjs";
 
 // A dist that passes every check, and the package whose schemas it copies.
@@ -25,10 +25,21 @@ function fixture() {
     path.join(dist, "example/index.html"),
     `${marker} aria-labelledby="twin-title">board</section>`,
   );
+  for (const { slug, id } of recipes) {
+    mkdirSync(path.join(dist, "recipes", slug), { recursive: true });
+    writeFileSync(
+      path.join(dist, "recipes", slug, "index.html"),
+      `<section class="chavi" id="${id}" aria-labelledby="${id}-title">board</section>`,
+    );
+  }
   mkdirSync(path.join(dist, "credits"));
   writeFileSync(path.join(dist, "credits/index.html"), "<h1>Credits</h1>");
   mkdirSync(path.join(dist, "pagefind"));
   writeFileSync(path.join(dist, "pagefind/pagefind.js"), "");
+  writeFileSync(path.join(dist, "llms.txt"), "# chavi-viz\n");
+  writeFileSync(path.join(dist, "llms-full.txt"), "### binding-count-mismatch\n");
+  mkdirSync(path.join(dist, "guides"));
+  writeFileSync(path.join(dist, "guides/coding-agents.md"), "# Agents\n\nDo not merge twice.\n");
   return { dist, pkg };
 }
 
@@ -67,4 +78,62 @@ test("a missing Pagefind index or Credits page fails", () => {
   const errors = checkDist(dist, pkg).join("\n");
   assert.match(errors, /Pagefind/);
   assert.match(errors, /Credits/);
+});
+
+test("a recipe page without its board fails, naming the page", () => {
+  for (const { slug, id } of recipes) {
+    const { dist, pkg } = fixture();
+    // Another page's board does not count.
+    writeFileSync(
+      path.join(dist, "recipes", slug, "index.html"),
+      '<section class="chavi" id="other">board</section>',
+    );
+    const errors = checkDist(dist, pkg).join("\n");
+    assert.match(errors, new RegExp(`recipes/${slug}/index\\.html has no rendered board`));
+    assert.ok(errors.includes(id));
+  }
+});
+
+test("a missing recipe page fails", () => {
+  const { dist, pkg } = fixture();
+  rmSync(path.join(dist, "recipes/svelte"), { recursive: true });
+  assert.match(checkDist(dist, pkg).join("\n"), /recipes\/svelte\/index\.html is missing/);
+});
+
+test("a recipe page with an island fails, which a client directive leaves", () => {
+  for (const { slug } of recipes) {
+    const { dist, pkg } = fixture();
+    const file = path.join(dist, "recipes", slug, "index.html");
+    writeFileSync(
+      file,
+      `<section class="chavi" id="${slug}-twin">board</section><astro-island uid="x"></astro-island>`,
+    );
+    assert.match(
+      checkDist(dist, pkg).join("\n"),
+      new RegExp(`recipes/${slug}/index\\.html has an <astro-island>`),
+    );
+  }
+});
+
+test("a missing llms.txt or llms-full.txt fails", () => {
+  const { dist, pkg } = fixture();
+  rmSync(path.join(dist, "llms.txt"));
+  rmSync(path.join(dist, "llms-full.txt"));
+  const errors = checkDist(dist, pkg).join("\n");
+  assert.match(errors, /dist\/llms\.txt is missing/);
+  assert.match(errors, /dist\/llms-full\.txt is missing/);
+});
+
+test("an llms-full.txt without the issue codes fails", () => {
+  const { dist, pkg } = fixture();
+  writeFileSync(path.join(dist, "llms-full.txt"), "# chavi-viz\n");
+  assert.match(checkDist(dist, pkg).join("\n"), /llms-full\.txt.*binding-count-mismatch/);
+});
+
+test("a missing or empty Markdown copy of the coding-agents page fails", () => {
+  const { dist, pkg } = fixture();
+  rmSync(path.join(dist, "guides/coding-agents.md"));
+  assert.match(checkDist(dist, pkg).join("\n"), /guides\/coding-agents\.md is missing/);
+  writeFileSync(path.join(dist, "guides/coding-agents.md"), "# Agents\n");
+  assert.match(checkDist(dist, pkg).join("\n"), /coding-agents\.md.*merge/);
 });

@@ -46,8 +46,9 @@ assertToolchainMatchesVitePlus();
 
 // The package runs in Workers and browsers as well as Node, so it may not
 // reach for Node's modules or globals. The exceptions are the CLI and its
-// test, the packed suite, the test that reads theme.css from disk, and
-// vite.config.ts and scripts/, which are build tooling and only run in Node.
+// test, the packed suite, the test that reads theme.css from disk, and the
+// build tooling, which only runs in Node: vite.config.ts, scripts/, the
+// site's config and scripts, and the recipe that runs the packed bin.
 const nodeOnlyMessage = "Node-only; the package must stay runtime-neutral.";
 const nodeModules = builtinModules.filter((name) => !name.startsWith("_"));
 const nodeGlobals = [
@@ -128,6 +129,8 @@ export default defineConfig({
           "vite.config.ts",
           "site/astro.config.mjs",
           "site/scripts/**",
+          // Runs the packed bin at site build time.
+          "site/src/components/recipes/HtmlBoard.astro",
         ],
         rules: {
           "no-restricted-imports": "off",

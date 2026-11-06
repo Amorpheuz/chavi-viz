@@ -53,6 +53,7 @@ export type DocumentKind = "layout" | "keymap";
 export interface Issue {
   /** An error stops a document from rendering; a warning never does. */
   severity: "error" | "warning";
+  /** What the problem is, as a stable code. */
   code: IssueCode;
   /**
    * Which document `path` points into, when a call took two: {@link render}

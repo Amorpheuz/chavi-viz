@@ -46,7 +46,7 @@ export interface BuiltKey extends KleGeometry {
 
 /**
  * The layout options a caller names: a toggle by `true` or `false`, or by a
- * word git reads as one; a list by the name of its choice.
+ * word for one, such as "yes" or "off"; a list by the name of its choice.
  */
 export type LayoutOptions = Record<string, boolean | string>;
 

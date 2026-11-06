@@ -13,9 +13,9 @@ export interface RenderOptions {
    */
   headingLevel?: HeadingLevel;
   /**
-   * The anchor root every id on the board grows from: non-empty, with no
-   * whitespace. Defaults to the Keymap's `id`. Give each board on a page its
-   * own, so that two copies of one Keymap never share ids or Layer radios.
+   * A prefix for every id on the board: non-empty, with no whitespace.
+   * Defaults to the Keymap's `id`. Give each board on a page its own, so
+   * that two copies of one Keymap never share ids or Layer tabs.
    */
   id?: string;
   /**

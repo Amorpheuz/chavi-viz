@@ -35,7 +35,7 @@ export interface VialOptions extends ImporterOptions {
   /**
    * Layout options to fit in place of the ones the saved keymap chose,
    * named by the definition's labels: a toggle by `true` or `false`, or by
-   * a word git reads as one (`"yes"`, `"off"`, …); a list by the name of
+   * a word for one (`"yes"`, `"off"`, …); a list by the name of
    * its choice, as in `{ "Bottom Row": "2u Spacebars" }`. An option left out
    * keeps its saved choice.
    */

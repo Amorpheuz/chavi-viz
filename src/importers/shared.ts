@@ -34,7 +34,9 @@ export type { ImportResult } from "./pipeline.ts";
  * only for a Half that had none, so the author's numbering always wins.
  * The result is validated as an import's is, and a previous document
  * whose version can't be read is an error under `/previous/layout` or
- * `/previous/keymap`. It never throws.
+ * `/previous/keymap`. A `previous` of any content is safe, but `previous`
+ * and `fresh` must themselves be objects, and `fresh` an Importer's own
+ * documents; otherwise it throws a `TypeError`.
  */
 export function merge(previous: Previous, fresh: Fresh): ImportResult {
   return mergeWith(previous, fresh, steps);

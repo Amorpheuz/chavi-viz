@@ -1,7 +1,57 @@
 ---
 title: chavi-viz
-description: Render a keyboard's layout and keymap as accessible, no-JavaScript HTML.
+description: Render a keyboard's Layout and Keymap as accessible HTML that needs no JavaScript.
 ---
 
-chavi-viz renders a keyboard's layout and keymap as HTML that needs no
-JavaScript. See the [example board](/example/).
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+import Board from "../../components/Board.astro";
+
+chavi-viz renders a keyboard's Layout and Keymap as HTML. It draws the board Key by Key, shows each Layer on its own, and adds a Legend of the Roles the Keys play. The HTML is a list a screen reader can read in order, and the Layers switch with plain radio buttons and labels, so the page needs no JavaScript.
+
+This is the example board, rendered when the site was built. Use the Layer tabs above it to switch Layers.
+
+<Board />
+
+## What it is for
+
+Use it to put your keymap on a web page: a blog post, a keyboard's documentation or the site of a firmware repository. Everyone who reads the page gets the same board, screen-reader users included.
+
+## How it works
+
+- A **Layout** says where the Keys are. A **Keymap** says what each Key does on each Layer. They are two JSON files, described in the [format reference](/reference/format/).
+- [`render`](/reference/api/#render) turns the two files into a string of HTML. You put the string in a React component, a Svelte component, an Astro page or a static file.
+- `base.css` lays the board out. The optional Ink theme, `theme.css`, styles it. See the [CSS reference](/reference/css/).
+- Importers write both files from what VIA or Vial saves, and a re-import keeps your hand edits. See [Importers](/reference/importers/).
+
+## What it does not do
+
+- It is not an editor. It shows a keymap and does not change one.
+- It does not change or flash firmware.
+- It does not talk to your keyboard. The Importers read the files VIA or Vial saves.
+
+## Where next
+
+<CardGrid>
+  <LinkCard
+    title="Getting started"
+    description="From nothing to a board on your page."
+    href="/guides/getting-started/"
+  />
+  <LinkCard title="Example" description="A split board, rendered." href="/example/" />
+  <LinkCard title="Recipes" description="React, Svelte and plain HTML." href="/recipes/react/" />
+  <LinkCard
+    title="Reading order"
+    description="How a screen reader moves over a board."
+    href="/guides/reading-order/"
+  />
+  <LinkCard
+    title="Format reference"
+    description="The Layout and Keymap documents."
+    href="/reference/format/"
+  />
+  <LinkCard
+    title="Coding agents"
+    description="What to paste into AGENTS.md."
+    href="/guides/coding-agents/"
+  />
+</CardGrid>

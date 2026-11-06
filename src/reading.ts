@@ -283,7 +283,7 @@ export function checkLines(keys: readonly Key[], issues: Issues): void {
         issues.warning(
           "lines-out-of-order",
           linePath(centres[0]!.k),
-          `Line ${line}${which} is read after Line ${below.line}, but its Keys sit ${units(meanY(below.centres) - height)} above that Line's on average. Lines are read lowest first, so check their numbers.`,
+          `Line ${line}${which} is read after Line ${below.line}, but its Keys sit ${units(meanY(below.centres) - height)} above that Line's on average. Lines are read smallest number first, so check their numbers.`,
         );
       }
       centres.forEach((point, j) => {

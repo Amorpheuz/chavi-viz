@@ -1,0 +1,247 @@
+---
+title: CSS
+description: base.css and Ink's custom properties and hooks.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+chavi-viz ships two stylesheets. Neither uses JavaScript, and neither is inlined in the HTML that `render` returns.
+
+| File        | Import                | Required | What it does                                                     |
+| ----------- | --------------------- | -------- | ---------------------------------------------------------------- |
+| `base.css`  | `chavi-viz/base.css`  | Yes      | Places Keys and switches Layers. Sets no colour, font or border. |
+| `theme.css` | `chavi-viz/theme.css` | No       | Ink, a theme that draws the board over `base.css`.               |
+
+Without `base.css`, the Keys have no positions and every Layer shows at once. Ink does nothing useful without it, so load `base.css` first.
+
+```js
+import "chavi-viz/base.css";
+import "chavi-viz/theme.css"; // optional
+```
+
+Or link the files from your HTML or CSS:
+
+```css
+@import "chavi-viz/base.css";
+@import "chavi-viz/theme.css";
+```
+
+## What a stylesheet can rely on
+
+The markup below is the contract. The contract tests check these classes, attributes and custom properties, so treat them as stable. Anything not listed here, including the order of elements not named, the `--_chavi-` properties in `theme.css` and the order of attributes, may change in any release.
+
+### Elements and classes
+
+| Selector                    | What it is                                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `section.chavi`             | The root. Its `id` is the `id` option (the Keymap's `id` by default).                                                                                                                       |
+| `.chavi-title`              | The heading, at `headingLevel`. Holds `.chavi-layout-name` and `.chavi-keymap-name`.                                                                                                        |
+| `.chavi-layers`             | The grid that holds every Layer's radio, tab and section, in that order.                                                                                                                    |
+| `input.chavi-switch`        | A radio, one per Layer. Visually hidden, and the one the keyboard operates.                                                                                                                 |
+| `label.chavi-tab`           | The tab for a Layer. It follows its radio directly.                                                                                                                                         |
+| `section.chavi-layer`       | A Layer, with `data-layer` set to the Layer's `id`. Scrolls sideways and has `tabindex="0"`.                                                                                                |
+| `.chavi-layer-title`        | A visually hidden heading, one level below the title.                                                                                                                                       |
+| `.chavi-board`              | The Layer's Keys, in one or two groups. Carries `--chavi-span` and, unless its groups touch, `--chavi-apart`.                                                                               |
+| `ul.chavi-half`             | A group of Keys. A split board has two, with `data-half="left"` and `data-half="right"`. A one-piece board has one, with no `data-half`.                                                    |
+| `li.chavi-key`              | A Key.                                                                                                                                                                                      |
+| `.chavi-tap`, `.chavi-hold` | A Key's Labels. A Label that names a Layer action has `data-mode`: `hold` on `.chavi-hold`, and `toggle`, `to` or `oneshot` on `.chavi-tap`. A hold-only Binding has an empty `.chavi-tap`. |
+| `label.chavi-layer-link`    | A Layer action's target, as a label for that Layer's radio. A transparent Key draws it as text instead.                                                                                     |
+| `.chavi-sr`                 | Text for screen readers only.                                                                                                                                                               |
+| `ul.chavi-legend`           | The Legend, after `.chavi-layers`. Left out when the `legend` option is `false` or the Keymap has no Roles.                                                                                 |
+| `li.chavi-legend-item`      | One Role in the Legend, holding an empty `span.chavi-swatch` and then the Role's label.                                                                                                     |
+
+### Data attributes
+
+| Attribute        | On                          | Value                                                                                                        |
+| ---------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `data-role`      | Keys, Legend items          | The Role's `id`.                                                                                             |
+| `data-role-slot` | Keys, Legend items          | The Role's place in the Legend, from 1. Keys and Legend items for one Role share it.                         |
+| `data-binding`   | Keys                        | `transparent` or `none`. A transparent Key carries the Role of the Binding it draws. A none Key has no Role. |
+| `data-shape`     | Keys                        | `two-rectangles` on a Key with a second rectangle, such as an ISO Enter.                                     |
+| `data-half`      | `.chavi-half`               | `left` or `right`.                                                                                           |
+| `data-layer`     | `.chavi-layer`              | The Layer's `id`.                                                                                            |
+| `data-mode`      | `.chavi-tap`, `.chavi-hold` | The kind of Layer action: `hold`, `toggle`, `to` or `oneshot`.                                               |
+
+### Custom properties the renderer writes
+
+These sit in `style` attributes. Read them in your own CSS; don't set them from outside. Lengths are in key units, so multiply by `--chavi-u` to get a length.
+
+| Property                                               | On              | Meaning                                                                                               |
+| ------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------- |
+| `--chavi-layers`                                       | `.chavi-layers` | The number of Layers.                                                                                 |
+| `--chavi-span`                                         | `.chavi-board`  | The board's width in key units.                                                                       |
+| `--chavi-apart`                                        | `.chavi-board`  | The space between its groups in key units. Negative when their boxes overlap. Absent when they touch. |
+| `--chavi-half-y`, `--chavi-half-w`, `--chavi-half-h`   | `.chavi-half`   | The group's offset down the board and its box size.                                                   |
+| `--chavi-x`, `--chavi-y`, `--chavi-w`, `--chavi-h`     | `.chavi-key`    | The Key's position and size within its group.                                                         |
+| `--chavi-r`, `--chavi-rx`, `--chavi-ry`                | `.chavi-key`    | Rotation in degrees, and its pivot. Only on a rotated Key.                                            |
+| `--chavi-x2`, `--chavi-y2`, `--chavi-w2`, `--chavi-h2` | `.chavi-key`    | The second rectangle of a `data-shape="two-rectangles"` Key.                                          |
+
+`base.css` also sets `--chavi-u` on each `.chavi-half`. It is the length of one key unit at the size the board is drawn, so a theme can size Labels and padding from it.
+
+### Layer state
+
+There is no state attribute. Style the current tab and focus from the radio, which comes right before its tab:
+
+```css
+.chavi-switch:checked + .chavi-tab {
+  /* the current tab */
+}
+.chavi-switch:focus-visible + .chavi-tab {
+  /* keyboard focus */
+}
+```
+
+## Settings
+
+Set a setting on any ancestor of the board, such as `:root`, `body` or a wrapper element. Settings are inherited, so one value covers every board below it.
+
+### Size and spacing
+
+Read by `base.css`.
+
+| Property            | What it does                                                                                                                                                        | Default                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `--chavi-unit`      | The size of one key unit. A board never grows past it.                                                                                                              | `3rem`                    |
+| `--chavi-unit-min`  | How far a board may shrink to fit its box. Lower it to let a narrow board shrink instead of scrolling. Labels then no longer grow to twice their size at 200% zoom. | `--chavi-unit`            |
+| `--chavi-gap`       | The space between neighbouring Keys.                                                                                                                                | `0.25rem`                 |
+| `--chavi-split-gap` | Space added between a split board's Halves. One-piece boards ignore it.                                                                                             | `0px` (Ink sets `1.5rem`) |
+| `--chavi-wrap`      | Set to `wrap` to stack a split board's Halves once they no longer fit side by side.                                                                                 | `nowrap`                  |
+| `--chavi-stack-gap` | The space between stacked Halves.                                                                                                                                   | `1.5rem`                  |
+
+A board wider than its box at `--chavi-unit-min` keeps that size, and its Layer scrolls sideways.
+
+### Colour, font and Labels
+
+Read by Ink. Below, ink means the colour Ink draws with: the page's text colour, `currentColor`.
+
+| Property        | What it does                                                                                                                                 | Default                                          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `--chavi-paper` | The page's background colour. Ink uses it for Labels on a Key of solid ink (Role slot 2). Set it when your page's background isn't `Canvas`. | `Canvas`                                         |
+| `--chavi-line`  | The ink of Key and tab edges.                                                                                                                | 55% of the current ink                           |
+| `--chavi-font`  | The font stack.                                                                                                                              | `system-ui`, then the symbol faces each OS ships |
+| `--chavi-on`    | The ink of a Key's Labels. Role slot 2 sets it to `--chavi-paper`.                                                                           | The current ink                                  |
+
+### Light and dark
+
+Ink names no colours of its own. It draws with the page's text colour (`currentColor`) over the page's background, and it sets no background of its own and no `color-scheme`. It follows the page in light and dark, and a page that has a dark mode needs no change.
+
+To force one scheme, set `color-scheme` on an ancestor so that `Canvas` and the default text colour follow it:
+
+```css
+.keyboard {
+  color-scheme: dark;
+  background: Canvas;
+  color: CanvasText;
+}
+```
+
+If your background is a colour of your own, set the text colour to suit it, and set `--chavi-paper` to the background, which Ink uses for Labels on solid Keys:
+
+```css
+.keyboard {
+  background: #14213d;
+  color: #f1f5f9;
+  --chavi-paper: #14213d;
+}
+```
+
+Under forced colours, Ink uses the user's system colours, and each Role slot stays distinguishable.
+
+### Examples
+
+Smaller Keys, and Halves that stack in a narrow column:
+
+```css
+:root {
+  --chavi-unit: 2.5rem;
+  --chavi-wrap: wrap;
+}
+```
+
+Let a board shrink down to 1.5rem Keys before it scrolls, with no gap between Keys:
+
+```css
+.keyboard {
+  --chavi-unit-min: 1.5rem;
+  --chavi-gap: 0px;
+}
+```
+
+Your site's font and a lighter edge:
+
+```css
+:root {
+  --chavi-font: "Inter", system-ui, sans-serif;
+  --chavi-line: color-mix(in srgb, currentColor 30%, transparent);
+}
+```
+
+## Styling Roles
+
+A Role reaches the DOM as `data-role` (its `id`) and `data-role-slot` (its place in the Legend) on each Key that has it, and on its Legend item. Select by `data-role` to style a Role by name.
+
+Ink gives the first six slots a mark each, in ink alone, and leaves slot 7 onwards plain:
+
+| Slot | Mark                                  |
+| ---- | ------------------------------------- |
+| 1    | 14% ink fill                          |
+| 2    | Solid ink, Labels in `--chavi-paper`  |
+| 3    | 135° hatch at 22% ink                 |
+| 4    | 2.5px ink border                      |
+| 5    | 1.5px dashed ink border               |
+| 6    | A solid notch in the top-right corner |
+
+To colour the Role with the `id` `nav`, on Keys and in the Legend:
+
+```css
+.chavi-key[data-role="nav"],
+[data-role="nav"] > .chavi-swatch {
+  background-color: color-mix(in srgb, #2563eb 25%, transparent);
+}
+```
+
+This works with or without Ink. An attribute selector has more specificity than Ink's `.chavi-key` rule, so it wins. To style by place in the Legend instead, select `[data-role-slot="1"]`.
+
+A Role needs more than a colour: someone using the page in greyscale or forced colours still has to tell Roles apart, so keep a second cue such as a border or a hatch.
+
+## Writing your own theme
+
+Load `base.css` and skip `theme.css`. `base.css` positions every Key but gives it no background, border, font, Label size or tab styling, so you supply those:
+
+```css
+@import "chavi-viz/base.css";
+
+.chavi-tab {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid;
+}
+.chavi-switch:checked + .chavi-tab {
+  font-weight: 700;
+}
+.chavi-switch:focus-visible + .chavi-tab {
+  outline: 2px solid;
+}
+
+.chavi-key {
+  border: 1px solid;
+  border-radius: calc(var(--chavi-u) * 0.1);
+  font-size: calc(var(--chavi-u) * 0.25);
+  display: grid;
+  place-items: center;
+}
+```
+
+Keep these in mind:
+
+- Size Labels from `--chavi-u`, not a fixed length, so they follow the Key as the board shrinks.
+- Give the focused Layer (`.chavi-layer:focus-visible`) and the focused tab a visible outline. The Layer scrolls and can take focus.
+- A Key with `data-shape="two-rectangles"` draws its second rectangle as an empty `::before` with `z-index: -1`. Give it the same fill and border as the Key; left unstyled, it doesn't show.
+- Fill and border go on the Key, not a wrapper. `base.css` sets `isolation: isolate` on each Key so that anything drawn behind the Labels stays above the Key's background.
+- `transparent` and `none` Keys are `aria-hidden`. Dim them with `[data-binding]`.
+- Don't set `display` on `.chavi-layer`, or you will show every Layer at once.
+- Style the Legend too. `base.css` leaves `ul.chavi-legend` a plain list, and each `.chavi-swatch` is an empty `span` that shows nothing until you give it a size and the Role's mark.
+
+<Aside type="caution">
+  Class names and custom properties that aren't in this page may change. Select by the names above,
+  not by position or by markup depth.
+</Aside>
