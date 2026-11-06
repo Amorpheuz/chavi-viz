@@ -744,10 +744,36 @@ describe("when chavi can't run", () => {
     });
   });
 
-  test("an unknown option exits 2", () => {
-    const { status, stdout, stderr } = chavi("validate", "--colour", "a.json");
-    expect({ status, stdout }).toEqual({ status: 2, stdout: "" });
-    expect(stderr).toMatch(/^chavi: .*--colour/);
+  test("an unknown option exits 2 and points at the command's help", () => {
+    expect(chavi("validate", "--colour", "a.json")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: 'chavi: unknown option "--colour". Run chavi validate --help for usage.\n',
+    });
+    expect(chavi("render", "-x", "a.json", "b.json")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: 'chavi: unknown option "-x". Run chavi render --help for usage.\n',
+    });
+  });
+
+  test("an option missing its value, or given one it doesn't take, exits 2", () => {
+    expect(chavi("render", "a.json", "b.json", "--id")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: 'chavi: option "--id" needs a value. Run chavi render --help for usage.\n',
+    });
+    expect(chavi("render", "a.json", "b.json", "--id", "--strict")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr:
+        'chavi: option "--id" needs a value. Write --id=--strict for one that starts with "-". Run chavi render --help for usage.\n',
+    });
+    expect(chavi("validate", "--strict=yes", "a.json")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: 'chavi: option "--strict" takes no value. Run chavi validate --help for usage.\n',
+    });
   });
 
   test("validate with no files exits 2", () => {

@@ -105,6 +105,30 @@ function parse<const O extends Record<string, ParseArgsOptionDescriptor>>(
   args: string[],
   options: O,
 ) {
+  // Node's own messages for a bad option are long and some drop a quote, so
+  // bad options are found first, without strict mode, and named in ours.
+  const { tokens } = parseArgs({
+    args,
+    options,
+    allowPositionals: true,
+    strict: false,
+    tokens: true,
+  });
+  for (const token of tokens) {
+    if (token.kind !== "option") continue;
+    const option = Object.hasOwn(options, token.name) ? options[token.name] : undefined;
+    const problem =
+      option === undefined
+        ? `unknown option "${token.rawName}".`
+        : option.type === "string" && token.value === undefined
+          ? `option "${token.rawName}" needs a value.`
+          : option.type === "string" && !token.inlineValue && token.value?.startsWith("-")
+            ? `option "${token.rawName}" needs a value. Write ${token.rawName}=${token.value} for one that starts with "-".`
+            : option.type === "boolean" && token.value !== undefined
+              ? `option "${token.rawName}" takes no value.`
+              : undefined;
+    if (problem !== undefined) throw new UsageError(problem, `chavi ${command}`);
+  }
   try {
     return parseArgs<{ args: string[]; options: O; allowPositionals: true }>({
       args,
