@@ -1,7 +1,7 @@
 // The Halves stage: a split board's Halves, from the matrix rows its Keys
 // are wired to. Split firmware scans the left half's rows first, but a
 // definition's rows are only trusted when the board's shape bears them out.
-import { Issues, type Issue } from "../issues.ts";
+import { count, Issues, type Issue } from "../issues.ts";
 import { outlineBox, type BuiltKey } from "./build.ts";
 import type { Matrix } from "./geometry.ts";
 
@@ -29,10 +29,13 @@ export function splitHalves(
   const last = Math.ceil(matrix.rows / 2) - 1;
   const sides = `matrix rows ${rowRange(0, last)} and ${rowRange(last + 1, matrix.rows - 1)}`;
   if (keys.length > 0 && (left.length === 0 || right.length === 0)) {
+    // With fewer than two rows there is no second half of them to name.
     issues.error(
       "split-rows-overlap",
       "/definition/matrix/rows",
-      `Every Key is wired to ${left.length === 0 ? "the second" : "the first"} of ${sides}, so they don't part the board into a left and a right Half.`,
+      matrix.rows < 2
+        ? `The matrix has ${count(matrix.rows, "row")}, so its rows can't part the board into a left and a right Half.`
+        : `Every Key is wired to ${left.length === 0 ? "the second" : "the first"} of ${sides}, so they don't part the board into a left and a right Half.`,
     );
     return { keys: [...keys], issues: issues.list };
   }

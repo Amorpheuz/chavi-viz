@@ -239,7 +239,7 @@ export const issueDocs = {
     severity: ["error"],
     reportedBy: ["importVia", "importVial"],
     meaning:
-      "You asked for `split`, but the first half of the matrix's rows and the rest do not part the board into a left and a right Half: a Key wired to the left rows reaches right of one wired to the right rows, or all Keys sit on one side. The import stops.",
+      "You asked for `split`, but the first half of the matrix's rows and the rest do not part the board into a left and a right Half: a Key wired to the left rows reaches right of one wired to the right rows, or all Keys sit on one side, as they always do when the matrix has one row. The import stops.",
     fix: "Import without `split` and set each Key's `half` in the Layout, or check the definition's matrix rows.",
   },
   "unknown-keycode": {

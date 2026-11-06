@@ -165,15 +165,24 @@ function validateCommand(args: string[]): number {
   if (files.length === 0) {
     throw new UsageError("validate needs at least one file.", "chavi validate");
   }
-  const results = files.map((file) => ({ file, result: validate(read(file)) }));
+  const results = files.map((file) => {
+    const doc = read(file);
+    return { file, kind: kindOf(doc), result: validate(doc) };
+  });
   const layouts = results.flatMap(({ result }) =>
     result.ok && result.value.kind === "layout" ? [result.value] : [],
   );
+  // One Layout and one Keymap are a pair, so a Keymap naming another Layout
+  // is the layout-mismatch render would report. Among more, ids pick the pairs.
+  // Files count by the kind they declare, valid or not, so a broken second
+  // Layout doesn't make the rest look like a pair.
+  const declared = (kind: string) => results.filter((file) => file.kind === kind).length;
+  const paired = declared("layout") === 1 && declared("keymap") === 1;
   const issues = results.flatMap(({ file, result }) => {
     const found = [...result.issues];
     if (result.ok && result.value.kind === "keymap") {
       const keymap = result.value;
-      for (const layout of layouts.filter(({ id }) => id === keymap.layout)) {
+      for (const layout of layouts.filter(({ id }) => paired || id === keymap.layout)) {
         found.push(...check(layout, keymap).issues);
       }
     }
@@ -182,6 +191,10 @@ function validateCommand(args: string[]): number {
   const failed = report(issues, reportingFrom(values));
   return failed ? 1 : 0;
 }
+
+/** The `kind` a document declares, whether or not it validates. */
+const kindOf = (doc: unknown): unknown =>
+  typeof doc === "object" && doc !== null && "kind" in doc ? doc.kind : undefined;
 
 function renderCommand(args: string[]): number {
   const { values, positionals } = parse("render", args, {
@@ -519,9 +532,11 @@ const commands: Record<string, { help: string; run: (args: string[]) => number }
   validate: {
     help: `Usage: chavi validate [--json] [--strict] <file>...
 
-Validates each Layout and Keymap file on its own. A Keymap given with the
-Layout it names is also checked against it: one Binding per Key, and only Key
-ids the Layout has.
+Validates each Layout and Keymap file on its own, then checks a Keymap against
+its Layout: the Keymap names it, it has one Binding per Key, and it uses only
+Key ids the Layout has. Given one Layout and one Keymap, it checks them as a
+pair, so a Keymap that names another Layout is an error. Given more, it checks
+each Keymap against the Layout whose id it names, if that Layout is given.
 
 Options:
 ${reportingHelp}

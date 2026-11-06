@@ -137,6 +137,11 @@ export default defineConfig({
           "no-restricted-globals": "off",
         },
       },
+      {
+        // node:test's test() returns a Promise that the runner already tracks.
+        files: ["test/packed/**", "site/scripts/**/*.test.mjs"],
+        rules: { "typescript/no-floating-promises": "off" },
+      },
     ],
   },
   test: {

@@ -50,14 +50,18 @@ function validateMessage(doc: unknown): string {
   return issue.message;
 }
 
-/** The message of the one issue check finds joining a Keymap to a Layout. */
-function checkMessage(layout: unknown, keymap: unknown): string {
+/** The messages of the issues check finds joining a Keymap to a Layout, in order. */
+function checkMessages(layout: unknown, keymap: unknown): string[] {
   const result = validate(layout);
   if (!result.ok || result.value.kind !== "layout") throw new Error("expected a valid Layout");
-  const [issue] = check(result.value, keymap as KeymapInput).issues;
-  if (issue === undefined) throw new Error("expected an issue");
-  return issue.message;
+  const messages = check(result.value, keymap as KeymapInput).issues.map(({ message }) => message);
+  if (messages.length === 0) throw new Error("expected an issue");
+  return messages;
 }
+
+/** The message of the one issue check finds joining a Keymap to a Layout. */
+const checkMessage = (layout: unknown, keymap: unknown): string =>
+  checkMessages(layout, keymap)[0]!;
 
 const numpadLayout = fixture("numpad/numpad.layout.json");
 const numpadKeymap = fixture("numpad/numpad.keymap.json");
@@ -168,9 +172,36 @@ describe("chavi validate", () => {
     });
   });
 
-  test("a Keymap given without its Layout is validated alone", () => {
-    const other = writeDocument("other.layout.json", { ...layout, id: "other" });
-    expect(chavi("validate", writeDocument("overfull.keymap.json", overfull), other)).toEqual({
+  test("a Keymap given with the only Layout is checked against it, even when it names another", () => {
+    const layoutPath = writeDocument("pair.layout.json", layout);
+    const short = { ...otherLayout, layers: [{ id: "base", bindings: ["A"] }] };
+    const keymapPath = writeDocument("short.keymap.json", short);
+    const [mismatch, bindingCount] = checkMessages(layout, short);
+    expect(chavi("validate", layoutPath, keymapPath)).toEqual({
+      status: 1,
+      stdout: "",
+      stderr:
+        `${keymapPath}#/layout  error  layout-mismatch  ${mismatch!}\n` +
+        `${keymapPath}#/layers/0/bindings  error  binding-count-mismatch  ${bindingCount!}\n`,
+    });
+  });
+
+  test("a Layout that fails validation still counts, so two Layouts are matched by id", () => {
+    const broken = writeDocument("other.layout.json", { ...emptyLayout, id: "other" });
+    const pair = writeDocument("pair.layout.json", layout);
+    expect(
+      chavi("validate", broken, pair, writeDocument("other.keymap.json", otherLayout)),
+    ).toEqual({
+      status: 1,
+      stdout: "",
+      stderr: `${broken}${empty}`,
+    });
+  });
+
+  test("among several Layouts, a Keymap that names none of them is validated alone", () => {
+    const one = writeDocument("one.layout.json", { ...layout, id: "one" });
+    const two = writeDocument("two.layout.json", { ...layout, id: "two" });
+    expect(chavi("validate", one, two, writeDocument("overfull.keymap.json", overfull))).toEqual({
       status: 0,
       stdout: "",
       stderr: "",
@@ -529,6 +560,19 @@ describe("chavi import via", () => {
       status: 1,
       stdout: "",
       stderr: `${definition}#${issue!.path.slice("/definition".length)}  error  split-rows-overlap  ${issue!.message}\n`,
+    });
+  });
+
+  test("--split on a matrix of one row says it has one row", () => {
+    // The wording is what's under test here, so it is written out. The
+    // one-row pair board lives with the packed-package tests.
+    const packed = (name: string) => fileURLToPath(new URL(`../packed/${name}`, import.meta.url));
+    const pairDefinition = packed("pair.definition.json");
+    const pairSaved = packed("pair.saved.layout.json");
+    expect(chavi("import", "via", "--split", pairDefinition, pairSaved)).toEqual({
+      status: 1,
+      stdout: "",
+      stderr: `${pairDefinition}#/matrix/rows  error  split-rows-overlap  The matrix has 1 row, so its rows can't part the board into a left and a right Half.\n`,
     });
   });
 
