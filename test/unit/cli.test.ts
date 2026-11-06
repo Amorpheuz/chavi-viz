@@ -854,8 +854,7 @@ describe("when chavi can't run", () => {
     expect(chavi("import", "kle", "a.json")).toEqual({
       status: 2,
       stdout: "",
-      stderr:
-        'chavi: import can\'t read "kle"; it reads via or vial. Run chavi import --help for usage.\n',
+      stderr: 'chavi: import takes via or vial, not "kle". Run chavi import --help for usage.\n',
     });
   });
 

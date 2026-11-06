@@ -53,7 +53,7 @@ The schemas also cover the rules on `rx` and `ry` for a rotated Key, the Half ev
 
 ## What they don't check
 
-**The schemas don't cover join checks between a Layout and a Keymap, checks that compare one value in a document with another, or warnings.** Standard JSON Schema can't compare values, and it has no warnings. Run `validate` and `check`, or `chavi validate` ([CLI reference](/reference/cli/)), to catch these:
+**The schemas can't check a Keymap against its Layout, compare one value in a document with another, or raise warnings.** Standard JSON Schema can't compare values, and it has no warnings. Run `validate` and `check`, or `chavi validate` with a Keymap and the Layout it names ([CLI reference](/reference/cli/#validate)), to catch these. A Keymap whose `layout` names another Layout shows up only in `check` or `chavi render`:
 
 | Problem                                                                                | Code                                                                                                                                       |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -68,11 +68,11 @@ The format has one integer, a major `version`. Adding an optional field or a val
 
 Format version 1 is the first, so no older version exists yet. The format has no minor version. A field a newer minor release of the package added to version 1 shows up in an older package as an [`unknown-field`](/reference/issue-codes/#unknown-field) warning, and the older package leaves it out.
 
-To rewrite an old document in the current version, use `migrate` ([API reference](/reference/api/)) or `chavi migrate` ([CLI reference](/reference/cli/)). It keeps shorthand, key order and unknown fields, and changes only what the version step needs, plus `version`. It rewrites `$schema` only when that is the URL of a chavi schema.
+To rewrite an old document in the current version, use `migrate` ([API reference](/reference/api/)) or `chavi migrate` ([CLI reference](/reference/cli/)). It keeps shorthand, Key order and unknown fields, and changes only what the version step needs, plus `version`. It rewrites `$schema` only when that is the URL of a chavi schema.
 
 ### Ids
 
-An id is a handle, not text for people. It is used in anchors and as the target of other documents' references.
+An id is a handle, not text for people: other fields refer to it, and Keymap and Layer ids become part of the board's HTML ids. A Key's id never does, so it may hold spaces.
 
 | Id of            | Allowed                       | Unique within |
 | ---------------- | ----------------------------- | ------------- |
@@ -165,7 +165,7 @@ Three warnings concern Lines and reading order: [`lines-out-of-order`](/referenc
 
 `bindings` takes either form:
 
-- **A list** with one Binding per Key, in the Layout's key order. A list of the wrong length is [`binding-count-mismatch`](/reference/issue-codes/#binding-count-mismatch), reported by `check`.
+- **A list** with one Binding per Key, in the Layout's Key order. A list of the wrong length is [`binding-count-mismatch`](/reference/issue-codes/#binding-count-mismatch), reported by `check`.
 - **An object** keyed by Key `id`. A Key left out is transparent. A name that no Key has is [`unknown-key`](/reference/issue-codes/#unknown-key), reported by `check`.
 
 `check` turns an object into a list in Key order, so a Keymap that has passed `check` has only lists.
@@ -213,12 +213,12 @@ A Layer action names a Layer by `id`. A name that no Layer has is [`unknown-laye
 | ---------------------------------------------- | ------------------------------------------------- |
 | `"tap": { "layer": "nav", "mode": "toggle" }`  | Turns the Layer on until the Key is tapped again. |
 | `"tap": { "layer": "nav", "mode": "to" }`      | Switches to the Layer and leaves it on.           |
-| `"tap": { "layer": "nav", "mode": "oneshot" }` | Keeps the Layer on for the next key only.         |
+| `"tap": { "layer": "nav", "mode": "oneshot" }` | Keeps the Layer on for the next keypress only.    |
 | `"hold": { "layer": "nav" }`                   | Keeps the Layer on while the Key is held.         |
 
-`mode` is required on a tap. On the board the Key is labelled with the Layer's `name`, and clicking it switches to the Layer.
+`mode` is required on a tap, else [`missing-field`](/reference/issue-codes/#missing-field). On the board the Key is labelled with the Layer's `name`, and clicking it switches to the Layer.
 
-A `mode` of another value is [`unknown-value`](/reference/issue-codes/#unknown-value), a warning: the Key shows the Layer's name as a plain Label and does nothing more.
+Any other `mode` string is [`unknown-value`](/reference/issue-codes/#unknown-value), a warning: the Key shows the Layer's name as a plain Label and does nothing more.
 
 A Layer that no Key can reach, from the base Layer or from any Layer reached from it, is [`unreachable-layer`](/reference/issue-codes/#unreachable-layer), a warning. Its tab still shows it.
 

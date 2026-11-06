@@ -6,15 +6,15 @@ description: Render a board to a static HTML file, with the CLI or a Node script
 import HtmlBoard from "../../../components/recipes/HtmlBoard.astro";
 
 The board below was written by the `chavi render` command when the site was
-built, with the same files as the other recipes.
+built, with the same files as the other recipes. The commands below use those
+`twin` files; use your own Layout and Keymap in their place.
 
 <div class="not-content">
   <HtmlBoard />
 </div>
 
-`render` returns the board as a fragment: one `<section>` with no `<html>`,
-`<head>` or styles. Put it in a page of your own and link the two style
-sheets.
+The board is a fragment: one `<section>` with no `<html>`, `<head>` or styles.
+Put it in a page of your own and link the two stylesheets.
 
 ## Install
 
@@ -25,7 +25,7 @@ npm install chavi-viz
 ## With the CLI
 
 `chavi render` reads a Layout file and a Keymap file and writes the board to
-stdout. Redirect it to a file, and copy the style sheets next to it:
+stdout. Redirect it to a file, and copy the stylesheets next to it:
 
 ```sh
 npx chavi-viz render twin.layout.json twin.keymap.json --id twin > board.html
@@ -66,7 +66,7 @@ ${board}
 );
 ```
 
-Run it with `node build.mjs`, after copying the style sheets as above. Open
+Run it with `node build.mjs`, after copying the stylesheets as above. Open
 `board.html` in a browser. `base.css` carries the layout and the Layer tabs;
 `theme.css` is Ink, the optional look, and you can replace it with your own. See the
 [CSS reference](/reference/css/).

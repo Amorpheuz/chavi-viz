@@ -175,7 +175,7 @@ export const issueDocs = {
     severity: ["warning"],
     reportedBy: ["validate"],
     meaning:
-      "A Line is read after one that its Keys sit well above, on average. Lines are read lowest first, so the numbers may be wrong.",
+      "A Line's Keys sit well above, on average, the Keys of a Line read before it. Lines are read in number order, smallest first, so the numbers may be wrong.",
     fix: "Check the `line` numbers. If the order is what you want, nothing needs to change.",
   },
   "column-in-line": {
@@ -199,7 +199,7 @@ export const issueDocs = {
     severity: ["error"],
     reportedBy: ["importVia", "importVial"],
     meaning:
-      "A row of the definition's KLE keymap breaks a rule, such as a rotation set after the row's first Key. The import stops.",
+      "A row of the definition's `layouts.keymap`, its Keyboard Layout Editor (KLE) data, breaks a rule, such as a rotation set after the row's first Key. The import stops.",
     fix: "Correct the row in the definition. The message says what is wrong with it.",
   },
   "unknown-layout-option": {
@@ -247,8 +247,8 @@ export const issueDocs = {
     severity: ["warning"],
     reportedBy: ["importVia", "importVial"],
     meaning:
-      "A keycode is one chavi-viz cannot name, such as a name it does not list, a VIA hex value, or a tap dance the saved keymap does not define. The Key shows the code as written.",
-    fix: "Nothing to fix if the code is what you want shown. To show a name, pass it as a Label, with `labels`.",
+      "A keycode is one chavi-viz cannot name: a name it does not list, a VIA hex value, a custom keycode the definition does not name, a Layer number past the saved keymap's last Layer, or a tap dance the saved keymap does not define. The Key shows the code as written.",
+    fix: "Nothing to fix if the code is what you want shown. To show a name, pass it as a Label, with `labels`. If it names a Layer or custom keycode that does not exist, check that the saved keymap and the definition belong together.",
   },
   "layer-mod-dropped": {
     group: "importer",

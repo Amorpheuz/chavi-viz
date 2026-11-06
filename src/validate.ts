@@ -615,7 +615,7 @@ function readBinding(
     issues.error(
       "transparent-on-base",
       path,
-      "The base Layer has nothing below it to fall through to, so its Bindings can't be transparent.",
+      'The base Layer has nothing below it to fall through to, so its Bindings can\'t be transparent. Give the Key a Binding, or { "none": true }.',
     );
     return undefined;
   }

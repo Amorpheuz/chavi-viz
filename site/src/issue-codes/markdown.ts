@@ -55,7 +55,7 @@ description: Every issue code chavi-viz reports, what it means and how to fix it
 \`\`\`
 
 - \`severity\` is \`"error"\` or \`"warning"\`.
-- \`code\` is a stable name for what the issue is about. Match on this.
+- \`code\` is a stable name for what the issue is about.
 - \`document\` is \`"layout"\` or \`"keymap"\`: which document \`path\` points into. \`render\` and \`check\` set it. \`validate\`, which takes one document, leaves it out.
 - \`path\` is a JSON Pointer into the document as written, such as \`/keys/3/w\`. In an Importer's issue about an input file, it starts with that file's name, as in \`/keymap/layers/2/14\`.
 - \`message\` is a sentence for people. It may change between releases.

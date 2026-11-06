@@ -32,35 +32,35 @@ The markup below is the contract. The contract tests check these classes, attrib
 
 ### Elements and classes
 
-| Selector                    | What it is                                                                                                                                                       |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `section.chavi`             | The root. Its `id` is the `id` option (the Keymap's `id` by default).                                                                                            |
-| `.chavi-title`              | The heading, at `headingLevel`. Holds `.chavi-layout-name` and `.chavi-keymap-name`.                                                                             |
-| `.chavi-layers`             | The grid that holds every Layer's radio, tab and section, in that order.                                                                                         |
-| `input.chavi-switch`        | A radio, one per Layer. Visually hidden, and the one the keyboard operates.                                                                                      |
-| `label.chavi-tab`           | The tab for a Layer. It follows its radio directly.                                                                                                              |
-| `section.chavi-layer`       | A Layer, with `data-layer` set to the Layer's `id`. Scrolls sideways and has `tabindex="0"`.                                                                     |
-| `.chavi-layer-title`        | A visually hidden heading, one level below the title.                                                                                                            |
-| `.chavi-board`              | The Layer's Keys, in one or two groups. Carries `--chavi-span` and, unless its groups touch, `--chavi-apart`.                                                    |
-| `ul.chavi-half`             | A group of Keys. A split board has two, with `data-half="left"` and `data-half="right"`. A one-piece board has one, with no `data-half`.                         |
-| `li.chavi-key`              | A Key.                                                                                                                                                           |
-| `.chavi-tap`, `.chavi-hold` | A Key's Labels. `.chavi-hold` has `data-mode` (`hold`, `toggle`, `to` or `oneshot`) when it names a Layer action. A hold-only Binding has an empty `.chavi-tap`. |
-| `label.chavi-layer-link`    | A Layer action's target, as a label for that Layer's radio. A transparent Key draws it as text instead.                                                          |
-| `.chavi-sr`                 | Text for screen readers only.                                                                                                                                    |
-| `ul.chavi-legend`           | The Legend, after `.chavi-layers`. Left out when the `legend` option is `false` or the Keymap has no Roles.                                                      |
-| `li.chavi-legend-item`      | One Role in the Legend, holding an empty `span.chavi-swatch` and then the Role's label.                                                                          |
+| Selector                    | What it is                                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `section.chavi`             | The root. Its `id` is the `id` option (the Keymap's `id` by default).                                                                                                                       |
+| `.chavi-title`              | The heading, at `headingLevel`. Holds `.chavi-layout-name` and `.chavi-keymap-name`.                                                                                                        |
+| `.chavi-layers`             | The grid that holds every Layer's radio, tab and section, in that order.                                                                                                                    |
+| `input.chavi-switch`        | A radio, one per Layer. Visually hidden, and the one the keyboard operates.                                                                                                                 |
+| `label.chavi-tab`           | The tab for a Layer. It follows its radio directly.                                                                                                                                         |
+| `section.chavi-layer`       | A Layer, with `data-layer` set to the Layer's `id`. Scrolls sideways and has `tabindex="0"`.                                                                                                |
+| `.chavi-layer-title`        | A visually hidden heading, one level below the title.                                                                                                                                       |
+| `.chavi-board`              | The Layer's Keys, in one or two groups. Carries `--chavi-span` and, unless its groups touch, `--chavi-apart`.                                                                               |
+| `ul.chavi-half`             | A group of Keys. A split board has two, with `data-half="left"` and `data-half="right"`. A one-piece board has one, with no `data-half`.                                                    |
+| `li.chavi-key`              | A Key.                                                                                                                                                                                      |
+| `.chavi-tap`, `.chavi-hold` | A Key's Labels. A Label that names a Layer action has `data-mode`: `hold` on `.chavi-hold`, and `toggle`, `to` or `oneshot` on `.chavi-tap`. A hold-only Binding has an empty `.chavi-tap`. |
+| `label.chavi-layer-link`    | A Layer action's target, as a label for that Layer's radio. A transparent Key draws it as text instead.                                                                                     |
+| `.chavi-sr`                 | Text for screen readers only.                                                                                                                                                               |
+| `ul.chavi-legend`           | The Legend, after `.chavi-layers`. Left out when the `legend` option is `false` or the Keymap has no Roles.                                                                                 |
+| `li.chavi-legend-item`      | One Role in the Legend, holding an empty `span.chavi-swatch` and then the Role's label.                                                                                                     |
 
 ### Data attributes
 
-| Attribute        | On                 | Value                                                                                                        |
-| ---------------- | ------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `data-role`      | Keys, Legend items | The Role's `id`.                                                                                             |
-| `data-role-slot` | Keys, Legend items | The Role's place in the Legend, from 1. Keys and Legend items for one Role share it.                         |
-| `data-binding`   | Keys               | `transparent` or `none`. A transparent Key carries the Role of the Binding it draws. A none Key has no Role. |
-| `data-shape`     | Keys               | `two-rectangles` on a Key with a second rectangle, such as an ISO Enter.                                     |
-| `data-half`      | `.chavi-half`      | `left` or `right`.                                                                                           |
-| `data-layer`     | `.chavi-layer`     | The Layer's `id`.                                                                                            |
-| `data-mode`      | `.chavi-hold`      | The kind of Layer action.                                                                                    |
+| Attribute        | On                          | Value                                                                                                        |
+| ---------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `data-role`      | Keys, Legend items          | The Role's `id`.                                                                                             |
+| `data-role-slot` | Keys, Legend items          | The Role's place in the Legend, from 1. Keys and Legend items for one Role share it.                         |
+| `data-binding`   | Keys                        | `transparent` or `none`. A transparent Key carries the Role of the Binding it draws. A none Key has no Role. |
+| `data-shape`     | Keys                        | `two-rectangles` on a Key with a second rectangle, such as an ISO Enter.                                     |
+| `data-half`      | `.chavi-half`               | `left` or `right`.                                                                                           |
+| `data-layer`     | `.chavi-layer`              | The Layer's `id`.                                                                                            |
+| `data-mode`      | `.chavi-tap`, `.chavi-hold` | The kind of Layer action: `hold`, `toggle`, `to` or `oneshot`.                                               |
 
 ### Custom properties the renderer writes
 
@@ -112,7 +112,7 @@ A board wider than its box at `--chavi-unit-min` keeps that size, and its Layer 
 
 ### Colour, font and Labels
 
-Read by Ink.
+Read by Ink. Below, ink means the colour Ink draws with: the page's text colour, `currentColor`.
 
 | Property        | What it does                                                                                                                                 | Default                                          |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -135,7 +135,7 @@ To force one scheme, set `color-scheme` on an ancestor so that `Canvas` and the 
 }
 ```
 
-If your background is a colour of your own, set the text colour to suit it, and give Ink the background for solid-ink Labels:
+If your background is a colour of your own, set the text colour to suit it, and set `--chavi-paper` to the background, which Ink uses for Labels on solid Keys:
 
 ```css
 .keyboard {
@@ -235,10 +235,11 @@ Keep these in mind:
 
 - Size Labels from `--chavi-u`, not a fixed length, so they follow the Key as the board shrinks.
 - Give the focused Layer (`.chavi-layer:focus-visible`) and the focused tab a visible outline. The Layer scrolls and can take focus.
-- A Key with `data-shape="two-rectangles"` draws its second rectangle as an empty `::before` with `z-index: -1`. Give it the same fill and border as the Key, or leave it blank.
+- A Key with `data-shape="two-rectangles"` draws its second rectangle as an empty `::before` with `z-index: -1`. Give it the same fill and border as the Key; left unstyled, it doesn't show.
 - Fill and border go on the Key, not a wrapper. `base.css` sets `isolation: isolate` on each Key so that anything drawn behind the Labels stays above the Key's background.
 - `transparent` and `none` Keys are `aria-hidden`. Dim them with `[data-binding]`.
 - Don't set `display` on `.chavi-layer`, or you will show every Layer at once.
+- Style the Legend too. `base.css` leaves `ul.chavi-legend` a plain list, and each `.chavi-swatch` is an empty `span` that shows nothing until you give it a size and the Role's mark.
 
 <Aside type="caution">
   Class names and custom properties that aren't in this page may change. Select by the names above,

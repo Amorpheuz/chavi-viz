@@ -33,7 +33,7 @@ The package installs one command, `chavi`. `npx chavi-viz` runs it, using your p
 | [`chavi import via <definition> <saved>`](#import)     | Imports a VIA board as a Layout and a Keymap.                   |
 | [`chavi import vial <vial.json> <saved.vil>`](#import) | Imports a Vial board as a Layout and a Keymap.                  |
 
-`chavi --help`, `chavi help` and `chavi <command> --help` print usage to stdout and exit 0. No command, or no arguments, prints usage to stderr and exits 2.
+`chavi --help`, `chavi help` and `chavi <command> --help` print usage to stdout and exit 0. Running `chavi` alone prints usage to stderr and exits 2.
 
 ## Issues and exit codes
 
@@ -208,7 +208,7 @@ chavi lines [--number <left|right|whole>] [--json] <layout>
 
 Shows how each Half of a Layout is read, Line by Line. See [Reading order](/guides/reading-order/) for what a Line is and when to set one.
 
-Without `--number`, each Line prints as three columns: the Half (`left`, `right`, or `whole` on a one-piece Layout), where the Line comes from, and its Keys in reading order. The source is `line N` when the Keys name it with `line`, and `geometry` when their positions decide it. Each Key shows by `id`, or `#index` (its place in `keys`) without one. A Key followed by `?` is one that [`reading-order-unsure`](/reference/issue-codes/#reading-order-unsure) names: a close call that a `line` would settle.
+Without `--number`, each Line prints as three columns: the Half (`left`, `right`, or `whole` on a one-piece Layout), where the Line comes from, and its Keys in reading order. The source is `line N` when the Keys name it with `line`, and `geometry` when their positions decide it. Each Key shows by `id`, or `#index` (its place in `keys`, counting from 0) without one. A Key followed by `?` is one that [`reading-order-unsure`](/reference/issue-codes/#reading-order-unsure) names: a close call that a `line` would settle.
 
 On `split.layout.json`, a small split Layout whose last Key sits 0.75 units off its row:
 
@@ -222,7 +222,7 @@ right  geometry  y u
 right  geometry  n?
 ```
 
-The warning goes to stderr as for `validate`; `lines` exits 0 on it. A row that geometry reads out of left-to-right order, as turned Keys can be, prints as more than one Line, so that numbering it keeps the reading order.
+The warning goes to stderr as for `validate`; `lines` exits 0 on it. Keys turned together can make geometry read a row out of left-to-right order. Such a row prints as more than one Line, so that numbering it keeps the reading order.
 
 ### Number a Half
 

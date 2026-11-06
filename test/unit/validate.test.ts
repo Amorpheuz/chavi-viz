@@ -192,7 +192,7 @@ describe("validate a Layout's Lines", () => {
         code: "lines-out-of-order",
         path: "/keys/3/line",
         message:
-          "Line 1 is read after Line 0, but its Keys sit 1 unit above that Line's on average. Lines are read lowest first, so check their numbers.",
+          "Line 1 is read after Line 0, but its Keys sit 1 unit above that Line's on average. Lines are read smallest number first, so check their numbers.",
       },
     ]);
   });

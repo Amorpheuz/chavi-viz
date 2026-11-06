@@ -7,7 +7,9 @@ Paste everything below into your project's `AGENTS.md`. It stands alone.
 
 ## chavi-viz
 
-chavi-viz renders a keyboard's layout and keymap as accessible HTML that needs no JavaScript. Full docs: https://chavi.amorpheuz.dev. Plain-text copies for agents: https://chavi.amorpheuz.dev/llms-full.txt (every page in one file; https://chavi.amorpheuz.dev/llms.txt points to it). Every page also has a Markdown copy at its URL with `.md` in place of the trailing slash, such as https://chavi.amorpheuz.dev/guides/coding-agents.md.
+chavi-viz renders a keyboard's Layout and Keymap as accessible HTML that needs no JavaScript. Full docs: https://chavi.amorpheuz.dev. Plain-text copies for agents: https://chavi.amorpheuz.dev/llms-full.txt (every page in one file; https://chavi.amorpheuz.dev/llms.txt points to it). Every page also has a Markdown copy at its URL with `.md` in place of the trailing slash, such as https://chavi.amorpheuz.dev/guides/coding-agents.md.
+
+Run the CLI as `npx chavi-viz <command>`, or as `chavi <command>` in a `package.json` script. Don't type `npx chavi`, which can fetch a different package.
 
 ### The two documents
 
@@ -25,13 +27,13 @@ The formats are described at https://chavi.amorpheuz.dev/reference/format/.
 
 ### Validate after every edit
 
-Run `chavi validate` with both files at once, so the Keymap is also checked against the Layout.
+Run `chavi validate` with both files at once. When the Keymap's `layout` is the Layout's `id`, it also checks the Keymap against the Layout. When they differ, nothing reports it, so check the ids match first.
 
 ```sh
 chavi validate board.layout.json board.keymap.json
 ```
 
-Issues go to stderr, one per line, as `file#/json/pointer  severity  code  message`. The exit status is 0 for no issues or warnings only, 1 for any error, and 2 when chavi cannot run (a bad option, or a file that is missing or not JSON). Add `--json` for an array of issues, and `--strict` to fail on warnings too (except `reading-order-unsure`: give the Half Lines to settle it).
+Issues go to stderr, one per line, as `file#/json/pointer  severity  code  message`. The exit status is 0 for no issues or warnings only, 1 for any error, and 2 when chavi cannot run (a bad option, or a file that is missing or not JSON). Add `--json` to print them as one JSON array instead, still on stderr, each with `file`, `severity`, `code`, `path` and `message`, and `--strict` to fail on warnings too (except `reading-order-unsure`: give the Half Lines to settle it).
 
 In code, `validate(document)` returns `{ ok, value, issues }` and does not throw. `render(layout, keymap)` throws a `ChaviError` whose `issues` hold the same objects.
 
@@ -61,9 +63,9 @@ if (!result.ok) {
 
 An issue about an input file has a `path` that starts with that file's name in the input, such as `/keymap/layers/2/14`. One about a document the Importer wrote has a `document` of `"layout"` or `"keymap"`. Fix warnings such as `unknown-keycode` and `layout-options-defaulted` by passing options (`options`, `labels`) or by editing the written files, then validate.
 
-### Re-import with `merge`, never from scratch
+### Re-import over the earlier files, never from scratch
 
-People edit the written files by hand. A fresh import over them discards the edits. Pass the earlier files as `previous`:
+People edit the written files by hand. A fresh import over them discards the edits. Pass the earlier files, parsed, as `previous`:
 
 ```js
 const result = importVia(
@@ -78,9 +80,11 @@ From the command line, `--out <dir>` re-imports in place. If `<layout-id>.layout
 chavi import via board.json saved.layout.json --out boards
 ```
 
+`board.json` is the VIA definition; `saved.layout.json` is the keymap saved from VIA, which VIA calls a layout.
+
 This keeps the Layout's `id`, each Key's `id`, each Half's Lines, the Keymap's `id`, `name` and Roles, each Layer's `id` and `name`, and each Binding whose firmware code has not changed. Where the firmware changed a code, the new Binding wins and you get a `binding-replaced` warning. A Key that is new gets a guessed Line and a `lines-guessed` warning: check it. The Layout's `name` is not kept.
 
-`merge` from `chavi-viz/importers/shared` does the same for documents you already have: `merge({ layout, keymap }, fresh)`.
+`merge` from `chavi-viz/importers/shared` does the same for documents you already have: `merge({ layout, keymap }, fresh)`, where `fresh` is a successful Importer result.
 
 Do not delete the written files and import again.
 
@@ -92,10 +96,10 @@ Screen readers read a Half Line by Line. Check how it reads:
 chavi lines board.layout.json
 ```
 
-Each Line prints as its Half, where it came from (`geometry` or `line N`), and its Keys by `id`. A `?` after a Key means `reading-order-unsure`. If a few Keys are in the wrong Line, number the Half and fix those Keys' `line` by hand:
+Each Line prints as its Half, where it came from (`geometry` or `line N`), and its Keys by `id`, or by `#` and their place in `keys`, counting from 0, when a Key has none. Imported Keys have no ids, so they all print as `#n`. A `?` after a Key means `reading-order-unsure`. If a few Keys are in the wrong Line, number the Half and fix those Keys' `line` by hand:
 
 ```sh
 chavi lines board.layout.json --number left > numbered.json
 ```
 
-`--number` takes `left`, `right` or `whole`. See https://chavi.amorpheuz.dev/guides/reading-order/.
+`--number` takes `left`, `right` or `whole`, and prints the whole Layout. Write it to a new file, then replace the original: redirecting onto the input empties it before chavi reads it. See https://chavi.amorpheuz.dev/guides/reading-order/.

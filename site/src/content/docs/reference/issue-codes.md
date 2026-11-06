@@ -20,7 +20,7 @@ description: Every issue code chavi-viz reports, what it means and how to fix it
 ```
 
 - `severity` is `"error"` or `"warning"`.
-- `code` is a stable name for what the issue is about. Match on this.
+- `code` is a stable name for what the issue is about.
 - `document` is `"layout"` or `"keymap"`: which document `path` points into. `render` and `check` set it. `validate`, which takes one document, leaves it out.
 - `path` is a JSON Pointer into the document as written, such as `/keys/3/w`. In an Importer's issue about an input file, it starts with that file's name, as in `/keymap/layers/2/14`.
 - `message` is a sentence for people. It may change between releases.
@@ -207,7 +207,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 
 - **Severity:** warning.
 - **Reported by:** `validate`.
-- **Meaning:** A Line is read after one that its Keys sit well above, on average. Lines are read lowest first, so the numbers may be wrong.
+- **Meaning:** A Line's Keys sit well above, on average, the Keys of a Line read before it. Lines are read in number order, smallest first, so the numbers may be wrong.
 - **To fix:** Check the `line` numbers. If the order is what you want, nothing needs to change.
 - **Example:** a Line read after one it sits a unit above, at `/keys/0/line`.
 
@@ -235,7 +235,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 
 - **Severity:** error.
 - **Reported by:** `importVia`, `importVial`.
-- **Meaning:** A row of the definition's KLE keymap breaks a rule, such as a rotation set after the row's first Key. The import stops.
+- **Meaning:** A row of the definition's `layouts.keymap`, its Keyboard Layout Editor (KLE) data, breaks a rule, such as a rotation set after the row's first Key. The import stops.
 - **To fix:** Correct the row in the definition. The message says what is wrong with it.
 - **Example:** a KLE row with rotation after its first Key, at `/definition/layouts/keymap/0/1`.
 
@@ -283,8 +283,8 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 
 - **Severity:** warning.
 - **Reported by:** `importVia`, `importVial`.
-- **Meaning:** A keycode is one chavi-viz cannot name, such as a name it does not list, a VIA hex value, or a tap dance the saved keymap does not define. The Key shows the code as written.
-- **To fix:** Nothing to fix if the code is what you want shown. To show a name, pass it as a Label, with `labels`.
+- **Meaning:** A keycode is one chavi-viz cannot name: a name it does not list, a VIA hex value, a custom keycode the definition does not name, a Layer number past the saved keymap's last Layer, or a tap dance the saved keymap does not define. The Key shows the code as written.
+- **To fix:** Nothing to fix if the code is what you want shown. To show a name, pass it as a Label, with `labels`. If it names a Layer or custom keycode that does not exist, check that the saved keymap and the definition belong together.
 - **Example:** a keycode chavi-viz can't name, at `/keymap/layers/0/1`.
 
 ### `layer-mod-dropped`

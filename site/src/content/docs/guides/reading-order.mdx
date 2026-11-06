@@ -9,15 +9,15 @@ chavi-viz writes the board's Keys into the page in the order a person should hea
 
 ## What reading order is
 
-The output holds one list for each Half (one list for a one-piece Layout). The Keys in a list are in reading order: Line by Line, and left to right inside a Line. This is not the order of `keys` in the Layout, which stays the join with every Keymap, and it is not the firmware's matrix order. Nothing you do to reading order changes either.
+The output holds one list for each Half (one list for a one-piece Layout). The Keys in a list are in reading order: Line by Line, and left to right inside a Line. This is not the order of `keys` in the Layout, which stays the join with every Keymap, and it is not the firmware's matrix order. Changing the reading order changes neither.
 
 ## How geometry reads
 
 A Half without `line` is read from where its Keys sit.
 
 - **Rows.** Keys are grouped into rows by the position of their centres after any rotation. Each row is read left to right, and the rows from the top down.
-- **Staggered columns.** A column that sits lower or higher than its neighbours as a whole, as most ergonomic boards have, keeps its Keys in the same rows as the rest. A stagger shared by the whole column counts once, not once for each Key.
-- **Tall Keys.** A Key two units tall that sits between two rows joins the upper one. A Key level with two rows equally joins the upper one too.
+- **Staggered columns.** A column that sits lower or higher than its neighbours as a whole, as on most ergonomic boards, keeps its Keys in the same rows as the rest. A stagger shared by the whole column counts once, not once for each Key.
+- **Tall Keys.** A Key two units tall that sits between two rows joins the upper one. So does any Key exactly halfway between two rows.
 - **ISO Enter.** It is read by its upper part, so it joins the row of `]`, after it.
 - **Keys turned together.** Keys turned by the same angle about the same point, such as a thumb cluster, are first put in the rows they were written in, and each of those rows then joins the shared rows whole. A thumb cluster's rows therefore read across the board like any other row, however steep the turn. A Half whose Keys are all turned together reads by its rows as written.
 
@@ -36,7 +36,7 @@ Hear the board before you ship it. The output is a region, a radio group that sw
 <Tabs>
 <TabItem label="VoiceOver (macOS)">
 
-VO is Control and Option. In Safari:
+VO means holding Control and Option together. In Safari:
 
 | To                                | Press                                          |
 | --------------------------------- | ---------------------------------------------- |
@@ -70,7 +70,7 @@ The playground will add a "Reading order" view for checking by eye. It will numb
 
 ## `line`: say how a Half reads
 
-Each Key can take a `line`: a whole number, 0 or more. Keys are read from the lowest Line up (gaps are fine), and within a Line left to right by their centres as turned, then top to bottom.
+Each Key can take a `line`: a whole number, 0 or more. Keys are read Line by Line, smallest number first (gaps are fine), and within a Line left to right by their centres as turned, then top to bottom.
 
 ```json
 { "x": 13.5, "y": 0.9, "half": "right", "line": 0 }
@@ -85,14 +85,14 @@ The rules:
 
 ### Start from what is read now
 
-Don't type the numbers from scratch. `npx chavi-viz lines` prints how each Half reads, and `--number` writes the Layout back with every Key of one Half given the Line it has now. See the [CLI reference](/reference/cli/) for all options.
+Don't type the numbers from scratch. `npx chavi-viz lines` prints how each Half reads, and `--number` prints the Layout with every Key of one Half given the Line it has now. See the [CLI reference](/reference/cli/) for all options.
 
 ```sh
 npx chavi-viz lines board.layout.json
 npx chavi-viz lines --number right board.layout.json > numbered.json
 ```
 
-The first command prints each Line: its Half, where it comes from (`geometry`, or `line N`), and its Keys by `id`, or by `#` and their place in the Layout when a Key has none. A Key marked `?` is one `reading-order-unsure` names. The second prints the whole Layout, which you correct and save. `--number` takes `left`, `right` or `whole` (a one-piece Layout). To number both Halves, run it again on the result.
+The first command prints each Line: its Half, where it comes from (`geometry`, or `line N`), and its Keys by `id`, or by `#` and their place in `keys`, counting from 0, when a Key has none. A Key marked `?` is one `reading-order-unsure` names. The second prints the whole Layout, which you correct and save. `--number` takes `left`, `right` or `whole` (a one-piece Layout). To number both Halves, run it again on the result.
 
 ## Example: the Dilemma Max
 
@@ -187,7 +187,7 @@ Number the right Half the same way, or leave it to geometry. The two Halves are 
 
 ## How Importers write Lines
 
-Some firmware definitions say which matrix row each Key is wired to. An Importer uses that for a Half only when the rows check out as the Half's shape: each row is a run of Keys, no row is a single Key, no row holds Keys one above another, and rows that overlap in width stand at least half a unit apart. Staggered columns are allowed when another row shares the stagger. When they do, the Importer writes `line` for every Key of that Half, numbering the rows by their height from the top, not by matrix row. A tall Key takes the Line of the row nearest it. A Half whose rows don't check out is left to geometry, every Key or none, and gets `reading-order-unsure` if it is a close call, as the Dilemma Max does above.
+Some firmware definitions say which matrix row each Key is wired to. An Importer uses that for a Half only when the rows check out as the Half's shape: each row is a run of Keys, no row is a single Key, no row holds Keys one above another, and rows that overlap in width stand at least half a unit apart. Staggered columns are allowed when another row shares the stagger. When the rows check out, the Importer writes `line` for every Key of that Half, numbering the rows by their height from the top, not by matrix row. A tall Key takes the Line of the row nearest it. A Half whose rows don't check out is left to geometry, every Key or none, and gets `reading-order-unsure` if it is a close call, as the Dilemma Max does above.
 
 See [Importers](/reference/importers/) for the Importers and their options.
 
@@ -196,7 +196,7 @@ See [Importers](/reference/importers/) for the Importers and their options.
 Run the Importer again over its own output, with `--previous-layout` on the command line or `previous` in the API, and the Lines you wrote stay. Each new Key is matched to a Key of the previous Layout in the same Half with the same place, size and turn, wherever it sits in the order, and takes that Key's Line. The same function is available as `merge` in `chavi-viz/importers/shared` for documents you already imported.
 
 - A Half the previous Layout gave no Lines to takes the fresh import's Lines. Your numbering always wins over the Importer's.
-- A Key that has no match, in a Half where other Keys did, is new since the previous import. It takes the Line most of the Keys read beside it have (the lowest on a tie), or in a row of its own, the nearest row's. It gets a [`lines-guessed`](/reference/issue-codes/#lines-guessed) warning at its `line`, and you should check it.
+- A Key that has no match, in a Half where other Keys did, is new since the previous import. It takes the Line most common among the Keys read beside it (the smaller number on a tie). In a row of its own, it takes the nearest row's Line. It gets a [`lines-guessed`](/reference/issue-codes/#lines-guessed) warning at its `line`, and you should check it.
 
 For example, the Kyria (in one piece, numbered with `--number whole`) re-imported with its `Far Left 2U` option fitted changes one thumb Key, and warns:
 
@@ -211,7 +211,7 @@ None of these fail `render`, and `--strict` on the CLI does not fail on `reading
 | Code                                                                   | When it fires                                                                                                               | What to do                                                                                                                                   |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`reading-order-unsure`](/reference/issue-codes/#reading-order-unsure) | A Half without Lines whose geometric reading a slightly different rule would change. It names the Keys a Line would settle. | Hear the Half. If it is right, leave it; if not, or you want it fixed in place, run `chavi lines --number` on it and correct the Keys named. |
-| [`lines-out-of-order`](/reference/issue-codes/#lines-out-of-order)     | A later Line's Keys sit on average 1 unit or more above an earlier Line's, measured the way the Half is read.               | Check the Line numbers: a Line is read lowest first. Ignore it if you moved those Keys on purpose, as with the encoders above.               |
+| [`lines-out-of-order`](/reference/issue-codes/#lines-out-of-order)     | A later Line's Keys sit on average 1 unit or more above an earlier Line's, measured the way the Half is read.               | Check the Line numbers: Lines are read smallest number first. Ignore it if you moved those Keys on purpose, as with the encoders above.      |
 | [`column-in-line`](/reference/issue-codes/#column-in-line)             | Two Keys of one Line stand less than half a unit apart across, so they make a column, not a row.                            | Give the lower Key a Line of its own.                                                                                                        |
 | [`lines-guessed`](/reference/issue-codes/#lines-guessed)               | A re-import added a Key to a Half that has Lines, and gave it the Line of its neighbours.                                   | Check the Key's Line, and change it if it is wrong.                                                                                          |
 

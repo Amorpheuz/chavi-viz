@@ -246,7 +246,7 @@ export interface KeymapInput {
   kind: "keymap";
   /** The format's major version. */
   version: 1;
-  /** A handle, and the default anchor root of the rendered board. */
+  /** A handle, and the default id prefix of the rendered board. */
   id: string;
   /** Human text, shown in the board's title. Defaults to `id` there. */
   name?: string;
@@ -263,7 +263,7 @@ export interface Keymap {
   kind: "keymap";
   /** The format's major version. */
   version: 1;
-  /** A handle, and the default anchor root of the rendered board. */
+  /** A handle, and the default id prefix of the rendered board. */
   id: string;
   /** Human text, shown in the board's title. */
   name?: string;

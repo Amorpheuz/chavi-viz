@@ -30,7 +30,7 @@ A document has two types. The `Input` type is what an author may write. The plai
 | Written        | Normalised | Differences                                                                                                             |
 | -------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `LayoutInput`  | `Layout`   | `name` stays optional. Each Key has `w`, `h` and `r` set.                                                               |
-| `KeyInput`     | `Key`      | `w`, `h` and `r` are required.                                                                                          |
+| `KeyInput`     | `Key`      | `w`, `h` and `r` are required. A Key with a second rectangle has all four of `x2`, `y2`, `w2` and `h2`.                 |
 | `KeymapInput`  | `Keymap`   | `roles` is always a list, and every Layer's Bindings are a list in Key order.                                           |
 | `LayerInput`   | `Layer`    | `bindings` is a list of `Binding`.                                                                                      |
 | `BindingInput` | `Binding`  | A bare string becomes `{ tap }`. `null` becomes `{ transparent: true }`. Each Binding carries the Role it ends up with. |
