@@ -28,6 +28,11 @@
       "description": "Moving to 13 is a decision, not an update.",
       "matchPackageNames": ["pnpm"],
       "allowedVersions": "12.x"
+    },
+    {
+      "description": "The site's astro check needs TypeScript 6 (@astrojs/check peers on ^5 || ^6). Raise this when @astrojs/check accepts 7, or when moving to @astrojs/ts-content-mapper, which needs 7.1+.",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "6.x"
     }
   ]
 }
