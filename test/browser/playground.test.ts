@@ -1,0 +1,176 @@
+// The docs site's playground, mounted as the page mounts it: files go in as
+// pasted text or picked files, and the board, the issues and the JSON come out.
+import "../../src/base.css";
+
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import { mountPlayground, type PlaygroundOptions } from "../../site/src/playground/mount.ts";
+import themeCss from "../../src/theme.css?raw";
+import { twin } from "../fixtures/index.ts";
+import dilemmaSaved from "../fixtures/saved/dilemma_4x6_4.layout.json?raw";
+import lumberjackSaved from "../fixtures/saved/lumberjack.vil?raw";
+import dilemma from "../fixtures/via/dilemma_4x6_4.json?raw";
+import mnk65Saved from "../fixtures/saved/mnk65.layout.json?raw";
+import lumberjack from "../fixtures/vial/lumberjack.json?raw";
+import mnk65 from "../fixtures/via/mnk65.json?raw";
+
+function mount(options?: PlaygroundOptions): HTMLElement {
+  const root = document.createElement("div");
+  document.body.append(root);
+  mountPlayground(root, options);
+  return root;
+}
+
+const paste = async (file: 1 | 2, text: string) => {
+  await userEvent.fill(page.getByLabelText(`File ${file}`, { exact: true }), text);
+};
+
+const pick = async (file: 1 | 2, picked: File) => {
+  await userEvent.upload(page.getByLabelText(`Pick file ${file}`), picked);
+};
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe("a VIA board", () => {
+  test("pasted as its definition and saved keymap shows the board and the imported JSON", async () => {
+    const root = mount();
+    await paste(1, mnk65);
+    await paste(2, mnk65Saved);
+
+    const board = root.querySelector(".chavi");
+    expect(board).not.toBeNull();
+    expect(board!.querySelectorAll(".chavi-key").length).toBeGreaterThan(60);
+    const json = [...root.querySelectorAll("pre")].map((pre) => pre.textContent);
+    expect(json).toHaveLength(2);
+    expect(JSON.parse(json[0]!)).toMatchObject({ kind: "layout", id: "mnk65" });
+    expect(JSON.parse(json[1]!)).toMatchObject({ kind: "keymap", layout: "mnk65" });
+  });
+
+  test("issues about an input point into the file the visitor gave", async () => {
+    const root = mount();
+    await paste(1, mnk65Saved);
+    await paste(2, mnk65);
+    const row = [...root.querySelectorAll("tbody tr")].find((tr) =>
+      tr.textContent.includes("layout-options-defaulted"),
+    );
+    expect(row?.textContent).toContain("File 2#/layouts/labels");
+  });
+
+  test("of a split board is split by matrix row when asked", async () => {
+    const root = mount();
+    await paste(1, dilemma);
+    await paste(2, dilemmaSaved);
+    const halves = () =>
+      new Set([...root.querySelectorAll<HTMLElement>("[data-half]")].map((el) => el.dataset.half));
+    expect(halves()).toEqual(new Set());
+
+    await userEvent.click(page.getByLabelText("Split an imported board into Halves by matrix row"));
+    expect(halves()).toEqual(new Set(["left", "right"]));
+  });
+});
+
+describe("the page", () => {
+  test("shows the sample it was given until a file is pasted, and again once cleared", async () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<section class="chavi" id="sample">sample</section>';
+    document.body.append(root);
+    mountPlayground(root);
+    expect(root.querySelector("#sample")).not.toBeNull();
+
+    await paste(1, JSON.stringify(twin.layout));
+    expect(root.querySelector("#sample")).toBeNull();
+    await paste(1, "");
+    expect(root.querySelector("#sample")).not.toBeNull();
+  });
+
+  test("sends nothing, stores nothing and leaves the URL alone", async () => {
+    const fetch = vi.spyOn(window, "fetch");
+    const open = vi.spyOn(XMLHttpRequest.prototype, "open");
+    const beacon = vi.spyOn(navigator, "sendBeacon");
+    const url = location.href;
+    const stored = [localStorage.length, sessionStorage.length];
+    try {
+      mount();
+      await paste(1, mnk65);
+      await paste(2, mnk65Saved);
+      await userEvent.click(page.getByRole("button", { name: "Download mnk65.layout.json" }));
+
+      expect(fetch).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+      expect(beacon).not.toHaveBeenCalled();
+      expect([localStorage.length, sessionStorage.length]).toEqual(stored);
+      expect(location.href).toBe(url);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe("chavi documents", () => {
+  test("a Layout and a Keymap render, with Ink switched off and on", async () => {
+    const theme = document.createElement("style");
+    theme.textContent = themeCss;
+    document.head.append(theme);
+    try {
+      const root = mount({ theme });
+      await paste(1, JSON.stringify(twin.keymap));
+      await paste(2, JSON.stringify(twin.layout));
+      // Ink sets the board's font stack, which starts with the UI face.
+      const font = () => getComputedStyle(root.querySelector(".chavi")!).fontFamily;
+      expect(font()).toMatch(/^system-ui/);
+
+      await userEvent.click(page.getByLabelText("Ink theme"));
+      expect(font()).not.toMatch(/^system-ui/);
+      await userEvent.click(page.getByLabelText("Ink theme"));
+      expect(font()).toMatch(/^system-ui/);
+    } finally {
+      theme.remove();
+    }
+  });
+
+  test("has no Ink switch when the page gives it no stylesheet", () => {
+    const root = mount();
+    expect(root.querySelector("fieldset")?.textContent).not.toContain("Ink");
+  });
+
+  test("issues show their code and where they point, and stop the board", async () => {
+    const root = mount();
+    await paste(1, JSON.stringify(twin.layout));
+    await paste(2, JSON.stringify({ ...twin.keymap, layout: "other" }));
+
+    expect(root.querySelector(".chavi")).toBeNull();
+    const row = [...root.querySelectorAll("tbody tr")].find((tr) =>
+      tr.textContent.includes("layout-mismatch"),
+    );
+    expect(row?.textContent).toContain("error");
+    expect(row?.textContent).toContain("File 2#/layout");
+  });
+});
+
+describe("a Vial board", () => {
+  test("picked as files, saved keymap first, is told apart by content", async () => {
+    const root = mount();
+    await pick(1, new File([lumberjackSaved], "lumberjack.vil"));
+    await pick(2, new File([lumberjack], "vial.json"));
+
+    await expect.poll(() => root.querySelector(".chavi")).not.toBeNull();
+    expect(root.textContent).toContain("A keymap saved from Vial");
+    expect(root.textContent).toContain("A board's VIA definition or Vial vial.json");
+    const names = [...root.querySelectorAll("h3")].map((heading) => heading.textContent);
+    expect(names).toEqual(expect.arrayContaining(["lumberjack.layout.json"]));
+  });
+
+  test("picking the same file again after clearing its text reads it again", async () => {
+    mount();
+    const vil = new File([lumberjackSaved], "lumberjack.vil");
+    const text = page.getByLabelText("File 1", { exact: true });
+    await pick(1, vil);
+    await expect.element(text).toHaveValue(lumberjackSaved);
+    await userEvent.clear(text);
+    await pick(1, vil);
+    await expect.element(text).toHaveValue(lumberjackSaved);
+  });
+});

@@ -1,0 +1,28 @@
+---
+title: Playground
+description: Paste or pick a VIA or Vial board, or a chavi Layout and Keymap, and see the board, its issues and the JSON. Nothing leaves your browser.
+---
+
+import Playground from "../../components/Playground.astro";
+
+Paste or pick the files of a board, and the playground shows the board, any
+issues with their codes and paths, and the Layout and Keymap as JSON to copy
+or download. It reads each file's format from its content, so the order you
+give them in doesn't matter:
+
+- **VIA**: the board's VIA definition and a keymap saved from VIA (a `.layout.json`).
+- **Vial**: the board's `vial.json` and a keymap saved from Vial (a `.vil`).
+- **chavi-viz**: a Layout and a Keymap, or both in one object as
+  [`chavi import`](/reference/cli/) prints them. One document alone is checked
+  on its own.
+
+An imported board is one piece unless you ask for it to be split into Halves
+by matrix row, as `chavi import --split` does. VIA doesn't save which layout
+options are fitted, so a VIA board takes each one's first choice; a Vial board
+keeps the choices its keymap saved. The [Importers](/reference/importers/)
+and the CLI can choose others.
+
+Everything runs in your browser. Nothing you paste or pick is uploaded or
+stored, and there is no link to share: close the page and it is gone.
+
+<Playground />

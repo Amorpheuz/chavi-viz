@@ -29,6 +29,7 @@ export default defineConfig({
         { label: "Introduction", link: "/" },
         { label: "Getting started", slug: "guides/getting-started" },
         { label: "Example", slug: "example" },
+        { label: "Playground", slug: "playground" },
         {
           label: "Recipes",
           items: ["recipes/react", "recipes/svelte", "recipes/html"],

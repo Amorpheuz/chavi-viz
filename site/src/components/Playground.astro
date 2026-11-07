@@ -1,0 +1,58 @@
+---
+// The playground. The sample board renders at build time with the installed
+// package, so the page shows a board with JavaScript off; the script then
+// builds the playground around it. Ink is linked on its own, not bundled
+// with the page's other styles, so the playground can switch it off.
+import "chavi-viz/base.css";
+import themeUrl from "chavi-viz/theme.css?url";
+import { render, type KeymapInput, type LayoutInput } from "chavi-viz";
+
+import keymap from "../../../test/fixtures/twin/twin.keymap.json";
+import layout from "../../../test/fixtures/twin/twin.layout.json";
+
+const html = render(layout as LayoutInput, keymap as KeymapInput, {
+  id: "sample",
+  headingLevel: 3,
+});
+---
+
+<link rel="stylesheet" href={themeUrl} id="chavi-playground-theme" />
+<noscript class="chavi-playground-note">
+  <p>
+    The playground runs in your browser and needs JavaScript, which is off. Below is a sample
+    board, rendered when the site was built, so you can see what the playground makes.
+  </p>
+</noscript>
+<div id="chavi-playground">
+  <div class="not-content" set:html={html} />
+</div>
+
+<script>
+  import { mountPlayground } from "../playground/mount.ts";
+
+  const root = document.getElementById("chavi-playground");
+  const theme = document.getElementById("chavi-playground-theme");
+  if (root !== null) {
+    mountPlayground(root, {
+      theme: theme instanceof HTMLLinkElement ? theme : null,
+    });
+  }
+</script>
+
+<style is:global>
+  /* A block, so Starlight spaces it from the paragraph before it. */
+  .chavi-playground-note {
+    display: block;
+  }
+  #chavi-playground textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-sm);
+  }
+  #chavi-playground pre {
+    max-height: 24rem;
+    overflow: auto;
+  }
+</style>

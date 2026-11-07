@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { checkDist, marker, recipes } from "./check-dist.mjs";
+import { checkDist, marker, playgroundMarker, recipes } from "./check-dist.mjs";
 import { headersFile, schemaNames } from "./schemas-integration.mjs";
 
 // A dist that passes every check, and the package whose schemas it copies.
@@ -32,6 +32,11 @@ function fixture() {
       `<section class="chavi" id="${id}" aria-labelledby="${id}-title">board</section>`,
     );
   }
+  mkdirSync(path.join(dist, "playground"));
+  writeFileSync(
+    path.join(dist, "playground/index.html"),
+    `<noscript><p>Needs JavaScript.</p></noscript>${playgroundMarker} aria-labelledby="sample-title">board</section>`,
+  );
   mkdirSync(path.join(dist, "credits"));
   writeFileSync(path.join(dist, "credits/index.html"), "<h1>Credits</h1>");
   mkdirSync(path.join(dist, "pagefind"));
@@ -69,6 +74,16 @@ test("an example page without the board fails", () => {
   const { dist, pkg } = fixture();
   writeFileSync(path.join(dist, "example/index.html"), "<p>nothing</p>");
   assert.match(checkDist(dist, pkg).join("\n"), /board/);
+});
+
+test("a playground page without its sample board or no-script note fails", () => {
+  const { dist, pkg } = fixture();
+  writeFileSync(path.join(dist, "playground/index.html"), `${playgroundMarker}>board</section>`);
+  assert.match(checkDist(dist, pkg).join("\n"), /playground\/index\.html has no <noscript>/);
+  writeFileSync(path.join(dist, "playground/index.html"), "<noscript>JS</noscript>");
+  assert.match(checkDist(dist, pkg).join("\n"), /playground\/index\.html has no sample board/);
+  rmSync(path.join(dist, "playground"), { recursive: true });
+  assert.match(checkDist(dist, pkg).join("\n"), /playground\/index\.html is missing/);
 });
 
 test("a missing Pagefind index or Credits page fails", () => {

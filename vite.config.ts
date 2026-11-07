@@ -1,4 +1,5 @@
 import { builtinModules, createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
@@ -155,6 +156,20 @@ export default defineConfig({
         },
       },
       {
+        // The site's playground imports the package by name, as the page
+        // does from the tarball; the tests run it against the source.
+        resolve: {
+          alias: [
+            {
+              find: /^chavi-viz$/,
+              replacement: fileURLToPath(new URL("src/index.ts", import.meta.url)),
+            },
+            {
+              find: /^chavi-viz\/importers\/(via|vial)$/,
+              replacement: fileURLToPath(new URL("src/importers/$1.ts", import.meta.url)),
+            },
+          ],
+        },
         // Pre-bundled up front, so Vite never reloads a test run to add them.
         optimizeDeps: { include: ["ajv/dist/2020.js", "axe-core", "vite-plus/test/browser"] },
         test: {
