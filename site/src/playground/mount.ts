@@ -1,7 +1,7 @@
 // The playground's page: two files in, as pasted text or picked files, and
 // the board, the issues and the JSON out. Nothing leaves the browser and
 // nothing is kept: no request, no storage, nothing in the URL.
-import { describe, detect, fileName, play, type Outcome } from "./play.ts";
+import { fileName, play, type Outcome } from "./play.ts";
 
 /** What the page hands the playground. */
 export interface PlaygroundOptions {
@@ -82,12 +82,15 @@ export function mountPlayground(root: HTMLElement, options: PlaygroundOptions = 
     // Written only when it changes, so a screen reader isn't told it again on every keystroke.
     const said = summary(outcome, empty);
     if (status.textContent !== said) status.textContent = said;
+    files.forEach(({ format }, index) => {
+      format.textContent = outcome.formats[index] ?? "";
+    });
     showIssues(issues, outcome);
     showDocuments(json, outcome);
   }
 }
 
-/** One file's box: a text area to paste into, a picker, and its format. */
+/** One file's box: a text area to paste into, a picker, and a line for its format, which `update` fills. */
 function fileInput(index: number, changed: () => void) {
   const name = fileName(index);
   const id = `${prefix}-file-${index + 1}`;
@@ -104,23 +107,15 @@ function fileInput(index: number, changed: () => void) {
     id: `${id}-pick`,
     accept: ".json,.vil,application/json",
   });
-  const show = () => {
-    format.textContent = describe(detect(text.value));
-  };
-  text.addEventListener("input", () => {
-    show();
-    changed();
-  });
+  text.addEventListener("input", changed);
   pick.addEventListener("change", async () => {
     const file = pick.files?.[0];
     if (file === undefined) return;
     text.value = await file.text();
     // Cleared, so picking the same file again after editing the text reads it again.
     pick.value = "";
-    show();
     changed();
   });
-  show();
   const element = h(
     "div",
     {},
@@ -129,7 +124,7 @@ function fileInput(index: number, changed: () => void) {
     h("p", {}, h("label", { for: pick.id }, `Pick ${name.toLowerCase()}`), " ", pick),
     format,
   );
-  return { element, text };
+  return { element, text, format };
 }
 
 function section(title: string, body: HTMLElement): HTMLElement {

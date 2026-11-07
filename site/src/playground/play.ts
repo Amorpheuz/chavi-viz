@@ -15,7 +15,7 @@ import { importVia } from "chavi-viz/importers/via";
 import { importVial } from "chavi-viz/importers/vial";
 
 /** A file's format, as its content shows it. */
-export type Format =
+type Format =
   /** Nothing but whitespace: no file yet. */
   | { kind: "empty" }
   /** Text JSON.parse can't read, with the parser's reason. */
@@ -37,7 +37,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Reads one file's format from its text. */
-export function detect(text: string): Format {
+function detect(text: string): Format {
   if (text.trim() === "") return { kind: "empty" };
   let doc: unknown;
   try {
@@ -57,7 +57,7 @@ export function detect(text: string): Format {
 }
 
 /** How a format reads to a visitor. */
-export function describe(format: Format): string {
+function describe(format: Format): string {
   switch (format.kind) {
     case "empty":
       return "Empty.";
@@ -113,7 +113,12 @@ export interface Outcome {
   documents: JsonFile[];
   /** What is missing or doesn't fit, for the visitor; none when the board renders. */
   note?: string;
+  /** How each file reads, in the order given: its format, as a sentence. */
+  formats: string[];
 }
+
+/** An {@link Outcome} before each file's format is added to it. */
+type Made = Omit<Outcome, "formats">;
 
 /** A chavi document and where it came from: a file, or one half of a pair in one. */
 interface Given {
@@ -126,19 +131,27 @@ interface Given {
 /** The name a visitor sees for the text box at `index`. */
 export const fileName = (index: number): string => `File ${index + 1}`;
 
-const noted = (note: string): Outcome => ({ issues: [], documents: [], note });
+const noted = (note: string): Made => ({ issues: [], documents: [], note });
 
 /** Renders a board that has already validated, so render has nothing to throw for. */
 const board = (layout: LayoutInput, keymap: KeymapInput): string =>
   render(layout, keymap, { id: "playground", headingLevel: 3 });
 
-/** Reads the files given, in any order, and shows what they make. */
+/**
+ * Reads the files given, in any order, and shows what they make. Each file
+ * is parsed once, here, for both its format and the board.
+ */
 export function play(texts: readonly string[], options: PlayOptions = {}): Outcome {
+  const formats = texts.map(detect);
+  return { ...made(formats, options), formats: formats.map(describe) };
+}
+
+function made(formats: readonly Format[], options: PlayOptions): Made {
   const definitions: { doc: Record<string, unknown>; file: string }[] = [];
   const saved: { format: Extract<Format, { kind: "via-keymap" | "vial-keymap" }>; file: string }[] =
     [];
   const documents: Given[] = [];
-  for (const [index, format] of texts.map(detect).entries()) {
+  for (const [index, format] of formats.entries()) {
     const file = fileName(index);
     switch (format.kind) {
       case "empty":
@@ -234,7 +247,7 @@ const inInput =
   };
 
 /** A Layout and a Keymap, or one document alone, which is only checked. */
-function documentsOutcome(given: readonly Given[]): Outcome {
+function documentsOutcome(given: readonly Given[]): Made {
   const results = given.map((one) => ({ ...one, result: validate(one.doc) }));
   const issues = results.flatMap(({ file, at, result }) => result.issues.map(inFile(file, at)));
   const migrated = given.flatMap(({ doc }) => {
