@@ -81,6 +81,11 @@ export function mountPlayground(root: HTMLElement, options: PlaygroundOptions = 
     section("Issues", issues),
     section("JSON", json),
   );
+  // What the board and the JSON show now. Each is redrawn only when it
+  // changes, so an edit that changes neither keeps the Layer the visitor
+  // chose, an open "Show the JSON" and a "Copied." where they are.
+  let shown: { board?: string; json?: string } = {};
+
   update();
 
   function update(): void {
@@ -88,15 +93,22 @@ export function mountPlayground(root: HTMLElement, options: PlaygroundOptions = 
       { layout: boxes.layout.text.value, keymap: boxes.keymap.text.value },
       { split: split.checked },
     );
-    board.replaceChildren(...(outcome.state === "sample" ? sample : []));
-    if (outcome.html !== undefined) board.innerHTML = outcome.html;
+    const now = {
+      board: outcome.state === "sample" ? "sample" : (outcome.html ?? ""),
+      json: JSON.stringify(outcome.documents),
+    };
+    if (now.board !== shown.board) {
+      board.replaceChildren(...(outcome.state === "sample" ? sample : []));
+      if (outcome.html !== undefined) board.innerHTML = outcome.html;
+    }
+    if (now.json !== shown.json) showDocuments(json, outcome);
+    shown = now;
     // Written only when it changes, so a screen reader isn't told it again on every keystroke.
     if (status.textContent !== outcome.status) status.textContent = outcome.status;
     status.dataset.state = outcome.state;
     boxes.layout.read.textContent = outcome.read.layout;
     boxes.keymap.read.textContent = outcome.read.keymap;
     showIssues(issues, outcome);
-    showDocuments(json, outcome);
   }
 }
 
@@ -138,7 +150,8 @@ function fileBox(box: Box, changed: () => void) {
     h(
       "p",
       { class: `${prefix}-pick` },
-      // The visible words start the name, and the rest tells the two pickers apart.
+      // The visible words start the name, and the rest tells the two pickers
+      // apart. sr-only is Starlight's class, so the rest shows outside the site.
       h(
         "label",
         { for: pick.id },

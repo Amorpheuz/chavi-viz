@@ -122,6 +122,21 @@ describe("the page", () => {
 });
 
 describe("chavi documents", () => {
+  test("an edit that changes nothing keeps the Layer shown and the JSON open", async () => {
+    const root = mount();
+    const keymap = JSON.stringify(twin.keymap);
+    await paste("Layout", JSON.stringify(twin.layout));
+    await paste("Keymap", keymap);
+    await userEvent.click(page.getByText("Nav", { exact: true }).first());
+    const details = () => root.querySelector("details")!;
+    details().open = true;
+
+    await paste("Keymap", `${keymap}\n`);
+    const checked = root.querySelector<HTMLInputElement>(".chavi-switch:checked");
+    expect(checked?.id).toBe("playground-layer-nav");
+    expect(details().open).toBe(true);
+  });
+
   test("a Layout and a Keymap render, with Ink switched off and on", async () => {
     const theme = document.createElement("style");
     theme.textContent = themeCss;
