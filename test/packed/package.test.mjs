@@ -9,7 +9,7 @@ import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { ChaviError, check, migrate, render, validate } from "chavi-viz";
+import { ChaviError, check, migrate, numberHalf, readLines, render, validate } from "chavi-viz";
 import { merge, relabel } from "chavi-viz/importers/shared";
 import { importVial } from "chavi-viz/importers/vial";
 import { importVia } from "chavi-viz/importers/via";
@@ -42,6 +42,17 @@ test("the root export validates, checks and renders", () => {
 
 test("the root export migrates, leaving a document of the newest version as written", () => {
   assert.deepEqual(migrate(layout), { ok: true, value: layout, issues: [] });
+});
+
+test("the root export reads a Layout's Lines and numbers a Half with them", () => {
+  const result = validate(layout);
+  assert.equal(result.ok, true);
+  const [whole] = readLines(result.value);
+  assert.deepEqual(whole, { half: "whole", lines: [{ keys: [0, 1] }], unsure: [] });
+  assert.deepEqual(
+    numberHalf(layout, whole).keys.map((key) => key.line),
+    [0, 0],
+  );
 });
 
 test("render throws a ChaviError carrying its issues", () => {

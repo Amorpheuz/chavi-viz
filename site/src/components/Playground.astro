@@ -165,6 +165,32 @@ const html = render(layout as LayoutInput, keymap as KeymapInput, {
     font-weight: 600;
   }
 
+  /*
+   * The reading board's every other Line, which has the Role "alternate".
+   * Ink shades it as its first Role; with Ink off, the page shades it alike.
+   */
+  #chavi-playground:not([data-ink="on"]) .chavi-playground-reading .chavi-key[data-role="alternate"],
+  #chavi-playground:not([data-ink="on"])
+    .chavi-playground-reading
+    .chavi-key[data-role="alternate"][data-shape="two-rectangles"]::before {
+    background-color: color-mix(in srgb, currentColor 14%, transparent);
+  }
+  /* One Half to an item, as the issues are listed. */
+  #chavi-playground .chavi-playground-halves {
+    padding: 0;
+    list-style: none;
+  }
+  #chavi-playground .chavi-playground-halves li {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+  #chavi-playground .chavi-playground-halves p {
+    margin: 0.25rem 0 0;
+  }
+  #chavi-playground .chavi-playground-unsure {
+    overflow-wrap: anywhere;
+  }
+
   /* The board leads; the issues and the JSON are smaller sections after it. */
   #chavi-playground section > h2 {
     font-size: var(--sl-text-h4);

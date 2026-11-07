@@ -66,7 +66,7 @@ In browse mode, in Firefox or Chrome:
 
 Jump to the first list, then step through it item by item. Each item is one Key.
 
-The playground will add a "Reading order" view for checking by eye. It will number each Key with its place and its Line, shade every other Line, and list the Keys `reading-order-unsure` names.
+To check by eye, use the [playground](/playground/)'s "Reading order" view. It labels each Key with its Line and its place in its Half's reading order: `L0·1` is the first Key read, in Line 0. Every other Line is shaded, and the Keys `reading-order-unsure` names end in `?` and are listed under the board.
 
 ## `line`: say how a Half reads
 
@@ -93,6 +93,8 @@ npx chavi-viz lines --number right board.layout.json > numbered.json
 ```
 
 The first command prints each Line: its Half, where it comes from (`geometry`, or `line N`), and its Keys by `id`, or by `#` and their place in `keys`, counting from 0, when a Key has none. A Key marked `?` is one `reading-order-unsure` names. The second prints the whole Layout, which you correct and save. `--number` takes `left`, `right` or `whole` (a one-piece Layout). To number both Halves, run it again on the result.
+
+The playground does the same. In its "Reading order" view, each Half that geometry reads has a button that numbers it, as `--number` does, and writes the numbered Layout into the box it came from, ready to correct there. A board imported from VIA or Vial is replaced by chavi documents: the numbered Layout and the Keymap that goes with it.
 
 ## Example: the Dilemma Max
 
