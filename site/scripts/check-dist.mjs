@@ -11,6 +11,9 @@ import { schemaNames } from "./schemas-integration.mjs";
 /** The start of the rendered board (src/render/html.ts): its root section. */
 export const marker = '<section class="chavi" id="twin"';
 
+/** The start of the playground's sample board, rendered at build time for readers without JavaScript. */
+export const playgroundMarker = '<section class="chavi" id="sample"';
+
 /** The recipe pages, each with the id of the board it renders at build time. */
 export const recipes = [
   { slug: "react", id: "react-twin" },
@@ -70,6 +73,20 @@ export function checkDist(dist, installedPackage) {
           `dist/${page} has an <astro-island>: the board must render without a client: directive.`,
         );
       }
+    }
+  }
+
+  // Without JavaScript the playground explains itself and shows a sample board.
+  const playground = read(path.join(dist, "playground/index.html"))?.toString();
+  if (playground === undefined) errors.push("dist/playground/index.html is missing.");
+  else {
+    if (!playground.includes(playgroundMarker)) {
+      errors.push("dist/playground/index.html has no sample board.");
+    }
+    if (!/<noscript[\s>]/.test(playground)) {
+      errors.push(
+        "dist/playground/index.html has no <noscript> note for readers without JavaScript.",
+      );
     }
   }
 

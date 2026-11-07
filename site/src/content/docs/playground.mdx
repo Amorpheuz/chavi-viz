@@ -1,0 +1,26 @@
+---
+title: Playground
+description: Add a keyboard's Layout and Keymap, from VIA, Vial or chavi-viz, and see the board, its issues and the JSON. Nothing leaves your browser.
+tableOfContents: false
+---
+
+import Playground from "../../components/Playground.astro";
+
+Add a keyboard's Layout and Keymap, and the playground draws the board, lists
+any issues with their codes, and gives you both files as JSON to copy or
+download. It takes the files VIA and Vial save as well as chavi-viz's own:
+
+- **VIA**: the board's VIA definition, and a keymap saved from VIA (a `.layout.json`).
+- **Vial**: the board's `vial.json`, and a keymap saved from Vial (a `.vil`).
+- **chavi-viz**: a Layout and a Keymap, or both in one object as
+  [`chavi import`](/reference/cli/) prints them.
+
+Everything runs in your browser. Nothing you add is uploaded or stored, and
+there is no link to share: close the page and it is gone.
+
+<Playground />
+
+VIA doesn't save which layout options are fitted, so a Layout imported from
+VIA takes each option's first choice; one imported from Vial keeps the choices
+its keymap saved. The
+[Importers](/reference/importers/) and the CLI can choose others.
