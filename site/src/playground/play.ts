@@ -1,6 +1,7 @@
-// What the playground makes of the files a visitor gives it: each file's
-// format, read from its content, then the board, the issues and the JSON.
-// It runs entirely in the browser, through the package's own exports.
+// What the playground makes of the two files a visitor gives it: each file's
+// format, read from its content, then the board, the issues and the JSON,
+// with one line saying where things stand. It runs entirely in the browser,
+// through the package's own exports.
 import {
   check,
   migrate,
@@ -13,6 +14,16 @@ import {
 } from "chavi-viz";
 import { importVia } from "chavi-viz/importers/via";
 import { importVial } from "chavi-viz/importers/vial";
+
+/**
+ * The playground's two boxes, by the role of the file each expects: one
+ * describes the keyboard's shape and one what its keys do, whichever app
+ * wrote them. A file is read from its content, so either box takes either.
+ */
+export type Box = DocumentKind;
+
+/** Each box's name, as the page labels it and as an issue's location names it. */
+export const boxNames: Record<Box, string> = { layout: "Layout", keymap: "Keymap" };
 
 /** A file's format, as its content shows it. */
 type Format =
@@ -56,30 +67,53 @@ function detect(text: string): Format {
   return { kind: "unknown" };
 }
 
-/** How a format reads to a visitor. */
-function describe(format: Format): string {
+/** The box a format's file belongs in, if it belongs in one. */
+function boxOf(format: Format): Box | undefined {
   switch (format.kind) {
-    case "empty":
-      return "Empty.";
-    case "not-json":
-      return `Not JSON: ${format.reason}`;
-    case "unknown":
-      return "Not a format the playground knows.";
-    case "document":
-      return format.doc.kind === "layout"
-        ? "A chavi Layout."
-        : format.doc.kind === "keymap"
-          ? "A chavi Keymap."
-          : "A chavi document of an unknown kind.";
-    case "pair":
-      return "A chavi Layout and Keymap.";
     case "definition":
-      return "A board's VIA definition or Vial vial.json.";
+      return "layout";
     case "via-keymap":
-      return "A keymap saved from VIA.";
     case "vial-keymap":
-      return "A keymap saved from Vial (.vil).";
+      return "keymap";
+    case "document":
+      return format.doc.kind === "layout" || format.doc.kind === "keymap"
+        ? format.doc.kind
+        : undefined;
+    default:
+      return undefined;
   }
+}
+
+/** What a box's file was read as, said to the visitor; empty when the box is. */
+function readAs(format: Format, box: Box): string {
+  const read = ((): string => {
+    switch (format.kind) {
+      case "empty":
+        return "";
+      case "not-json":
+        return `This isn't JSON, so it can't be read. Check the whole file was copied. (${format.reason})`;
+      case "unknown":
+        return "This JSON isn't a file the playground reads: a VIA or Vial file, or a chavi document.";
+      case "document":
+        return format.doc.kind === "layout"
+          ? "Read as a chavi Layout."
+          : format.doc.kind === "keymap"
+            ? "Read as a chavi Keymap."
+            : "Read as a chavi document of an unknown kind.";
+      case "pair":
+        return "Read as a chavi Layout and Keymap together.";
+      case "definition":
+        return "Read as a VIA definition or Vial vial.json.";
+      case "via-keymap":
+        return "Read as a keymap saved from VIA.";
+      case "vial-keymap":
+        return "Read as a keymap saved from Vial.";
+    }
+  })();
+  const belongs = boxOf(format);
+  return belongs === undefined || belongs === box
+    ? read
+    : `${read} That's fine: the boxes can be swapped.`;
 }
 
 /** How to read the files. */
@@ -97,11 +131,18 @@ export interface JsonFile {
 }
 
 /**
- * An issue with the file it was found in, as the CLI reports it: a file the
- * visitor gave (`File 2`), or a document an Importer wrote
+ * An issue with the file it was found in, as the CLI reports it: a box the
+ * visitor filled (`Keymap`), or a document an Importer wrote
  * (`mnk65.layout.json`). Its `path` points into that file.
  */
 export type FileIssue = { file: string } & Omit<Issue, "document">;
+
+/**
+ * Where things stand, for the status line: the sample still showing, a
+ * file still to add or one that doesn't fit, or a board with errors,
+ * warnings or neither.
+ */
+export type State = "sample" | "note" | "error" | "warning" | "ready";
 
 /** What the playground shows for the files given. */
 export interface Outcome {
@@ -111,16 +152,23 @@ export interface Outcome {
   issues: FileIssue[];
   /** The Layout and Keymap to copy or download, once they can be read. */
   documents: JsonFile[];
-  /** What is missing or doesn't fit, for the visitor; none when the board renders. */
-  note?: string;
-  /** How each file reads, in the order given: its format, as a sentence. */
-  formats: string[];
+  /** One sentence on where things stand. */
+  status: string;
+  state: State;
+  /** What each box's file was read as; empty for an empty box. */
+  read: Record<Box, string>;
 }
 
-/** An {@link Outcome} before each file's format is added to it. */
-type Made = Omit<Outcome, "formats">;
+/** An {@link Outcome} before the status line and each box's reading are added. */
+interface Made {
+  html?: string;
+  issues: FileIssue[];
+  documents: JsonFile[];
+  /** What is missing or doesn't fit; none when the files make a board or have errors. */
+  note?: string;
+}
 
-/** A chavi document and where it came from: a file, or one half of a pair in one. */
+/** A chavi document and where it came from: a box, or one half of a pair in one. */
 interface Given {
   doc: Record<string, unknown>;
   file: string;
@@ -128,37 +176,70 @@ interface Given {
   at: string;
 }
 
-/** The name a visitor sees for the text box at `index`. */
-export const fileName = (index: number): string => `File ${index + 1}`;
-
 const noted = (note: string): Made => ({ issues: [], documents: [], note });
 
 /** Renders a board that has already validated, so render has nothing to throw for. */
 const board = (layout: LayoutInput, keymap: KeymapInput): string =>
   render(layout, keymap, { id: "playground", headingLevel: 3 });
 
+const mismatched =
+  "These two don't go together. Use a definition with a saved keymap, or a chavi Layout with a Keymap.";
+
 /**
- * Reads the files given, in any order, and shows what they make. Each file
- * is parsed once, here, for both its format and the board.
+ * Reads the two boxes' files, either in either, and shows what they make.
+ * Each file is parsed once, here, for both its format and the board.
  */
-export function play(texts: readonly string[], options: PlayOptions = {}): Outcome {
-  const formats = texts.map(detect);
-  return { ...made(formats, options), formats: formats.map(describe) };
+export function play(texts: Record<Box, string>, options: PlayOptions = {}): Outcome {
+  const formats = { layout: detect(texts.layout), keymap: detect(texts.keymap) };
+  const read = {
+    layout: readAs(formats.layout, "layout"),
+    keymap: readAs(formats.keymap, "keymap"),
+  };
+  if (formats.layout.kind === "empty" && formats.keymap.kind === "empty") {
+    return {
+      issues: [],
+      documents: [],
+      status: "The board below is a sample. Add your Layout and Keymap to see yours.",
+      state: "sample",
+      read,
+    };
+  }
+  const made = make(formats, options);
+  return { ...made, ...status(made), read };
 }
 
-function made(formats: readonly Format[], options: PlayOptions): Made {
+function status({ html, issues, note }: Made): { status: string; state: State } {
+  const errors = issues.filter(({ severity }) => severity === "error").length;
+  const warnings = issues.length - errors;
+  if (errors > 0) {
+    return {
+      status: `No board yet: fix the ${count(errors, "error")} listed under Issues.`,
+      state: "error",
+    };
+  }
+  if (html === undefined) return { status: note ?? "", state: "note" };
+  return warnings > 0
+    ? { status: `Your board is below, with ${count(warnings, "warning")}.`, state: "warning" }
+    : { status: "Your board is below.", state: "ready" };
+}
+
+const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+function make(formats: Record<Box, Format>, options: PlayOptions): Made {
   const definitions: { doc: Record<string, unknown>; file: string }[] = [];
   const saved: { format: Extract<Format, { kind: "via-keymap" | "vial-keymap" }>; file: string }[] =
     [];
   const documents: Given[] = [];
-  for (const [index, format] of formats.entries()) {
-    const file = fileName(index);
+  for (const box of ["layout", "keymap"] as const) {
+    const format = formats[box];
+    const file = boxNames[box];
     switch (format.kind) {
       case "empty":
         break;
       case "not-json":
+        return noted(`The ${file} can't be read: it isn't JSON.`);
       case "unknown":
-        return noted(`${file} can't be read. ${describe(format)}`);
+        return noted(`The ${file} isn't a file the playground reads.`);
       case "document":
         documents.push({ doc: format.doc, file, at: "" });
         break;
@@ -178,24 +259,20 @@ function made(formats: readonly Format[], options: PlayOptions): Made {
     }
   }
 
-  if (definitions.length === 0 && saved.length === 0) {
-    return documents.length === 0
-      ? noted("Paste or pick a file to begin.")
-      : documentsOutcome(documents);
-  }
-  if (documents.length > 0) {
-    return noted("Give either a VIA or Vial board's two files or chavi documents, not both.");
+  if (definitions.length === 0 && saved.length === 0) return documentsOutcome(documents);
+  if (documents.length > 0 || definitions.length > 1 || saved.length > 1) {
+    return noted(mismatched);
   }
   const [definition] = definitions;
   const [keymap] = saved;
-  if (
-    definitions.length > 1 ||
-    saved.length > 1 ||
-    definition === undefined ||
-    keymap === undefined
-  ) {
+  if (keymap === undefined) {
+    return noted("Add the keymap you saved from VIA or Vial to see the board.");
+  }
+  if (definition === undefined) {
     return noted(
-      "An import takes two files: the board's definition (VIA's, or Vial's vial.json) and a keymap saved from VIA or Vial.",
+      keymap.format.kind === "via-keymap"
+        ? "Add the board's VIA definition to see it."
+        : "Add the board's Vial vial.json to see it.",
     );
   }
   const importer = keymap.format.kind === "via-keymap" ? importVia : importVial;
@@ -260,13 +337,13 @@ function documentsOutcome(given: readonly Given[]): Made {
   const keymap = results.find(({ doc }) => doc.kind === "keymap");
   if (given.length !== 2 || layout === undefined || keymap === undefined) {
     const note =
-      given.length === 1
-        ? layout !== undefined
-          ? "Add the Keymap to see the board."
+      given.length !== 1
+        ? mismatched
+        : layout !== undefined
+          ? "Add its Keymap to see the board."
           : keymap !== undefined
-            ? "Add the Layout to see the board."
-            : "A board takes a Layout and a Keymap."
-        : "A board takes one Layout and one Keymap.";
+            ? "Add its Layout to see the board."
+            : "A board takes a Layout and a Keymap.";
     return { issues, documents: migrated, note };
   }
   const failed = { issues, documents: migrated };

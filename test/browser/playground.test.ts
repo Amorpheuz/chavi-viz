@@ -22,12 +22,12 @@ function mount(options?: PlaygroundOptions): HTMLElement {
   return root;
 }
 
-const paste = async (file: 1 | 2, text: string) => {
-  await userEvent.fill(page.getByLabelText(`File ${file}`, { exact: true }), text);
+const paste = async (box: "Layout" | "Keymap", text: string) => {
+  await userEvent.fill(page.getByLabelText(box, { exact: true }), text);
 };
 
-const pick = async (file: 1 | 2, picked: File) => {
-  await userEvent.upload(page.getByLabelText(`Pick file ${file}`), picked);
+const pick = async (box: "Layout" | "Keymap", picked: File) => {
+  await userEvent.upload(page.getByLabelText(`Or open a file for the ${box}`), picked);
 };
 
 afterEach(() => {
@@ -37,8 +37,8 @@ afterEach(() => {
 describe("a VIA board", () => {
   test("pasted as its definition and saved keymap shows the board and the imported JSON", async () => {
     const root = mount();
-    await paste(1, mnk65);
-    await paste(2, mnk65Saved);
+    await paste("Layout", mnk65);
+    await paste("Keymap", mnk65Saved);
 
     const board = root.querySelector(".chavi");
     expect(board).not.toBeNull();
@@ -49,25 +49,37 @@ describe("a VIA board", () => {
     expect(JSON.parse(json[1]!)).toMatchObject({ kind: "keymap", layout: "mnk65" });
   });
 
-  test("issues about an input point into the file the visitor gave", async () => {
+  test("alone, says which file to add", async () => {
     const root = mount();
-    await paste(1, mnk65Saved);
-    await paste(2, mnk65);
-    const row = [...root.querySelectorAll("tbody tr")].find((tr) =>
-      tr.textContent.includes("layout-options-defaulted"),
+    await paste("Layout", mnk65);
+    expect(root.querySelector("[role=status]")?.textContent).toBe(
+      "Add the keymap you saved from VIA or Vial to see the board.",
     );
-    expect(row?.textContent).toContain("File 2#/layouts/labels");
+    await paste("Keymap", "{ not json");
+    expect(root.querySelector("[role=status]")?.textContent).toBe(
+      "The Keymap can't be read: it isn't JSON.",
+    );
+  });
+
+  test("issues about an input point into the box it was given in", async () => {
+    const root = mount();
+    await paste("Layout", mnk65);
+    await paste("Keymap", mnk65Saved);
+    const issue = [...root.querySelectorAll(".chavi-playground-issues li")].find((item) =>
+      item.textContent.includes("layout-options-defaulted"),
+    );
+    expect(issue?.textContent).toContain("Layout#/layouts/labels");
   });
 
   test("of a split board is split by matrix row when asked", async () => {
     const root = mount();
-    await paste(1, dilemma);
-    await paste(2, dilemmaSaved);
+    await paste("Layout", dilemma);
+    await paste("Keymap", dilemmaSaved);
     const halves = () =>
       new Set([...root.querySelectorAll<HTMLElement>("[data-half]")].map((el) => el.dataset.half));
     expect(halves()).toEqual(new Set());
 
-    await userEvent.click(page.getByLabelText("Split an imported board into Halves by matrix row"));
+    await userEvent.click(page.getByLabelText("Split into left and right Halves"));
     expect(halves()).toEqual(new Set(["left", "right"]));
   });
 });
@@ -80,9 +92,9 @@ describe("the page", () => {
     mountPlayground(root);
     expect(root.querySelector("#sample")).not.toBeNull();
 
-    await paste(1, JSON.stringify(twin.layout));
+    await paste("Layout", JSON.stringify(twin.layout));
     expect(root.querySelector("#sample")).toBeNull();
-    await paste(1, "");
+    await paste("Layout", "");
     expect(root.querySelector("#sample")).not.toBeNull();
   });
 
@@ -94,8 +106,8 @@ describe("the page", () => {
     const stored = [localStorage.length, sessionStorage.length];
     try {
       mount();
-      await paste(1, mnk65);
-      await paste(2, mnk65Saved);
+      await paste("Layout", mnk65);
+      await paste("Keymap", mnk65Saved);
       await userEvent.click(page.getByRole("button", { name: "Download mnk65.layout.json" }));
 
       expect(fetch).not.toHaveBeenCalled();
@@ -116,8 +128,8 @@ describe("chavi documents", () => {
     document.head.append(theme);
     try {
       const root = mount({ theme });
-      await paste(1, JSON.stringify(twin.keymap));
-      await paste(2, JSON.stringify(twin.layout));
+      await paste("Layout", JSON.stringify(twin.keymap));
+      await paste("Keymap", JSON.stringify(twin.layout));
       // Ink sets the board's font stack, which starts with the UI face.
       const font = () => getComputedStyle(root.querySelector(".chavi")!).fontFamily;
       expect(font()).toMatch(/^system-ui/);
@@ -138,27 +150,29 @@ describe("chavi documents", () => {
 
   test("issues show their code and where they point, and stop the board", async () => {
     const root = mount();
-    await paste(1, JSON.stringify(twin.layout));
-    await paste(2, JSON.stringify({ ...twin.keymap, layout: "other" }));
+    await paste("Layout", JSON.stringify(twin.layout));
+    await paste("Keymap", JSON.stringify({ ...twin.keymap, layout: "other" }));
 
     expect(root.querySelector(".chavi")).toBeNull();
-    const row = [...root.querySelectorAll("tbody tr")].find((tr) =>
-      tr.textContent.includes("layout-mismatch"),
+    const issue = [...root.querySelectorAll(".chavi-playground-issues li")].find((item) =>
+      item.textContent.includes("layout-mismatch"),
     );
-    expect(row?.textContent).toContain("error");
-    expect(row?.textContent).toContain("File 2#/layout");
+    expect(issue?.textContent).toContain("Error");
+    expect(issue?.textContent).toContain("Keymap#/layout");
   });
 });
 
 describe("a Vial board", () => {
   test("picked as files, saved keymap first, is told apart by content", async () => {
     const root = mount();
-    await pick(1, new File([lumberjackSaved], "lumberjack.vil"));
-    await pick(2, new File([lumberjack], "vial.json"));
+    await pick("Layout", new File([lumberjackSaved], "lumberjack.vil"));
+    await pick("Keymap", new File([lumberjack], "vial.json"));
 
     await expect.poll(() => root.querySelector(".chavi")).not.toBeNull();
-    expect(root.textContent).toContain("A keymap saved from Vial");
-    expect(root.textContent).toContain("A board's VIA definition or Vial vial.json");
+    expect(root.textContent).toContain(
+      "Read as a keymap saved from Vial. That's fine: the boxes can be swapped.",
+    );
+    expect(root.textContent).toContain("Read as a VIA definition or Vial vial.json.");
     const names = [...root.querySelectorAll("h3")].map((heading) => heading.textContent);
     expect(names).toEqual(expect.arrayContaining(["lumberjack.layout.json"]));
   });
@@ -166,11 +180,11 @@ describe("a Vial board", () => {
   test("picking the same file again after clearing its text reads it again", async () => {
     mount();
     const vil = new File([lumberjackSaved], "lumberjack.vil");
-    const text = page.getByLabelText("File 1", { exact: true });
-    await pick(1, vil);
+    const text = page.getByLabelText("Layout", { exact: true });
+    await pick("Layout", vil);
     await expect.element(text).toHaveValue(lumberjackSaved);
     await userEvent.clear(text);
-    await pick(1, vil);
+    await pick("Layout", vil);
     await expect.element(text).toHaveValue(lumberjackSaved);
   });
 });
