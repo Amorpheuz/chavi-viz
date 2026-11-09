@@ -23,8 +23,15 @@ function mount(options?: PlaygroundOptions): HTMLElement {
   return root;
 }
 
+/**
+ * Pastes text into a box as a browser does: the whole text in one input
+ * event. userEvent.fill fires hundreds for a VIA definition in Chromium,
+ * each rebuilding both boards, which runs a test past its timeout.
+ */
 const paste = async (box: "Layout" | "Keymap", text: string) => {
-  await userEvent.fill(page.getByLabelText(box, { exact: true }), text);
+  const area = page.getByLabelText(box, { exact: true }).element() as HTMLTextAreaElement;
+  area.value = text;
+  area.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
 };
 
 const pick = async (box: "Layout" | "Keymap", picked: File) => {

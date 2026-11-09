@@ -137,11 +137,11 @@ export function mountPlayground(root: HTMLElement, options: PlaygroundOptions = 
     }
     update();
     boxes[layout.box].text.focus();
-    const into = `${boxNames[layout.box]} box`;
+    const layoutBox = `${boxNames[layout.box]} box`;
     numberedNote.textContent =
       keymap === undefined
-        ? `Numbered ${halfName(half)} in the ${into}. Correct any Line there.`
-        : `Numbered ${halfName(half)} in the ${into}, as a chavi Layout, and put its chavi Keymap in the ${boxNames[keymap.box]} box. Correct any Line there.`;
+        ? `Numbered ${halfName(half)} in the ${layoutBox}. Correct any Line there.`
+        : `Numbered ${halfName(half)} in the ${layoutBox}, as a chavi Layout, and put its chavi Keymap in the ${boxNames[keymap.box]} box. Correct any Line there.`;
   }
 }
 
@@ -231,7 +231,7 @@ function showReading(
       h(
         "p",
         {},
-        "How the Layout reads shows here once one Layout can be read without errors, with or without its Keymap.",
+        "How the Layout reads shows here once one Layout can be read without errors, with or without its Keymap. A VIA definition or Vial vial.json needs its saved keymap too.",
       ),
     );
     return;
@@ -250,7 +250,7 @@ function showReading(
       { class: `${prefix}-halves` },
       ...reading.halves.map(({ half, unsure, numbered }) => {
         const name = halfName(half);
-        const said = `${name[0]!.toUpperCase()}${name.slice(1)}`;
+        const capitalised = `${name[0]!.toUpperCase()}${name.slice(1)}`;
         const item = h(
           "li",
           {},
@@ -258,8 +258,8 @@ function showReading(
             "p",
             {},
             numbered === undefined
-              ? `${said} is read by the Lines its Keys name.`
-              : `${said} is read by where its Keys sit.`,
+              ? `${capitalised} is read by the Lines its Keys name.`
+              : `${capitalised} is read by where its Keys sit.`,
           ),
         );
         if (unsure.length > 0) {

@@ -174,6 +174,7 @@ export interface Reading {
 
 /** How one Half reads. */
 export interface ReadingHalf {
+  /** Which Half: left or right, or the whole of a one-piece Layout. */
   half: HalfName;
   /** The Keys `reading-order-unsure` names, by id, else `#index`, in reading order. */
   unsure: string[];
@@ -189,13 +190,17 @@ export interface ReadingHalf {
  * goes with it in the Keymap box, since both are new.
  */
 export interface Numbered {
+  /** The numbered Layout, as written, alone or in its pair, and its box. */
   layout: BoxText;
+  /** For an imported board, its Keymap and the box it goes in. */
   keymap?: BoxText;
 }
 
 /** A box and the text to put in it. */
 export interface BoxText {
+  /** The box to write. */
   box: Box;
+  /** Its new text, as the CLI prints a document. */
   text: string;
 }
 
@@ -357,12 +362,12 @@ function make(formats: Record<Box, Format>, options: PlayOptions): Made {
   // the board. The Keymap goes with the Layout, as the two must match. Both
   // replace the files the visitor gave, so each goes in the box named for it,
   // whichever box its file was in.
-  const imported = validate(result.layout);
+  const validated = validate(result.layout);
   return {
     html: board(result.layout, result.keymap),
-    ...(imported.ok && imported.value.kind === "layout"
+    ...(validated.ok && validated.value.kind === "layout"
       ? {
-          reading: readingOf(imported.value, { ...result.layout }, (numbered) => ({
+          reading: readingOf(validated.value, { ...result.layout }, (numbered) => ({
             layout: { box: "layout", text: asJson(numbered) },
             keymap: { box: "keymap", text: written.keymap.json },
           })),
@@ -404,21 +409,23 @@ const inInput =
 
 /** A Layout and a Keymap, or one document alone, which is only checked. */
 function documentsOutcome(given: readonly Given[]): Made {
-  const results = given.map((one) => ({ ...one, result: validate(one.doc) }));
+  const results = given.map((one) => ({
+    ...one,
+    result: validate(one.doc),
+    newest: migrate(one.doc),
+  }));
   const issues = results.flatMap(({ box, at, result }) =>
     result.issues.map(inFile(boxNames[box], at)),
   );
-  const migrated = given.flatMap(({ doc }) => {
-    const result = migrate(doc);
-    const kind = doc.kind === "keymap" ? "keymap" : "layout";
-    return result.ok ? [jsonFile(result.value, kind)] : [];
-  });
+  const migrated = results.flatMap(({ doc, newest }) =>
+    newest.ok ? [jsonFile(newest.value, doc.kind === "keymap" ? "keymap" : "layout")] : [],
+  );
 
   const layout = results.find(({ doc }) => doc.kind === "layout");
   const keymap = results.find(({ doc }) => doc.kind === "keymap");
   // A Layout reads without its Keymap, so it shows how it reads whatever the Keymap's state.
   const layouts = results.filter(({ doc }) => doc.kind === "layout").length;
-  const reading = layouts === 1 && layout !== undefined ? readingOfGiven(layout) : {};
+  const withReading = layouts === 1 && layout !== undefined ? readingOfGiven(layout) : {};
   if (given.length !== 2 || layout === undefined || keymap === undefined) {
     const note =
       given.length !== 1
@@ -428,9 +435,9 @@ function documentsOutcome(given: readonly Given[]): Made {
           : keymap !== undefined
             ? "Add its Layout to see the board."
             : "A board takes a Layout and a Keymap.";
-    return { ...reading, issues, documents: migrated, note };
+    return { ...withReading, issues, documents: migrated, note };
   }
-  const failed = { ...reading, issues, documents: migrated };
+  const failed = { ...withReading, issues, documents: migrated };
   if (
     !layout.result.ok ||
     layout.result.value.kind !== "layout" ||
@@ -448,7 +455,7 @@ function documentsOutcome(given: readonly Given[]): Made {
   if (issues.some(({ severity }) => severity === "error")) return failed;
   return {
     html: board(layout.result.value, keymap.result.value),
-    ...reading,
+    ...withReading,
     issues,
     documents: migrated,
   };
@@ -460,12 +467,14 @@ function documentsOutcome(given: readonly Given[]): Made {
  * version, which migrate can always reach once validate has, as the CLI does.
  */
 function readingOfGiven({
-  doc,
   box,
   pair,
   result,
-}: Given & { result: ReturnType<typeof validate> }): Pick<Made, "reading"> {
-  const newest = migrate(doc);
+  newest,
+}: Given & {
+  result: ReturnType<typeof validate>;
+  newest: ReturnType<typeof migrate>;
+}): Pick<Made, "reading"> {
   if (!result.ok || result.value.kind !== "layout" || !newest.ok) return {};
   return {
     reading: readingOf(result.value, newest.value, (numbered) => ({
@@ -477,42 +486,50 @@ function readingOfGiven({
 /**
  * How a valid Layout reads, Line by Line, as `chavi lines` prints it.
  * `asWritten` is the document as written that `layout` was read from, and
- * `into` says where a numbered copy of it goes.
+ * `writes` says where a numbered copy of it goes.
  */
 function readingOf(
   layout: Layout,
   asWritten: Record<string, unknown>,
-  into: (numbered: Record<string, unknown>) => Numbered,
+  writes: (numbered: Record<string, unknown>) => Numbered,
 ): Reading {
-  const halves = readLines(layout);
+  // Every Half is numbered, even one that names its Lines, which numbering
+  // leaves as they are: the labels show the Lines numbering writes, so the
+  // view and the button never disagree.
+  const halves = readLines(layout).map((half) => ({
+    ...half,
+    numbered: numberHalf(asWritten, half),
+  }));
   return {
     html: render(layout, linesKeymap(layout, halves), {
       id: "playground-reading",
       headingLevel: 3,
       legend: false,
     }),
-    halves: halves.map((half) => ({
-      half: half.half,
-      unsure: half.unsure.map((k) => layout.keys[k]!.id ?? `#${k}`),
-      ...(half.lines.some(({ line }) => line !== undefined)
-        ? {}
-        : { numbered: into(numberHalf(asWritten, half)) }),
+    halves: halves.map(({ half, lines, unsure, numbered }) => ({
+      half,
+      unsure: unsure.map((k) => layout.keys[k]!.id ?? `#${k}`),
+      ...(lines.some(({ line }) => line !== undefined) ? {} : { numbered: writes(numbered) }),
     })),
   };
 }
 
 /**
  * A Keymap of one Layer that labels each Key with the Line it is read in
- * and its place in its Half's reading order, as {@link Reading.html} says.
- * A Half geometry reads takes the Lines numbering would give it.
+ * and its place in its Half's reading order, as {@link Reading.html} says:
+ * the Line `numbered`, the Layout with the Half numbered, gives it.
  */
-function linesKeymap(layout: Layout, halves: readonly HalfLines[]): KeymapInput {
+function linesKeymap(
+  layout: Layout,
+  halves: readonly (HalfLines & { numbered: Record<string, unknown> })[],
+): KeymapInput {
   const bindings: BindingInput[] = layout.keys.map(() => ({ none: true }));
-  for (const { lines, unsure } of halves) {
+  for (const { lines, unsure, numbered } of halves) {
+    const numberedKeys = numbered.keys as { line: number }[];
     let place = 0;
-    lines.forEach(({ line, keys }, index) => {
-      const n = line ?? index;
+    lines.forEach(({ keys }, index) => {
       for (const k of keys) {
+        const n = numberedKeys[k]!.line;
         place += 1;
         const close = unsure.includes(k);
         bindings[k] = {
