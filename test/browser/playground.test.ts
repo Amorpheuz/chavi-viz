@@ -295,6 +295,30 @@ describe("the Reading order view", () => {
     expect(shown.keys.find((key) => key.half === "right")?.line).toBeTypeOf("number");
   });
 
+  test("puts a swapped import's documents in the boxes named for them", async () => {
+    const root = mount();
+    await paste("Layout", dilemmaSaved);
+    await paste("Keymap", dilemma);
+    await userEvent.click(page.getByLabelText("Split into left and right Halves"));
+
+    await userEvent.click(page.getByRole("button", { name: "Number the right Half" }));
+
+    const layout = JSON.parse(box("Layout").value) as {
+      kind: string;
+      keys: { half: string; line?: number }[];
+    };
+    expect(layout.kind).toBe("layout");
+    expect(
+      layout.keys.filter((key) => key.half === "right").every((key) => key.line !== undefined),
+    ).toBe(true);
+    expect(JSON.parse(box("Keymap").value)).toMatchObject({ kind: "keymap" });
+    expect(document.activeElement).toBe(box("Layout"));
+    expect(reading(root).section.querySelector("[role=status]")?.textContent).toBe(
+      "Numbered the right Half in the Layout box, as a chavi Layout, and put its chavi Keymap in the Keymap box. Correct any Line there.",
+    );
+    expect(root.textContent).not.toContain("can be swapped");
+  });
+
   test("numbers a chavi Layout in the box it is in, keeping what it says and the other box", async () => {
     mount();
     const keymap = JSON.stringify(twin.keymap);

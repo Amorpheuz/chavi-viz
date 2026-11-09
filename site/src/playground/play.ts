@@ -183,9 +183,10 @@ export interface ReadingHalf {
 
 /**
  * What numbering a Half writes: the Layout, every Key of the Half given the
- * Line it is read in now, as `chavi lines --number` writes it, into the box
- * it came from; and for an imported board, the Keymap that goes with it,
- * into the other box.
+ * Line it is read in now, as `chavi lines --number` writes it. A chavi
+ * Layout stays in the box it was given in, since the text is the visitor's.
+ * An imported board's Layout goes in the Layout box, with the Keymap that
+ * goes with it in the Keymap box, since both are new.
  */
 export interface Numbered {
   layout: BoxText;
@@ -353,15 +354,17 @@ function make(formats: Record<Box, Format>, options: PlayOptions): Made {
     keymap: jsonFile(result.keymap, "keymap"),
   };
   // Numbering writes the documents into the boxes, so the boxes keep making
-  // the board. The Keymap goes with the Layout, as the two must match.
+  // the board. The Keymap goes with the Layout, as the two must match. Both
+  // replace the files the visitor gave, so each goes in the box named for it,
+  // whichever box its file was in.
   const imported = validate(result.layout);
   return {
     html: board(result.layout, result.keymap),
     ...(imported.ok && imported.value.kind === "layout"
       ? {
           reading: readingOf(imported.value, { ...result.layout }, (numbered) => ({
-            layout: { box: definition.box, text: asJson(numbered) },
-            keymap: { box: keymap.box, text: written.keymap.json },
+            layout: { box: "layout", text: asJson(numbered) },
+            keymap: { box: "keymap", text: written.keymap.json },
           })),
         }
       : {}),
