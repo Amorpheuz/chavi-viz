@@ -5,13 +5,12 @@
 #   scripts/approve-release.sh <version> [--otp=<code>]
 set -eu
 
+. "$(dirname "$0")/plain-version.sh"
+
 usage='usage: scripts/approve-release.sh <version> [--otp=<code>]'
 version=${1:?$usage}
 shift
-if ! printf '%s\n' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
-  echo "'$version' is not a plain version (X.Y.Z)" >&2
-  exit 2
-fi
+require_plain_version "$version"
 
 serves() {
   [ "$(npm view "chavi-viz@$version" version --loglevel=error 2> /dev/null || true)" = "$version" ]

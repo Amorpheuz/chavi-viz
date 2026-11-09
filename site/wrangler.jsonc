@@ -7,4 +7,6 @@
     "directory": "./dist",
     "not_found_handling": "404-page",
   },
+  // `wrangler preview --json` refuses a config with no previews block.
+  "previews": {},
 }

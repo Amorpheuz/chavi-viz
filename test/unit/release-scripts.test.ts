@@ -44,7 +44,7 @@ esac
 
 let root: string;
 let work: string;
-let state: string;
+let npmState: string;
 let outputFile: string;
 let env: NodeJS.ProcessEnv;
 
@@ -62,11 +62,11 @@ function run(script: string, ...args: string[]) {
 }
 
 function npmServes(spec: string, version: string): void {
-  writeFileSync(path.join(state, "versions", spec), `${version}\n`);
+  writeFileSync(path.join(npmState, "versions", spec), `${version}\n`);
 }
 
 function npmCalls(): string[] {
-  const log = path.join(state, "log");
+  const log = path.join(npmState, "log");
   return existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
 }
 
@@ -78,10 +78,10 @@ function remoteDocsLive(): string | undefined {
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), "chavi-release-"));
   work = path.join(root, "work");
-  state = path.join(root, "npm");
+  npmState = path.join(root, "npm");
   outputFile = path.join(root, "github-output");
   const bin = path.join(root, "bin");
-  mkdirSync(path.join(state, "versions"), { recursive: true });
+  mkdirSync(path.join(npmState, "versions"), { recursive: true });
   mkdirSync(bin);
   mkdirSync(work);
   writeFileSync(path.join(bin, "npm"), stubNpm);
@@ -92,7 +92,7 @@ beforeEach(() => {
   env = {
     ...process.env,
     PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
-    NPM_STATE: state,
+    NPM_STATE: npmState,
     GITHUB_OUTPUT: outputFile,
     // Keeps the developer's git config, commit signing included, out of it.
     GIT_CONFIG_GLOBAL: path.join(root, "gitconfig"),
@@ -144,12 +144,22 @@ describe("sync-docs-live.sh", () => {
     expect(remoteDocsLive()).toBeUndefined();
   });
 
-  it("refuses a version whose tag does not exist on the remote", () => {
+  it("leaves docs-live alone without failing when npm's latest has no tag", () => {
     release("0.1.0");
     git("tag", "v0.2.0");
     npmServes("latest", "0.2.0");
 
     const result = run("sync-docs-live.sh");
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(remoteDocsLive()).toBeUndefined();
+  });
+
+  it("fails when an explicitly named version has no tag on the remote", () => {
+    release("0.1.0");
+    git("tag", "v0.2.0");
+
+    const result = run("sync-docs-live.sh", "0.2.0");
 
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("v0.2.0");
@@ -209,15 +219,15 @@ describe("sync-docs-live.sh", () => {
 });
 
 describe("approve-release.sh", () => {
-  const staged = (version: string) => [
+  const stagedEntries = (version: string) => [
     { id: "11111111-1111-4111-8111-111111111111", packageName: "other", version },
     { id: "22222222-2222-4222-8222-222222222222", packageName: "chavi-viz", version: "9.9.9" },
     { id: "33333333-3333-4333-8333-333333333333", packageName: "chavi-viz", version },
   ];
 
   function stage(version: string): void {
-    writeFileSync(path.join(state, "staged.json"), JSON.stringify(staged(version)));
-    writeFileSync(path.join(state, "approve-serves"), version);
+    writeFileSync(path.join(npmState, "staged.json"), JSON.stringify(stagedEntries(version)));
+    writeFileSync(path.join(npmState, "approve-serves"), version);
   }
 
   it("approves the staged version, then moves docs-live to its tag", () => {
@@ -255,7 +265,7 @@ describe("approve-release.sh", () => {
   it("leaves docs-live alone when npm never serves the approved version", () => {
     release("0.1.0");
     stage("0.1.0");
-    rmSync(path.join(state, "approve-serves"));
+    rmSync(path.join(npmState, "approve-serves"));
 
     const result = run("approve-release.sh", "0.1.0");
 
@@ -266,7 +276,7 @@ describe("approve-release.sh", () => {
 
   it("stops when nothing is staged for the version", () => {
     release("0.1.0");
-    writeFileSync(path.join(state, "staged.json"), "[]");
+    writeFileSync(path.join(npmState, "staged.json"), "[]");
 
     const result = run("approve-release.sh", "0.1.0");
 

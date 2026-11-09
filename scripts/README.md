@@ -53,4 +53,16 @@ scripts/approve-release.sh 0.1.0
 
 ## sync-docs-live.sh
 
-Fast-forwards `docs-live` to a release's tag, never forcing it. The tag must exist on the remote and be on `main`. With no argument the release is npm's `latest`, which is how the daily workflow calls it.
+Fast-forwards `docs-live` to a release's tag, never forcing it. The tag must exist on the remote and be on `main`. With no argument the release is npm's `latest`, which is how the daily workflow calls it, and a `latest` with no tag is left alone without failing:
+
+```sh
+scripts/sync-docs-live.sh [version]
+```
+
+## check-tarball.sh
+
+Runs `publint` and `attw` over a packed tarball. CI and the release build both call it:
+
+```sh
+scripts/check-tarball.sh chavi-viz-0.0.0.tgz
+```

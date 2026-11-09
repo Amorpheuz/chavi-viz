@@ -37,8 +37,7 @@ jobs:
       - run: node site/scripts/install-tarball.mjs packed/*.tgz
       - run: pnpm exec vp check
       - run: pnpm exec vp test
-      - run: pnpm exec publint --strict packed/*.tgz
-      - run: pnpm exec attw packed/*.tgz --profile esm-only --exclude-entrypoints ./base.css ./theme.css
+      - run: scripts/check-tarball.sh packed/*.tgz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tarball

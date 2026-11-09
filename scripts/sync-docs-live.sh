@@ -5,6 +5,8 @@
 #   scripts/sync-docs-live.sh [version]
 set -eu
 
+. "$(dirname "$0")/plain-version.sh"
+
 if [ $# -gt 0 ]; then
   version=$1
 elif ! version=$(npm view chavi-viz@latest version --loglevel=error 2>&1); then
@@ -17,17 +19,22 @@ elif ! version=$(npm view chavi-viz@latest version --loglevel=error 2>&1); then
   echo "$version" >&2
   exit 1
 fi
-# Only X.Y.Z: the releases here have no prereleases, and the value names a ref.
-if ! printf '%s\n' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
-  echo "'$version' is not a plain version (X.Y.Z)" >&2
-  exit 1
-fi
+require_plain_version "$version"
 
 # What the remote says, never a local tag of the same name.
 tag=refs/tags/v$version
-if ! git ls-remote --exit-code origin "$tag" > /dev/null; then
+found=0
+git ls-remote --exit-code origin "$tag" > /dev/null || found=$?
+if [ "$found" -eq 2 ]; then
+  # npm's latest can be untagged: the placeholder that claims the name is.
+  if [ $# -eq 0 ]; then
+    echo "npm's latest is $version, which has no tag: nothing to sync."
+    exit 0
+  fi
   echo "the remote has no tag v$version" >&2
   exit 1
+elif [ "$found" -ne 0 ]; then
+  exit "$found"
 fi
 git fetch --quiet origin "+$tag:$tag"
 commit=$(git rev-parse "$tag^{commit}")

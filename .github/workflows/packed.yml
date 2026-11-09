@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # This job doesn't use pnpm/setup, unlike the others: the suite
+      # This job doesn't use pnpm/setup: the suite
       # installs the tarball as a user would, so each row needs the npm its
       # Node ships with, and pnpm installs Node without npm. Deno also comes
       # from its GitHub releases here; its npm package lags them.
