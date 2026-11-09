@@ -3,6 +3,16 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
+  "customManagers": [
+    {
+      "description": "The docs jobs run wrangler through npx, pinned exactly in ci.yml.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+      "matchStrings": ["WRANGLER_VERSION: (?<currentValue>\\S+)"],
+      "depNameTemplate": "wrangler",
+      "datasourceTemplate": "npm"
+    }
+  ],
   "packageRules": [
     {
       "description": "Vite+ pins Vitest exactly, so the Playwright provider and the overrides move with it. Vitest publishes days before the Vite+ release that pins it, and each clears the release age on its own, so a weekly run usually finds both ready. If a PR arrives with only Vitest, CI fails until Renovate adds Vite+ to it.",

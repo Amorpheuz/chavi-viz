@@ -94,7 +94,10 @@ export default defineConfig({
     // fail the comparison. VIA's definitions are GPL copies kept as published,
     // so a reformat would be a change needing its own notice. The hard cases
     // keep one Key to a line, so each Key's geometry and Line read as one row.
+    // release-please writes the changelog in its own style, and the release
+    // build runs `vp check` on the commit that holds it.
     ignorePatterns: [
+      "CHANGELOG.md",
       "test/golden/*.html",
       "test/fixtures/via/*.json",
       "test/fixtures/hard-cases/*.json",
@@ -125,6 +128,7 @@ export default defineConfig({
           "src/cli/**",
           "scripts/**",
           "test/unit/cli.test.ts",
+          "test/unit/release-scripts.test.ts",
           "test/unit/theme-section.test.ts",
           "test/packed/**",
           "vite.config.ts",

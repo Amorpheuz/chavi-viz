@@ -1,0 +1,10 @@
+// The docs are static, so the Worker is assets alone, with no script and no
+// Astro adapter. CI puts the built site in ./dist before running wrangler.
+{
+  "name": "chavi-viz-docs",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+  },
+}
