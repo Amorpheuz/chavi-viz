@@ -5,10 +5,10 @@ import { test } from "node:test";
 const docs = new URL("../src/content/docs/recipes/", import.meta.url);
 const components = new URL("../src/components/recipes/", import.meta.url);
 
-// Each recipe page that shows a component. Add the Vue page and VueBoard.vue
-// here when it lands.
+// Each recipe page that shows a component.
 const recipes = [
   ["react.mdx", "ReactBoard.tsx"],
+  ["vue.mdx", "VueBoard.vue"],
   ["svelte.mdx", "SvelteBoard.svelte"],
 ];
 
