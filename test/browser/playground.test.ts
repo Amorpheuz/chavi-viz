@@ -2,6 +2,7 @@
 // pasted text or picked files, and the board, the issues and the JSON come out.
 import "../../src/base.css";
 
+import axe from "axe-core";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -22,8 +23,15 @@ function mount(options?: PlaygroundOptions): HTMLElement {
   return root;
 }
 
+/**
+ * Pastes text into a box as a browser does: the whole text in one input
+ * event. userEvent.fill fires hundreds for a VIA definition in Chromium,
+ * each rebuilding both boards, which runs a test past its timeout.
+ */
 const paste = async (box: "Layout" | "Keymap", text: string) => {
-  await userEvent.fill(page.getByLabelText(box, { exact: true }), text);
+  const area = page.getByLabelText(box, { exact: true }).element() as HTMLTextAreaElement;
+  area.value = text;
+  area.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
 };
 
 const pick = async (box: "Layout" | "Keymap", picked: File) => {
@@ -168,12 +176,196 @@ describe("chavi documents", () => {
     await paste("Layout", JSON.stringify(twin.layout));
     await paste("Keymap", JSON.stringify({ ...twin.keymap, layout: "other" }));
 
-    expect(root.querySelector(".chavi")).toBeNull();
+    // The Layout still shows how it reads, on a board of its own.
+    expect(root.querySelector("#playground")).toBeNull();
+    expect(root.querySelector("#playground-reading")).not.toBeNull();
     const issue = [...root.querySelectorAll(".chavi-playground-issues li")].find((item) =>
       item.textContent.includes("layout-mismatch"),
     );
     expect(issue?.textContent).toContain("Error");
     expect(issue?.textContent).toContain("Keymap#/layout");
+  });
+});
+
+describe("the Reading order view", () => {
+  /** The Reading order section, and in it the Layout drawn by how it reads. */
+  const reading = (root: HTMLElement) => {
+    const section = root.querySelector<HTMLElement>(
+      "section[aria-labelledby=chavi-playground-reading-order]",
+    )!;
+    return { section, board: section.querySelector(".chavi") };
+  };
+
+  /** Each Key's visible Label on the reading board, in reading order, with its shading. */
+  const keys = (board: Element) =>
+    [...board.querySelectorAll<HTMLElement>(".chavi-key")].map((key) => ({
+      label: key.querySelector(".chavi-tap > [aria-hidden]")?.textContent,
+      spoken: key.querySelector(".chavi-tap > .chavi-sr")?.textContent,
+      shaded: key.dataset.role === "alternate",
+    }));
+
+  const box = (name: "Layout" | "Keymap") =>
+    page.getByLabelText(name, { exact: true }).element() as HTMLTextAreaElement;
+
+  test("axe finds nothing in the view, beside the board, with Halves to number", async () => {
+    const root = mount();
+    await paste("Layout", dilemma);
+    await paste("Keymap", dilemmaSaved);
+    await userEvent.click(page.getByLabelText("Split into left and right Halves"));
+    expect(reading(root).board).not.toBeNull();
+
+    // The section alone, since the page's own styles, which size its buttons, aren't loaded here.
+    const results = await axe.run(reading(root).section, {
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
+      },
+    });
+    expect(
+      results.violations.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+      ),
+    ).toEqual([]);
+  });
+
+  test("numbers each Key of a Layout alone with its Line and place, shading every other Line", async () => {
+    const root = mount();
+    expect(reading(root).section.textContent).toContain(
+      "How the Layout reads shows here once one Layout can be read without errors",
+    );
+
+    await paste(
+      "Layout",
+      JSON.stringify({
+        kind: "layout",
+        version: 1,
+        id: "square",
+        keys: [
+          { x: 1, y: 1 },
+          { x: 0, y: 0 },
+          { x: 0, y: 1 },
+          { x: 1, y: 0 },
+        ],
+      }),
+    );
+    const { board } = reading(root);
+    expect(board).not.toBeNull();
+    expect(keys(board!)).toEqual([
+      { label: "L0·1", spoken: "Line 0, place 1", shaded: false },
+      { label: "L0·2", spoken: "Line 0, place 2", shaded: false },
+      { label: "L1·3", spoken: "Line 1, place 3", shaded: true },
+      { label: "L1·4", spoken: "Line 1, place 4", shaded: true },
+    ]);
+    // Its own ids, apart from the main board's.
+    expect(board!.id).toBe("playground-reading");
+  });
+
+  test("lists the Keys a Line would settle, and numbers a Half into the boxes", async () => {
+    const root = mount();
+    await paste("Layout", dilemma);
+    await paste("Keymap", dilemmaSaved);
+    await userEvent.click(page.getByLabelText("Split into left and right Halves"));
+
+    const { section } = reading(root);
+    const warned = section.querySelector(".chavi-playground-unsure");
+    expect(warned?.textContent).toContain("#8, #9");
+    expect(
+      keys(reading(root).board!).filter(({ label }) => label?.endsWith("?")).length,
+    ).toBeGreaterThan(0);
+
+    await userEvent.click(page.getByRole("button", { name: "Number the right Half" }));
+
+    const layout = JSON.parse(box("Layout").value) as {
+      kind: string;
+      keys: { half: string; line?: number }[];
+    };
+    expect(layout.kind).toBe("layout");
+    expect(
+      layout.keys.filter((key) => key.half === "right").every((key) => key.line !== undefined),
+    ).toBe(true);
+    expect(
+      layout.keys.filter((key) => key.half === "left").some((key) => key.line !== undefined),
+    ).toBe(false);
+    expect(JSON.parse(box("Keymap").value)).toMatchObject({ kind: "keymap" });
+
+    // The boxes now make the board, and the right Half reads by the Lines it names.
+    expect(root.querySelector("#playground")).not.toBeNull();
+    expect(page.getByRole("button", { name: "Number the right Half" }).query()).toBeNull();
+    expect(page.getByRole("button", { name: "Number the left Half" }).query()).not.toBeNull();
+    expect(section.textContent).toContain("The right Half is read by the Lines its Keys name.");
+    expect(document.activeElement).toBe(box("Layout"));
+    expect(section.querySelector("[role=status]")?.textContent).toBe(
+      "Numbered the right Half in the Layout box, as a chavi Layout, and put its chavi Keymap in the Keymap box. Correct any Line there.",
+    );
+    // The JSON shown is the numbered Layout.
+    const shown = JSON.parse(root.querySelector("pre")!.textContent) as typeof layout;
+    expect(shown.keys.find((key) => key.half === "right")?.line).toBeTypeOf("number");
+  });
+
+  test("puts a swapped import's documents in the boxes named for them", async () => {
+    const root = mount();
+    await paste("Layout", dilemmaSaved);
+    await paste("Keymap", dilemma);
+    await userEvent.click(page.getByLabelText("Split into left and right Halves"));
+
+    await userEvent.click(page.getByRole("button", { name: "Number the right Half" }));
+
+    const layout = JSON.parse(box("Layout").value) as {
+      kind: string;
+      keys: { half: string; line?: number }[];
+    };
+    expect(layout.kind).toBe("layout");
+    expect(
+      layout.keys.filter((key) => key.half === "right").every((key) => key.line !== undefined),
+    ).toBe(true);
+    expect(JSON.parse(box("Keymap").value)).toMatchObject({ kind: "keymap" });
+    expect(document.activeElement).toBe(box("Layout"));
+    expect(reading(root).section.querySelector("[role=status]")?.textContent).toBe(
+      "Numbered the right Half in the Layout box, as a chavi Layout, and put its chavi Keymap in the Keymap box. Correct any Line there.",
+    );
+    expect(root.textContent).not.toContain("can be swapped");
+  });
+
+  test("numbers a chavi Layout in the box it is in, keeping what it says and the other box", async () => {
+    mount();
+    const keymap = JSON.stringify(twin.keymap);
+    // Swapped, with a field chavi-viz doesn't know.
+    await paste("Layout", keymap);
+    await paste("Keymap", JSON.stringify({ ...twin.layout, note: "mine" }));
+
+    await userEvent.click(page.getByRole("button", { name: "Number the left Half" }));
+
+    expect(box("Layout").value).toBe(keymap);
+    const numbered = JSON.parse(box("Keymap").value) as {
+      note: string;
+      keys: { half: string; id: string; line?: number }[];
+    };
+    expect(numbered.note).toBe("mine");
+    expect(numbered.keys.map(({ id }) => id)).toEqual(twin.layout.keys.map(({ id }) => id));
+    expect(
+      numbered.keys.filter((key) => key.half === "left").every((key) => key.line !== undefined),
+    ).toBe(true);
+    expect(document.activeElement).toBe(box("Keymap"));
+    expect(
+      page.getByText("Numbered the left Half in the Keymap box. Correct any Line there.").query(),
+    ).not.toBeNull();
+  });
+
+  test("numbers a Layout and Keymap pasted together as one, keeping them together", async () => {
+    mount();
+    await paste("Layout", JSON.stringify({ layout: twin.layout, keymap: twin.keymap }));
+
+    await userEvent.click(page.getByRole("button", { name: "Number the right Half" }));
+
+    const pair = JSON.parse(box("Layout").value) as {
+      layout: { keys: { half: string; line?: number }[] };
+      keymap: unknown;
+    };
+    expect(pair.keymap).toEqual(twin.keymap);
+    expect(
+      pair.layout.keys.filter((key) => key.half === "right").every((key) => key.line !== undefined),
+    ).toBe(true);
+    expect(box("Keymap").value).toBe("");
   });
 });
 

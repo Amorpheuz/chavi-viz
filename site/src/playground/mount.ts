@@ -1,7 +1,9 @@
 // The playground's page: a Layout and a Keymap in, as pasted text or opened
 // files, and the board, the issues and the JSON out. Nothing leaves the
 // browser and nothing is kept: no request, no storage, nothing in the URL.
-import { boxNames, play, type Box, type Outcome } from "./play.ts";
+import type { HalfName } from "chavi-viz";
+
+import { boxNames, play, type Box, type Numbered, type Outcome } from "./play.ts";
 
 /** What the page hands the playground. */
 export interface PlaygroundOptions {
@@ -44,8 +46,14 @@ export function mountPlayground(root: HTMLElement, options: PlaygroundOptions = 
   const { theme } = options;
   const ink = h("input", { type: "checkbox", id: `${prefix}-ink` });
   ink.checked = theme?.disabled !== true;
+  // Marked on the root, so the page can shade the reading board's Lines when Ink doesn't.
+  const markInk = () => {
+    root.dataset.ink = theme && ink.checked ? "on" : "off";
+  };
+  markInk();
   ink.addEventListener("change", () => {
     if (theme) theme.disabled = !ink.checked;
+    markInk();
   });
   const split = h("input", {
     type: "checkbox",
@@ -56,6 +64,9 @@ export function mountPlayground(root: HTMLElement, options: PlaygroundOptions = 
 
   const status = h("p", { role: "status", class: `${prefix}-status` });
   const board = h("div", { class: "not-content" });
+  const reading = h("div", { class: `${prefix}-reading` });
+  // Says what numbering a Half did, since its button goes once it has.
+  const numberedNote = h("p", { role: "status" });
   const issues = h("div");
   const json = h("div", { class: `${prefix}-json` });
 
@@ -78,29 +89,33 @@ export function mountPlayground(root: HTMLElement, options: PlaygroundOptions = 
     ),
     status,
     section("Board", board),
+    section("Reading order", reading, numberedNote),
     section("Issues", issues),
     section("JSON", json),
   );
-  // What the board and the JSON show now. Each is redrawn only when it
-  // changes, so an edit that changes neither keeps the Layer the visitor
-  // chose, an open "Show the JSON" and a "Copied." where they are.
-  let shown: { board?: string; json?: string } = {};
+  // What the board, the reading view and the JSON show now. Each is redrawn
+  // only when it changes, so an edit that changes none keeps the Layer the
+  // visitor chose, an open "Show the JSON" and a "Copied." where they are.
+  let shown: { board?: string; reading?: string; json?: string } = {};
 
   update();
 
   function update(): void {
+    numberedNote.textContent = "";
     const outcome = play(
       { layout: boxes.layout.text.value, keymap: boxes.keymap.text.value },
       { split: split.checked },
     );
     const now = {
       board: outcome.state === "sample" ? "sample" : (outcome.html ?? ""),
+      reading: JSON.stringify(outcome.reading ?? null),
       json: JSON.stringify(outcome.documents),
     };
     if (now.board !== shown.board) {
       board.replaceChildren(...(outcome.state === "sample" ? sample : []));
       if (outcome.html !== undefined) board.innerHTML = outcome.html;
     }
+    if (now.reading !== shown.reading) showReading(reading, outcome, number);
     if (now.json !== shown.json) showDocuments(json, outcome);
     shown = now;
     // Written only when it changes, so a screen reader isn't told it again on every keystroke.
@@ -109,6 +124,24 @@ export function mountPlayground(root: HTMLElement, options: PlaygroundOptions = 
     boxes.layout.read.textContent = outcome.read.layout;
     boxes.keymap.read.textContent = outcome.read.keymap;
     showIssues(issues, outcome);
+  }
+
+  /**
+   * Writes a numbered Half into the boxes, so the boxes go on making the
+   * board and the next edit keeps the numbers, then takes the visitor to the
+   * box holding the Layout, whose Lines are theirs to correct.
+   */
+  function number(half: HalfName, { layout, keymap }: Numbered): void {
+    for (const { box, text } of keymap === undefined ? [layout] : [layout, keymap]) {
+      boxes[box].text.value = text;
+    }
+    update();
+    boxes[layout.box].text.focus();
+    const layoutBox = `${boxNames[layout.box]} box`;
+    numberedNote.textContent =
+      keymap === undefined
+        ? `Numbered ${halfName(half)} in the ${layoutBox}. Correct any Line there.`
+        : `Numbered ${halfName(half)} in the ${layoutBox}, as a chavi Layout, and put its chavi Keymap in the ${boxNames[keymap.box]} box. Correct any Line there.`;
   }
 }
 
@@ -176,9 +209,77 @@ function option(input: HTMLInputElement, label: string, hint?: HTMLElement): HTM
   );
 }
 
-function section(title: string, body: HTMLElement): HTMLElement {
-  const id = `${prefix}-${title.toLowerCase()}`;
-  return h("section", { "aria-labelledby": id }, h("h2", { id }, title), body);
+function section(title: string, ...body: HTMLElement[]): HTMLElement {
+  const id = `${prefix}-${title.toLowerCase().replaceAll(" ", "-")}`;
+  return h("section", { "aria-labelledby": id }, h("h2", { id }, title), ...body);
+}
+
+/** A Half as a sentence names it. */
+const halfName = (half: HalfName): string => (half === "whole" ? "the Layout" : `the ${half} Half`);
+
+/**
+ * The Layout drawn by how it reads, then each Half: how it is read, the
+ * Keys a Line would settle, and a button to number it.
+ */
+function showReading(
+  into: HTMLElement,
+  { reading }: Outcome,
+  number: (half: HalfName, numbered: Numbered) => void,
+): void {
+  if (reading === undefined) {
+    into.replaceChildren(
+      h(
+        "p",
+        {},
+        "How the Layout reads shows here once one Layout can be read without errors, with or without its Keymap. A VIA definition or Vial vial.json needs its saved keymap too.",
+      ),
+    );
+    return;
+  }
+  const board = h("div", { class: "not-content" });
+  board.innerHTML = reading.html;
+  into.replaceChildren(
+    h(
+      "p",
+      { class: `${prefix}-hint` },
+      "Each Key shows the Line it is read in and its place in its Half's reading order: L0·1 is the first Key read, in Line 0. Every other Line is shaded. A Key ending in ? is a close call, which a Line would settle.",
+    ),
+    board,
+    h(
+      "ul",
+      { class: `${prefix}-halves` },
+      ...reading.halves.map(({ half, unsure, numbered }) => {
+        const name = halfName(half);
+        const capitalised = `${name[0]!.toUpperCase()}${name.slice(1)}`;
+        const item = h(
+          "li",
+          {},
+          h(
+            "p",
+            {},
+            numbered === undefined
+              ? `${capitalised} is read by the Lines its Keys name.`
+              : `${capitalised} is read by where its Keys sit.`,
+          ),
+        );
+        if (unsure.length > 0) {
+          item.append(
+            h(
+              "p",
+              { class: `${prefix}-unsure` },
+              `Close calls, which a Line would settle: ${unsure.join(", ")}.`,
+            ),
+          );
+        }
+        if (numbered !== undefined) {
+          const button = h("button", { type: "button" }, `Number ${name}`);
+          button.addEventListener("click", () => number(half, numbered));
+          item.append(h("p", {}, button));
+        }
+        return item;
+      }),
+    ),
+  );
 }
 
 /** Each issue as its severity, code and location on one line, and its message under them. */
