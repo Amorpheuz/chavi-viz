@@ -5,8 +5,9 @@
   "internalChecksFilter": "strict",
   "packageRules": [
     {
-      "description": "Vite+ pins Vitest exactly, so the Playwright provider and the overrides move with it.",
+      "description": "Vite+ pins Vitest exactly, so the Playwright provider and the overrides move with it. Vitest publishes days before the Vite+ release that pins it, and each clears the release age on its own, so a weekly run usually finds both ready. If a PR arrives with only Vitest, CI fails until Renovate adds Vite+ to it.",
       "groupName": "Vite+ toolchain",
+      "schedule": ["before 6am on monday"],
       "matchPackageNames": [
         "vite-plus",
         "@voidzero-dev/vite-plus-core",
