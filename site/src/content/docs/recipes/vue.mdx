@@ -20,7 +20,7 @@ npm install chavi-viz
 ## The component
 
 ```vue title="VueBoard.vue"
-<script setup lang="ts">
+<script lang="ts">
 import { render, type KeymapInput, type LayoutInput } from "chavi-viz";
 import "chavi-viz/base.css";
 import "chavi-viz/theme.css";
@@ -34,12 +34,18 @@ const html = render(layout as LayoutInput, keymap as KeymapInput, {
 });
 </script>
 
+<script setup lang="ts">
+const board = html;
+</script>
+
 <template>
-  <div v-html="html" />
+  <div v-html="board" />
 </template>
 ```
 
 The two imports point at this site's example board. Point them at your own Layout and Keymap.
+
+`render` runs in a plain `<script>` block, and `<script setup>` only hands the string to the template. An Astro build doesn't stop for an error thrown inside `<script setup>`, so the page would come out with an empty board.
 
 `render` returns a string of HTML, so the component inserts it with `v-html`.
 `render` escapes every Label, so the string is safe to insert. `v-html` needs an element to fill, so the board sits in one `<div>`.
@@ -69,4 +75,4 @@ the [issue codes](/reference/issue-codes/) for what each code means.
 
 `render` needs no browser and no DOM. The page ships the board as HTML and CSS.
 The Layer tabs are radio buttons and labels, so they work with scripts turned
-off. Render the component on the server: in Astro with no `client:` directive, as this page does, or with `renderToString` from `vue/server-renderer`. It then renders once and sends no framework code to the browser.
+off. Render the component on the server: in Astro with no `client:` directive, as this page does, or with `renderToString` from `vue/server-renderer`, without hydrating it on the client. It then renders once and sends no framework code to the browser.

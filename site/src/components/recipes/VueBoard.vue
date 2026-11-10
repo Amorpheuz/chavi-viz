@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script lang="ts">
 import { render, type KeymapInput, type LayoutInput } from "chavi-viz";
 import "chavi-viz/base.css";
 import "chavi-viz/theme.css";
@@ -12,6 +12,10 @@ const html = render(layout as LayoutInput, keymap as KeymapInput, {
 });
 </script>
 
+<script setup lang="ts">
+const board = html;
+</script>
+
 <template>
-  <div v-html="html" />
+  <div v-html="board" />
 </template>
