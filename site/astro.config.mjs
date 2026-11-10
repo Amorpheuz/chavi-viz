@@ -1,6 +1,7 @@
 import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
 import svelte from "@astrojs/svelte";
+import vue from "@astrojs/vue";
 import { defineConfig } from "astro/config";
 import starlightLlmsTxt from "starlight-llms-txt";
 
@@ -32,7 +33,7 @@ export default defineConfig({
         { label: "Playground", slug: "playground" },
         {
           label: "Recipes",
-          items: ["recipes/react", "recipes/svelte", "recipes/html"],
+          items: ["recipes/react", "recipes/vue", "recipes/svelte", "recipes/html"],
         },
         { label: "Guides", items: ["guides/reading-order", "guides/coding-agents"] },
         {
@@ -53,6 +54,7 @@ export default defineConfig({
     }),
     react(),
     svelte(),
+    vue(),
     schemas(),
     markdownCopies(),
   ],

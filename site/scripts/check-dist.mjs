@@ -17,6 +17,7 @@ export const playgroundMarker = '<section class="chavi" id="sample"';
 /** The recipe pages, each with the id of the board it renders at build time. */
 export const recipes = [
   { slug: "react", id: "react-twin" },
+  { slug: "vue", id: "vue-twin" },
   { slug: "svelte", id: "svelte-twin" },
   { slug: "html", id: "html-twin" },
 ];
