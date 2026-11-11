@@ -1,0 +1,42 @@
+name: Sync docs-live
+
+# The backstop for a release approved without scripts/approve-release.sh.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      moved: ${{ steps.sync.outputs.moved }}
+    steps:
+      # Credentials stay: this job pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: sync
+        run: scripts/sync-docs-live.sh
+
+  # A push made with GITHUB_TOKEN starts no workflow, so the deploy is started
+  # by hand. This is the one permission the job above doesn't hold. If this job
+  # fails, later runs find docs-live already moved and won't retry it: re-run
+  # this job, or run CI on docs-live by hand.
+  deploy:
+    needs: sync
+    if: needs.sync.outputs.moved == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref docs-live
+        env:
+          GH_TOKEN: ${{ github.token }}

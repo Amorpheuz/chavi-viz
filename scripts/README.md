@@ -42,3 +42,31 @@ Installs a packed tarball into an empty folder, as a user would, and runs the pa
 ```sh
 scripts/packed-suite.sh chavi-viz-0.0.0.tgz node
 ```
+
+## approve-release.sh
+
+Approves a version CI has staged on npm, confirms npm serves it, then fast-forwards `docs-live` to its tag, which deploys the docs. npm asks for 2FA; pass `--otp=<code>` to give it up front. A version already approved on npmjs.com skips straight to moving `docs-live`:
+
+```sh
+scripts/approve-release.sh 0.1.0
+```
+
+## sync-docs-live.sh
+
+Fast-forwards `docs-live` to a release's tag, never forcing it. The tag must exist on the remote and be on `main`. With no argument the release is npm's `latest`, which is how the daily workflow calls it, and a `latest` with no tag is left alone without failing:
+
+```sh
+scripts/sync-docs-live.sh [version]
+```
+
+## plain-version.sh
+
+Not run on its own: `approve-release.sh` and `sync-docs-live.sh` source it to reject anything but an `X.Y.Z` version before it names a git ref or reaches npm.
+
+## check-tarball.sh
+
+Runs `publint` and `attw` over a packed tarball. CI and the release build both call it:
+
+```sh
+scripts/check-tarball.sh chavi-viz-0.0.0.tgz
+```
