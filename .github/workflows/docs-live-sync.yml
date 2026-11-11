@@ -26,7 +26,9 @@ jobs:
         run: scripts/sync-docs-live.sh
 
   # A push made with GITHUB_TOKEN starts no workflow, so the deploy is started
-  # by hand. This is the one permission the job above doesn't hold.
+  # by hand. This is the one permission the job above doesn't hold. If this job
+  # fails, later runs find docs-live already moved and won't retry it: re-run
+  # this job, or run CI on docs-live by hand.
   deploy:
     needs: sync
     if: needs.sync.outputs.moved == 'true'

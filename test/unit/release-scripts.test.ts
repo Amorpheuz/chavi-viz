@@ -1,6 +1,6 @@
 // The release scripts run as real processes against a real git remote. Only
 // npm is a stand-in, since the registry is the one thing a test can't own.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -11,17 +11,20 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import path from "node:path";
+import { delimiter, join } from "node:path";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 
 const scripts = fileURLToPath(new URL("../../scripts/", import.meta.url));
 
 // `versions/<spec>` holds what `npm view chavi-viz@<spec> version` prints, and
 // approving a staged version starts serving the one named in `approve-serves`.
+// Every call also prints `stderr`, when it exists, to stderr.
 const stubNpm = `#!/bin/sh
 echo "$*" >> "$NPM_STATE/log"
+if [ -f "$NPM_STATE/stderr" ]; then cat "$NPM_STATE/stderr" >&2; fi
 case "$1 $2" in
   "view chavi-viz@"*)
     spec=\${2#chavi-viz@}
@@ -57,16 +60,23 @@ function commit(message: string): string {
   return git("rev-parse", "HEAD");
 }
 
-function run(script: string, ...args: string[]) {
-  return spawnSync(path.join(scripts, script), args, { cwd: work, env, encoding: "utf8" });
+function release(version: string): string {
+  const sha = commit(`chore: release ${version}`);
+  git("tag", `v${version}`);
+  git("push", "origin", "main", `v${version}`);
+  return sha;
+}
+
+function run(script: string, ...args: string[]): SpawnSyncReturns<string> {
+  return spawnSync(join(scripts, script), args, { cwd: work, env, encoding: "utf8" });
 }
 
 function npmServes(spec: string, version: string): void {
-  writeFileSync(path.join(npmState, "versions", spec), `${version}\n`);
+  writeFileSync(join(npmState, "versions", spec), `${version}\n`);
 }
 
 function npmCalls(): string[] {
-  const log = path.join(npmState, "log");
+  const log = join(npmState, "log");
   return existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
 }
 
@@ -76,53 +86,46 @@ function remoteDocsLive(): string | undefined {
 }
 
 beforeEach(() => {
-  root = mkdtempSync(path.join(tmpdir(), "chavi-release-"));
-  work = path.join(root, "work");
-  npmState = path.join(root, "npm");
-  outputFile = path.join(root, "github-output");
-  const bin = path.join(root, "bin");
-  mkdirSync(path.join(npmState, "versions"), { recursive: true });
+  root = mkdtempSync(join(tmpdir(), "chavi-release-"));
+  work = join(root, "work");
+  npmState = join(root, "npm");
+  outputFile = join(root, "github-output");
+  const bin = join(root, "bin");
+  mkdirSync(join(npmState, "versions"), { recursive: true });
   mkdirSync(bin);
   mkdirSync(work);
-  writeFileSync(path.join(bin, "npm"), stubNpm);
+  writeFileSync(join(bin, "npm"), stubNpm);
   // Waiting for the registry is real time a test shouldn't spend.
-  writeFileSync(path.join(bin, "sleep"), "#!/bin/sh\n");
-  chmodSync(path.join(bin, "npm"), 0o755);
-  chmodSync(path.join(bin, "sleep"), 0o755);
+  writeFileSync(join(bin, "sleep"), "#!/bin/sh\n");
+  chmodSync(join(bin, "npm"), 0o755);
+  chmodSync(join(bin, "sleep"), 0o755);
   env = {
     ...process.env,
-    PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
+    PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
     NPM_STATE: npmState,
     GITHUB_OUTPUT: outputFile,
     // Keeps the developer's git config, commit signing included, out of it.
-    GIT_CONFIG_GLOBAL: path.join(root, "gitconfig"),
+    GIT_CONFIG_GLOBAL: join(root, "gitconfig"),
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_AUTHOR_NAME: "Test",
     GIT_AUTHOR_EMAIL: "test@example.com",
     GIT_COMMITTER_NAME: "Test",
     GIT_COMMITTER_EMAIL: "test@example.com",
   };
-  execFileSync("git", ["init", "--bare", "--initial-branch=main", path.join(root, "remote.git")], {
+  execFileSync("git", ["init", "--bare", "--initial-branch=main", join(root, "remote.git")], {
     env,
     stdio: "pipe",
   });
   git("init", "--initial-branch=main");
-  git("remote", "add", "origin", path.join(root, "remote.git"));
+  git("remote", "add", "origin", join(root, "remote.git"));
 });
 
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function release(version: string): string {
-  const sha = commit(`chore: release ${version}`);
-  git("tag", `v${version}`);
-  git("push", "origin", "main", `v${version}`);
-  return sha;
-}
-
 describe("sync-docs-live.sh", () => {
-  it("fast-forwards docs-live to the tag of npm's latest", () => {
+  test("fast-forwards docs-live to the tag of npm's latest", () => {
     const sha = release("0.1.0");
     npmServes("latest", "0.1.0");
 
@@ -133,7 +136,7 @@ describe("sync-docs-live.sh", () => {
     expect(readFileSync(outputFile, "utf8")).toContain("moved=true");
   });
 
-  it("leaves docs-live alone when npm's latest is not a plain version", () => {
+  test("leaves docs-live alone when npm's latest is not a plain version", () => {
     release("0.1.0");
     npmServes("latest", "0.1");
 
@@ -144,7 +147,7 @@ describe("sync-docs-live.sh", () => {
     expect(remoteDocsLive()).toBeUndefined();
   });
 
-  it("leaves docs-live alone without failing when npm's latest has no tag", () => {
+  test("leaves docs-live alone without failing when npm's latest has no tag", () => {
     release("0.1.0");
     git("tag", "v0.2.0");
     npmServes("latest", "0.2.0");
@@ -155,7 +158,7 @@ describe("sync-docs-live.sh", () => {
     expect(remoteDocsLive()).toBeUndefined();
   });
 
-  it("fails when an explicitly named version has no tag on the remote", () => {
+  test("fails when an explicitly named version has no tag on the remote", () => {
     release("0.1.0");
     git("tag", "v0.2.0");
 
@@ -166,7 +169,7 @@ describe("sync-docs-live.sh", () => {
     expect(remoteDocsLive()).toBeUndefined();
   });
 
-  it("refuses a tag whose commit is not on main", () => {
+  test("refuses a tag whose commit is not on main", () => {
     release("0.1.0");
     git("switch", "-c", "elsewhere");
     commit("chore: never merged");
@@ -181,7 +184,7 @@ describe("sync-docs-live.sh", () => {
     expect(remoteDocsLive()).toBeUndefined();
   });
 
-  it("reports no move when docs-live is already at the release", () => {
+  test("reports no move when docs-live is already at the release", () => {
     const sha = release("0.1.0");
     git("push", "origin", `${sha}:refs/heads/docs-live`);
     npmServes("latest", "0.1.0");
@@ -193,7 +196,7 @@ describe("sync-docs-live.sh", () => {
     expect(existsSync(outputFile)).toBe(false);
   });
 
-  it("will not overwrite a docs-live that has diverged", () => {
+  test("will not overwrite a docs-live that has diverged", () => {
     release("0.1.0");
     git("switch", "-c", "stray");
     const stray = commit("docs: pushed straight to docs-live");
@@ -208,7 +211,18 @@ describe("sync-docs-live.sh", () => {
     expect(remoteDocsLive()).toBe(stray);
   });
 
-  it("does nothing before the package exists on npm", () => {
+  test("reads the version from npm's output, not its warnings", () => {
+    const sha = release("0.1.0");
+    npmServes("latest", "0.1.0");
+    writeFileSync(join(npmState, "stderr"), "npm warn config something is deprecated\n");
+
+    const result = run("sync-docs-live.sh");
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(remoteDocsLive()).toBe(sha);
+  });
+
+  test("does nothing before the package exists on npm", () => {
     release("0.1.0");
 
     const result = run("sync-docs-live.sh");
@@ -226,11 +240,11 @@ describe("approve-release.sh", () => {
   ];
 
   function stage(version: string): void {
-    writeFileSync(path.join(npmState, "staged.json"), JSON.stringify(stagedEntries(version)));
-    writeFileSync(path.join(npmState, "approve-serves"), version);
+    writeFileSync(join(npmState, "staged.json"), JSON.stringify(stagedEntries(version)));
+    writeFileSync(join(npmState, "approve-serves"), version);
   }
 
-  it("approves the staged version, then moves docs-live to its tag", () => {
+  test("approves the staged version, then moves docs-live to its tag", () => {
     const sha = release("0.1.0");
     stage("0.1.0");
 
@@ -241,7 +255,7 @@ describe("approve-release.sh", () => {
     expect(remoteDocsLive()).toBe(sha);
   });
 
-  it("passes a one-time password on to npm", () => {
+  test("passes a one-time password on to npm", () => {
     release("0.1.0");
     stage("0.1.0");
 
@@ -251,7 +265,7 @@ describe("approve-release.sh", () => {
     expect(npmCalls()).toContain("stage approve 33333333-3333-4333-8333-333333333333 --otp=123456");
   });
 
-  it("moves docs-live without approving when npm already serves the version", () => {
+  test("moves docs-live without approving when npm already serves the version", () => {
     const sha = release("0.1.0");
     npmServes("0.1.0", "0.1.0");
 
@@ -262,10 +276,10 @@ describe("approve-release.sh", () => {
     expect(remoteDocsLive()).toBe(sha);
   });
 
-  it("leaves docs-live alone when npm never serves the approved version", () => {
+  test("leaves docs-live alone when npm never serves the approved version", () => {
     release("0.1.0");
     stage("0.1.0");
-    rmSync(path.join(npmState, "approve-serves"));
+    rmSync(join(npmState, "approve-serves"));
 
     const result = run("approve-release.sh", "0.1.0");
 
@@ -274,9 +288,9 @@ describe("approve-release.sh", () => {
     expect(remoteDocsLive()).toBeUndefined();
   });
 
-  it("stops when nothing is staged for the version", () => {
+  test("stops when nothing is staged for the version", () => {
     release("0.1.0");
-    writeFileSync(path.join(npmState, "staged.json"), "[]");
+    writeFileSync(join(npmState, "staged.json"), "[]");
 
     const result = run("approve-release.sh", "0.1.0");
 
@@ -286,7 +300,7 @@ describe("approve-release.sh", () => {
     expect(remoteDocsLive()).toBeUndefined();
   });
 
-  it("rejects anything but a plain version before asking npm", () => {
+  test("rejects anything but a plain version before asking npm", () => {
     const result = run("approve-release.sh", "latest");
 
     expect(result.status).not.toBe(0);

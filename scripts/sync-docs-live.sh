@@ -10,23 +10,27 @@ set -eu
 
 if [ $# -gt 0 ]; then
   version=$1
-elif ! version=$(npm view chavi-viz@latest version --loglevel=error 2>&1); then
-  case $version in
-    *E404*)
+else
+  # stderr kept apart, so a warning on success can't end up in the version.
+  npm_err=$(mktemp)
+  trap 'rm -f "$npm_err"' EXIT
+  if ! version=$(npm view chavi-viz@latest version --loglevel=error 2> "$npm_err"); then
+    if grep -q E404 "$npm_err"; then
       echo "chavi-viz is not on npm yet: nothing to sync."
       exit 0
-      ;;
-  esac
-  echo "$version" >&2
-  exit 1
+    fi
+    cat "$npm_err" >&2
+    exit 1
+  fi
 fi
 require_plain_version "$version"
 
 # What the remote says, never a local tag of the same name.
 tag=refs/tags/v$version
-found=0
-git ls-remote --exit-code origin "$tag" > /dev/null || found=$?
-if [ "$found" -eq 2 ]; then
+# 2 means the remote has no such tag; anything else non-zero is an error.
+tag_status=0
+git ls-remote --exit-code origin "$tag" > /dev/null || tag_status=$?
+if [ "$tag_status" -eq 2 ]; then
   # npm's latest can be untagged: the placeholder that claims the name is.
   if [ $# -eq 0 ]; then
     echo "npm's latest is $version, which has no tag: nothing to sync."
@@ -34,8 +38,8 @@ if [ "$found" -eq 2 ]; then
   fi
   echo "the remote has no tag v$version" >&2
   exit 1
-elif [ "$found" -ne 0 ]; then
-  exit "$found"
+elif [ "$tag_status" -ne 0 ]; then
+  exit "$tag_status"
 fi
 git fetch --quiet origin "+$tag:$tag"
 commit=$(git rev-parse "$tag^{commit}")

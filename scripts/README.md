@@ -59,6 +59,10 @@ Fast-forwards `docs-live` to a release's tag, never forcing it. The tag must exi
 scripts/sync-docs-live.sh [version]
 ```
 
+## plain-version.sh
+
+Not run on its own: `approve-release.sh` and `sync-docs-live.sh` source it to reject anything but an `X.Y.Z` version before it names a git ref or reaches npm.
+
 ## check-tarball.sh
 
 Runs `publint` and `attw` over a packed tarball. CI and the release build both call it:

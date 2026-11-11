@@ -118,13 +118,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      keep: ${{ steps.keep.outputs.keep }}
+      keep-dist: ${{ steps.keep-dist.outputs.keep-dist }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # On a PR, HEAD is GitHub's merge commit and HEAD^1 the base, which
-          # the keep step below diffs against.
+          # the keep-dist step below diffs against.
           fetch-depth: 2
       - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
         with:
@@ -140,7 +140,7 @@ jobs:
       # for a deploy, or for a preview of a PR that can change the site.
       # Previews stay off until DOCS_PREVIEWS is set: the Cloudflare token
       # may not be able to make them.
-      - id: keep
+      - id: keep-dist
         env:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PREVIEWS: ${{ vars.DOCS_PREVIEWS }}
@@ -155,8 +155,8 @@ jobs:
               pnpm-workspace.yaml vite.config.ts test/fixtures CHANGELOG.md .github/workflows/ci.yml; then
             keep=true
           fi
-          echo "keep=$keep" >> "$GITHUB_OUTPUT"
-      - if: steps.keep.outputs.keep == 'true'
+          echo "keep-dist=$keep" >> "$GITHUB_OUTPUT"
+      - if: steps.keep-dist.outputs.keep-dist == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs-dist
@@ -168,7 +168,7 @@ jobs:
   # an exactly pinned wrangler.
   docs-deploy:
     needs: site
-    if: github.ref == 'refs/heads/docs-live' && needs.site.outputs.keep == 'true'
+    if: github.ref == 'refs/heads/docs-live' && needs.site.outputs.keep-dist == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: docs
@@ -198,7 +198,7 @@ jobs:
   # same token also sits in a docs-preview environment.
   docs-preview:
     needs: site
-    if: github.event_name == 'pull_request' && needs.site.outputs.keep == 'true'
+    if: github.event_name == 'pull_request' && needs.site.outputs.keep-dist == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: docs-preview
