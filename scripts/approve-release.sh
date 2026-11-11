@@ -5,6 +5,7 @@
 #   scripts/approve-release.sh <version> [--otp=<code>]
 set -eu
 
+# shellcheck source=SCRIPTDIR/plain-version.sh
 . "$(dirname "$0")/plain-version.sh"
 
 usage='usage: scripts/approve-release.sh <version> [--otp=<code>]'
@@ -23,6 +24,7 @@ if serves; then
 else
   staged=$(npm stage list chavi-viz --json)
   # `npm stage list` takes no version, so the match is made here.
+  # shellcheck disable=SC2016 # the quoted text is JavaScript, not shell
   id=$(STAGED=$staged VERSION=$version node -e '
     const found = JSON.parse(process.env.STAGED).filter(
       (item) => item.packageName === "chavi-viz" && item.version === process.env.VERSION,

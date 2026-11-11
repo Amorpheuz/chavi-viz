@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Sourced by the release scripts. Only X.Y.Z passes: the releases here have no
 # prereleases, and the value goes on to name a git ref.
 require_plain_version() {

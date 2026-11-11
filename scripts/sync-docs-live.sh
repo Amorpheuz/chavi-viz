@@ -5,6 +5,7 @@
 #   scripts/sync-docs-live.sh [version]
 set -eu
 
+# shellcheck source=SCRIPTDIR/plain-version.sh
 . "$(dirname "$0")/plain-version.sh"
 
 if [ $# -gt 0 ]; then
