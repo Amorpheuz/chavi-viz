@@ -1,9 +1,8 @@
 name: Release checks
 
-# The release checklist's checks that need an OS other than Linux. Nobody
-# working on this has a Mac, so a macOS runner stands in for one. macOS
-# minutes count ten times against a private repo's quota, so this runs only
-# when started by hand, before a minor release.
+# Checks before a minor release that need an OS other than Linux, on a
+# macOS runner. macOS minutes count ten times against a private repo's quota,
+# so this runs only when started by hand.
 on:
   workflow_dispatch:
 
@@ -26,13 +25,12 @@ jobs:
         with:
           require-lockfile: true
       - run: pnpm exec playwright install chromium firefox webkit
-      # The symbol Labels in the Ink stack, measured in each browser. The
-      # measurements are in this step's log.
+      # The symbol Labels in Ink's font stack, measured in each browser.
       - run: pnpm exec vp test --project browser test/browser/symbols.test.ts
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: symbol-screenshots
-          path: .vitest/symbol-screenshots/
+          name: symbols
+          path: .vitest/symbols/
           if-no-files-found: error
           retention-days: 3
