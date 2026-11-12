@@ -1,8 +1,9 @@
 name: Release PR
 
+# Started by hand: once to open or refresh the Release PR, and again after
+# merging it, which tags the release and opens the next PR.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -12,10 +13,15 @@ concurrency:
 
 jobs:
   release-please:
+    # A run from another branch would use that branch's copy of this file but
+    # still release from main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # issues: write is for the autorelease labels.
     permissions:
       contents: write
+      issues: write
       pull-requests: write
     outputs:
       released: ${{ steps.release.outputs.release_created }}
