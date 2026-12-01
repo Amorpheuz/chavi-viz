@@ -225,7 +225,7 @@ importers:
         version: 0.3.25
       vite-plus:
         specifier: 'catalog:'
-        version: 1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1)
+        version: 1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1)
 
   site:
     dependencies:
@@ -237,7 +237,7 @@ importers:
         version: 0.43.1(astro@7.4.5(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(supports-color@7.2.0)(typescript@6.0.3)
       '@astrojs/svelte':
         specifier: 9.1.2
-        version: 9.1.2(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(astro@7.4.5(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1)
+        version: 9.1.2(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(astro@7.4.5(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1)
       '@astrojs/vue':
         specifier: 7.1.2
         version: 7.1.2(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(astro@7.4.5(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(publint@0.3.25)(supports-color@7.2.0)(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))(yaml@2.9.1)
@@ -254,8 +254,8 @@ importers:
         specifier: 0.12.0
         version: 0.12.0(@astrojs/markdown-satteri@0.4.6)(@astrojs/starlight@0.43.1(astro@7.4.5(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(supports-color@7.2.0)(typescript@6.0.3))(astro@7.4.5(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(supports-color@7.2.0)
       svelte:
-        specifier: 5.57.3
-        version: 5.57.3
+        specifier: 5.59.1
+        version: 5.59.1
       vue:
         specifier: 3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2269,8 +2269,8 @@ packages:
   esm-env@1.2.2:
     resolution: {integrity: sha512-Epxrv+Nr/CaL4ZcFGPJIYLWFom+YeV1DqMLHJoEd9SYRxNbaFruBwfEX/kkHUJf55j2+TUbmDcmuilbP1TmXHA==}
 
-  esrap@2.4.0:
-    resolution: {integrity: sha512-CQPcneEHw/czj32uwQC52nYnax8H4SXt25FCM+LIwGZ49cMIxpOj3bP8wmzcI+Z0HIy5KkClaPhRLfCySzwHPA==}
+  esrap@2.4.2:
+    resolution: {integrity: sha512-WpVZsWnSheHBy+fGrO/0duwnbe6ODZH1QyBbjupreSCJGojaBWRncrq+HVeIJ8eHQjEwSJg9hC4yPJyNVOrpqg==}
     peerDependencies:
       '@typescript-eslint/types': ^8.2.0
     peerDependenciesMeta:
@@ -3214,8 +3214,8 @@ packages:
       svelte: ^3.55 || ^4.0.0-next.0 || ^4.0 || ^5.0.0-next.0
       typescript: ^4.9.4 || ^5.0.0 || ^6.0.0
 
-  svelte@5.57.3:
-    resolution: {integrity: sha512-5mAftM3SoDV9X0zdF386F9p2pv8iKOwi/KfBS1XnBAkVCKFzVOLHUoa8iGWAt4buoicLmyWVRpuuD5wplXOQsg==}
+  svelte@5.59.1:
+    resolution: {integrity: sha512-ADG20W/jYSQut/79AavRRfbXQYebFKMVWT/xAbjVVZfZA4XzIoFfcpanEfYTyN+uWQUaPP+nstFx4qVKwEVnQQ==}
     engines: {node: '>=18'}
 
   svgo@4.1.0:
@@ -3969,12 +3969,12 @@ snapshots:
       - supports-color
       - typescript
 
-  '@astrojs/svelte@9.1.2(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(astro@7.4.5(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1)':
+  '@astrojs/svelte@9.1.2(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(astro@7.4.5(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1)':
     dependencies:
-      '@sveltejs/vite-plugin-svelte': 7.3.1(@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(svelte@5.57.3)
+      '@sveltejs/vite-plugin-svelte': 7.3.1(@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(svelte@5.59.1)
       astro: 7.4.5(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1)
-      svelte: 5.57.3
-      svelte2tsx: 0.7.62(svelte@5.57.3)(typescript@6.0.3)
+      svelte: 5.59.1
+      svelte2tsx: 0.7.62(svelte@5.59.1)(typescript@6.0.3)
       typescript: 6.0.3
       vite: '@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1)'
       vitefu: 1.1.3(@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))
@@ -4791,12 +4791,12 @@ snapshots:
     dependencies:
       acorn: 8.19.0
 
-  '@sveltejs/vite-plugin-svelte@7.3.1(@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(svelte@5.57.3)':
+  '@sveltejs/vite-plugin-svelte@7.3.1(@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(svelte@5.59.1)':
     dependencies:
       deepmerge: 4.3.1
       magic-string: 1.4.3
       obug: 2.2.1
-      svelte: 5.57.3
+      svelte: 5.59.1
       vite: '@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1)'
       vitefu: 1.1.3(@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))
 
@@ -5702,7 +5702,7 @@ snapshots:
 
   esm-env@1.2.2: {}
 
-  esrap@2.4.0:
+  esrap@2.4.2:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
@@ -6508,7 +6508,7 @@ snapshots:
       powershell-utils: 0.2.1
       wsl-utils: 1.0.1
 
-  oxfmt@0.76.0(@astrojs/compiler-rs@0.5.2)(svelte@5.57.3)(vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1)):
+  oxfmt@0.76.0(@astrojs/compiler-rs@0.5.2)(svelte@5.59.1)(vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1)):
     dependencies:
       tinypool: 2.2.0
     optionalDependencies:
@@ -6532,8 +6532,8 @@ snapshots:
       '@oxfmt/binding-win32-arm64-msvc': 0.76.0
       '@oxfmt/binding-win32-ia32-msvc': 0.76.0
       '@oxfmt/binding-win32-x64-msvc': 0.76.0
-      svelte: 5.57.3
-      vite-plus: 1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1)
+      svelte: 5.59.1
+      vite-plus: 1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1)
 
   oxlint-tsgolint@7.0.2005:
     optionalDependencies:
@@ -6544,7 +6544,7 @@ snapshots:
       '@oxlint-tsgolint/win32-arm64': 7.0.2005
       '@oxlint-tsgolint/win32-x64': 7.0.2005
 
-  oxlint@1.91.0(oxlint-tsgolint@7.0.2005)(vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1)):
+  oxlint@1.91.0(oxlint-tsgolint@7.0.2005)(vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1)):
     optionalDependencies:
       '@oxlint/binding-android-arm-eabi': 1.91.0
       '@oxlint/binding-android-arm64': 1.91.0
@@ -6566,7 +6566,7 @@ snapshots:
       '@oxlint/binding-win32-ia32-msvc': 1.91.0
       '@oxlint/binding-win32-x64-msvc': 1.91.0
       oxlint-tsgolint: 7.0.2005
-      vite-plus: 1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1)
+      vite-plus: 1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1)
 
   p-limit@7.3.3:
     dependencies:
@@ -6963,14 +6963,14 @@ snapshots:
       has-flag: 4.0.0
       supports-color: 7.2.0
 
-  svelte2tsx@0.7.62(svelte@5.57.3)(typescript@6.0.3):
+  svelte2tsx@0.7.62(svelte@5.59.1)(typescript@6.0.3):
     dependencies:
       dedent-js: 1.0.1
       scule: 1.3.0
-      svelte: 5.57.3
+      svelte: 5.59.1
       typescript: 6.0.3
 
-  svelte@5.57.3:
+  svelte@5.59.1:
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -6982,7 +6982,7 @@ snapshots:
       clsx: 2.1.1
       devalue: 5.9.4
       esm-env: 1.2.2
-      esrap: 2.4.0
+      esrap: 2.4.2
       is-reference: 3.0.3
       locate-character: 3.0.0
       magic-string: 0.30.21
@@ -7208,7 +7208,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1):
+  vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1):
     dependencies:
       '@oxc-project/runtime': 0.157.0
       '@oxc-project/types': 0.157.0
@@ -7220,8 +7220,8 @@ snapshots:
       '@vitest/snapshot': 5.1.0
       '@vitest/spy': 5.1.0
       '@vitest/utils': 5.1.0
-      oxfmt: 0.76.0(@astrojs/compiler-rs@0.5.2)(svelte@5.57.3)(vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1))
-      oxlint: 1.91.0(oxlint-tsgolint@7.0.2005)(vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1))
+      oxfmt: 0.76.0(@astrojs/compiler-rs@0.5.2)(svelte@5.59.1)(vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1))
+      oxlint: 1.91.0(oxlint-tsgolint@7.0.2005)(vite-plus@1.5.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(@volar/typescript@2.4.30(typescript@6.0.3))(playwright@1.64.1)(publint@0.3.25)(svelte@5.59.1)(typescript@6.0.3)(yaml@2.9.1))
       oxlint-tsgolint: 7.0.2005
       vite: '@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1)'
       vitest: 5.1.0(@types/node@22.20.5)(@vitest/browser-playwright@5.1.0)(@vitest/browser-preview@5.1.0)(@vitest/ui@5.1.0)(@voidzero-dev/vite-plus-core@1.5.0(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))
