@@ -153,14 +153,16 @@ describe("chavi documents", () => {
       const root = mount({ theme });
       await paste("Layout", JSON.stringify(twin.keymap));
       await paste("Keymap", JSON.stringify(twin.layout));
-      // Ink sets the board's font stack, which starts with the UI face.
+      // Ink sets the board's font stack, which starts with its media-symbol
+      // face, then the UI face. Firefox quotes the face's name.
       const font = () => getComputedStyle(root.querySelector(".chavi")!).fontFamily;
-      expect(font()).toMatch(/^system-ui/);
+      const ink = /^"?chavi-media"?, system-ui/;
+      expect(font()).toMatch(ink);
 
       await userEvent.click(page.getByLabelText("Ink theme"));
-      expect(font()).not.toMatch(/^system-ui/);
+      expect(font()).not.toMatch(ink);
       await userEvent.click(page.getByLabelText("Ink theme"));
-      expect(font()).toMatch(/^system-ui/);
+      expect(font()).toMatch(ink);
     } finally {
       theme.remove();
     }
