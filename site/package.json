@@ -12,19 +12,19 @@
   },
   "dependencies": {
     "@astrojs/react": "7.1.9",
-    "@astrojs/starlight": "0.43.1",
+    "@astrojs/starlight": "0.43.2",
     "@astrojs/svelte": "9.1.6",
     "@astrojs/vue": "7.1.6",
     "astro": "7.4.13",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "starlight-llms-txt": "0.12.0",
-    "svelte": "5.59.1",
+    "svelte": "5.59.2",
     "vue": "3.5.46"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "@types/react": "19.3.2",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "typescript": "6.0.3"
   }
