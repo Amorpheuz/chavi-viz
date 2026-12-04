@@ -771,10 +771,10 @@ describe("Layer links", () => {
 });
 
 describe("the font", () => {
-  test("is the platform's UI face, then the symbol faces each OS ships", () => {
+  test("is four media symbols enlarged, the platform's UI face, then the symbol faces each OS ships", () => {
     const board = mount(render(numpad.layout, numpad.keymap));
     expect(getComputedStyle(board).fontFamily.replaceAll('"', "")).toBe(
-      "system-ui, Segoe UI Symbol, Apple Symbols, Noto Sans Symbols 2, Noto Sans Math, DejaVu Sans, sans-serif",
+      "chavi-media, system-ui, Segoe UI Symbol, Apple Symbols, Noto Sans Symbols 2, Noto Sans Math, DejaVu Sans, sans-serif",
     );
   });
 

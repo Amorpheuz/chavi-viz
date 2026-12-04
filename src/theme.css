@@ -12,8 +12,9 @@
  *                     Canvas sets it, or Labels on solid ink draw in the wrong
  *                     ground.
  *   --chavi-line      the ink of Key and tab edges (55% of the page's ink)
- *   --chavi-font      the font stack (the platform's UI face, then the symbol
- *                     faces each OS ships)
+ *   --chavi-font      the font stack (four media symbols enlarged, the
+ *                     platform's UI face, then the symbol faces each OS
+ *                     ships)
  *   --chavi-on        the ink of a Key's Labels (the page's ink); Role slot 2
  *                     sets it to --chavi-paper
  * and base.css's --chavi-gap (0.25rem here) and --chavi-split-gap (1.5rem).
@@ -29,9 +30,23 @@
   --chavi-line: color-mix(in srgb, currentColor 55%, transparent);
 }
 
+/*
+ * macOS draws ⏭ ⏮ ⏯ ⏹ from STIX Two Math, at 0.7 of a capital's height. This
+ * face takes only those four from that font, a quarter larger, and ships no
+ * file. Where the font is missing, as on Windows, the face draws nothing and
+ * the stack goes on as before.
+ */
+@font-face {
+  font-family: "chavi-media";
+  src: local("STIX Two Math Regular"), local("STIXTwoMath-Regular");
+  unicode-range: U+23ED-23EF, U+23F9;
+  size-adjust: 125%;
+}
+
 .chavi {
   font-family: var(
     --chavi-font,
+    "chavi-media",
     system-ui,
     "Segoe UI Symbol",
     "Apple Symbols",

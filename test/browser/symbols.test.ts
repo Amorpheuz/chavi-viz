@@ -77,8 +77,9 @@ describe.runIf(server.platform === "darwin" || server.platform === "win32")(
 
     test(`each measures at least ${minShare} of a letter by canvas, in the Label's font stack`, async () => {
       document.body.innerHTML = `<main style="padding: 24px; font: 16px system-ui">${render(layout, keymap)}</main>`;
-      await document.fonts.ready;
       const fontFamily = getComputedStyle(document.querySelector(".chavi-tap")!).fontFamily;
+      // A face over a few characters loads only once text needs it.
+      await document.fonts.load(`16px ${fontFamily}`, symbols.join(""));
       const letter = inkBox(fontFamily, "E");
       const boxes = symbols.map((symbol) => ({ symbol, ...inkBox(fontFamily, symbol) }));
       const shares = Object.fromEntries(
