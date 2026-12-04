@@ -8,18 +8,18 @@ import { commands, page, server, userEvent } from "vite-plus/test/browser";
 
 import baseCss from "../../src/base.css?raw";
 import themeCss from "../../src/theme.css?raw";
-import { render, type BindingInput, type KeymapInput, type LayoutInput } from "../../src/index.ts";
+import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { iso, numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
+import { enterIn, isoWithEnterIn, keyIn, mount as mountIn, row, swatchIn } from "./boards.ts";
+import { channels, underForcedColours } from "./colours.ts";
 import { nextFrames } from "./frames.ts";
 import { box, expectTurnedKeysAt, numbered, onBoard, turned, type WrittenKey } from "./geometry.ts";
 
 /** The page's ink in these tests: the theme draws only with it. */
 const INK = "rgb(20, 30, 40)";
 
-function mount(html: string, style = ""): HTMLElement {
-  document.body.innerHTML = `<main style="color: ${INK}; ${style}">${html}</main>`;
-  return document.body.querySelector(".chavi")!;
-}
+/** Mounts `html` in the test's ink. */
+const mount = (html: string, style = "") => mountIn(html, `color: ${INK}; ${style}`);
 
 /** A colour as this browser serialises it, to find inside a gradient. */
 function serialised(color: string): string {
@@ -39,11 +39,9 @@ function serialised(color: string): string {
  * same colour.
  */
 function value(color: string): string {
-  const n = (color.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
-  const [r = 0, g = 0, b = 0, a = 1] = n;
-  const scale = color.startsWith("color(srgb") ? 255 : 1;
+  const [r, g, b, a] = channels(color);
   if (a === 0) return "transparent";
-  return [r, g, b].map((c) => Math.round(c * scale)).join(", ") + ` / ${a.toFixed(2)}`;
+  return [r, g, b].map((c) => Math.round(c)).join(", ") + ` / ${a.toFixed(2)}`;
 }
 
 /** A colour as this browser computes it, by value. */
@@ -73,35 +71,8 @@ afterEach(() => {
   document.documentElement.style.fontSize = "";
 });
 
-/** A row of `n` 1u Keys, A, B, C…, with a Keymap whose bindings `bind` writes. */
-function row(
-  n: number,
-  bind: (label: string, i: number) => BindingInput,
-  roles: number,
-): [LayoutInput, KeymapInput] {
-  const keys = Array.from({ length: n }, (_, x) => ({ x, y: 0 }));
-  return [
-    { kind: "layout", version: 1, id: "row", keys },
-    {
-      kind: "keymap",
-      version: 1,
-      id: "row-main",
-      layout: "row",
-      roles: Array.from({ length: roles }, (_, i) => ({ id: `r${i + 1}`, label: `Role ${i + 1}` })),
-      layers: [{ id: "base", bindings: keys.map((_, i) => bind(String.fromCharCode(65 + i), i)) }],
-    },
-  ];
-}
-
 /** Eight Roles, so slots 1 to 8, on Keys A to H; Key I has none. */
 const slotted = () => row(9, (tap, i) => (i < 8 ? { tap, role: `r${i + 1}` } : tap), 8);
-
-const keyIn = (board: Element, slot: number | null) =>
-  board.querySelector<HTMLElement>(
-    slot === null ? ".chavi-key:not([data-role-slot])" : `.chavi-key[data-role-slot="${slot}"]`,
-  )!;
-const swatchIn = (board: Element, slot: number) =>
-  board.querySelector<HTMLElement>(`.chavi-legend-item[data-role-slot="${slot}"] > .chavi-swatch`)!;
 
 /**
  * A Key's edge as drawn. Ink draws it on the Key's `::after`, which takes no
@@ -347,25 +318,6 @@ describe("Role slots", () => {
     }
   });
 });
-
-/** The ISO block, its Enter given slot `slot` of seven Roles. */
-function isoWithEnterIn(slot: number | null): [LayoutInput, KeymapInput] {
-  const layer = iso.keymap.layers[0]!;
-  const bindings = (layer.bindings as string[]).map((tap) =>
-    tap === "Enter" && slot !== null ? { tap, role: `r${slot}` } : tap,
-  );
-  return [
-    iso.layout,
-    {
-      ...iso.keymap,
-      roles: Array.from({ length: 7 }, (_, i) => ({ id: `r${i + 1}`, label: `Role ${i + 1}` })),
-      layers: [{ ...layer, bindings }],
-    },
-  ];
-}
-
-const enterIn = (board: Element) =>
-  board.querySelector<HTMLElement>('.chavi-key[data-shape="two-rectangles"]')!;
 
 /** The box that holds both of a Key's rectangles, as a Key of its own turning about the same point. */
 function holdingBox(key: WrittenKey): WrittenKey {
@@ -1005,17 +957,7 @@ const keptOnKey = (key: HTMLElement) => [
 const keptOnSwatch = (swatch: HTMLElement) => kept(getComputedStyle(swatch));
 
 describe("under forced colours", () => {
-  // WebKit has no forced colours mode to emulate. Anywhere else, emulation
-  // that stops working fails here rather than skipping every check.
-  beforeEach(async (context) => {
-    if (server.browser === "webkit") context.skip("WebKit has no forced colours mode");
-    await commands.emulateForcedColors(true);
-    expect(matchMedia("(forced-colors: active)").matches).toBe(true);
-  });
-
-  afterEach(async () => {
-    if (server.browser !== "webkit") await commands.emulateForcedColors(false);
-  });
+  underForcedColours();
 
   /** Expects every entry to differ from `plain` and from each other. */
   function expectDistinct(marks: Map<string, string[]>, plain: string[]) {
