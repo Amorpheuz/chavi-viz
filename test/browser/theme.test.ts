@@ -1089,6 +1089,16 @@ describe("under forced colours", () => {
     expect(value(style.outlineColor)).toBe(computed("CanvasText"));
   });
 
+  test("a transparent Key drops its dimming and keeps its dotted edge", async () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    await choose(board, "fn");
+    const key = board.querySelector<HTMLElement>(
+      '.chavi-layer[data-layer="fn"] [data-binding="transparent"]',
+    )!;
+    expect(getComputedStyle(key).opacity).toBe("1");
+    expect(edgeOf(key).borderTopStyle).toBe("dotted");
+  });
+
   test("the current tab stays visible", () => {
     const board = mount(render(numpadNav.layout, numpadNav.keymap));
     const [current, other] = [...board.querySelectorAll<HTMLElement>(".chavi-tab")].map((tab) =>
