@@ -1661,6 +1661,14 @@
     color: HighlightText;
   }
 
+  /*
+   * Dimmed, a transparent Key's edge and Labels fall under 3:1 in some
+   * themes. Its dotted edge still tells it apart.
+   */
+  .chavi-key[data-binding="transparent"] {
+    opacity: 1;
+  }
+
   .chavi-key[data-role-slot="1"],
   [data-role-slot="1"] > .chavi-swatch {
     --_chavi-edge: 4px;
