@@ -60,16 +60,22 @@ function record(): ChildProcess {
 }
 
 /**
- * Stops the recording, and warns on the run when it left no file: screencapture
- * has once ended without one and without a word. The spoken log is the check.
+ * Stops the recording, and warns on the run when it left no file. The spoken
+ * log is the check; the recording is for a person to watch.
  */
 async function stopRecording(recorder: ChildProcess) {
   if (recorder.exitCode === null && recorder.pid !== undefined) {
     const closed = new Promise((done) => recorder.once("close", done));
+    const asked = Date.now();
     if (mac) recorder.kill("SIGINT");
     else recorder.stdin?.end("q");
-    await Promise.race([closed, delay(20_000)]);
-    if (recorder.exitCode === null) recorder.kill("SIGKILL");
+    // screencapture has taken over 20 s to write its file.
+    await Promise.race([closed, delay(60_000)]);
+    if (recorder.exitCode === null && recorder.signalCode === null) {
+      recorder.kill("SIGKILL");
+      await Promise.race([closed, delay(5_000)]);
+    }
+    log(`The recorder stopped ${Math.round((Date.now() - asked) / 1000)} s after being asked.`);
   }
   if (!existsSync(recording)) {
     const how = `exit code ${recorder.exitCode}, signal ${recorder.signalCode}`;
