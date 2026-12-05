@@ -144,9 +144,19 @@ async function nvdaToPage(page: Page) {
 
 /** Moves item by item, logging what each says, until `until` matches; false if it never does. */
 async function walk(where: Where, until: RegExp, { back = false, steps = 80 } = {}) {
+  const move = () => (back ? reader.previous() : reader.next());
+  const moveBack = () => (back ? reader.next() : reader.previous());
   for (let step = 1; step <= steps; step++) {
-    await (back ? reader.previous() : reader.next());
-    const phrase = await hear(where);
+    await move();
+    let phrase = await hear(where);
+    // Guidepup now and then catches nothing (VoiceOver once, on entering a
+    // list); step off the item and back to hear it again.
+    if (phrase.trim() === "") {
+      log(`${where} ${step}: (nothing caught; hearing it again)`);
+      await moveBack();
+      await move();
+      phrase = await hear(where);
+    }
     log(`${where} ${step}: ${phrase}`);
     if (until.test(phrase)) return true;
   }
