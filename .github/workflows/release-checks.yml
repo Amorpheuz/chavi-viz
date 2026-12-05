@@ -35,18 +35,24 @@ jobs:
           path: .vitest/symbols/
           if-no-files-found: error
           retention-days: 3
-      # VoiceOver reads the Twin golden page in WebKit.
-      - if: ${{ !cancelled() }}
+      # VoiceOver reads the Twin golden page in WebKit, whatever the symbols
+      # did; each step needs the one before it to have worked. node, not
+      # vpx: Node 26 runs the TypeScript as it is.
+      - id: voiceover-setup
+        if: ${{ !cancelled() }}
         run: pnpm exec guidepup setup --ci
-      - if: ${{ !cancelled() }}
+      - id: voiceover-install
+        if: ${{ !cancelled() && steps.voiceover-setup.outcome == 'success' }}
         run: pnpm exec guidepup install voiceover
-      - if: ${{ !cancelled() }}
+      - id: voiceover
+        if: ${{ !cancelled() && steps.voiceover-install.outcome == 'success' }}
         run: node test/screen-readers/twin.ts
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.voiceover.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voiceover
           path: .screen-readers/
+          # Without it, upload-artifact skips the folder: its name starts with a dot.
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
@@ -68,8 +74,9 @@ jobs:
       # NVDA reads the Twin golden page in Chromium.
       - run: pnpm exec guidepup setup --ci
       - run: pnpm exec guidepup install nvda
-      - run: node test/screen-readers/twin.ts
-      - if: ${{ !cancelled() }}
+      - id: nvda
+        run: node test/screen-readers/twin.ts
+      - if: ${{ !cancelled() && steps.nvda.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nvda
