@@ -26,6 +26,9 @@ const shown = (board: Element) =>
 const tab = (board: Element, layer: string) =>
   board.querySelector<HTMLElement>(`.chavi-tab[for="${board.id}-layer-${layer}"]`)!;
 
+const radio = (board: Element, layer: string) =>
+  board.querySelector<HTMLInputElement>(`#${board.id}-layer-${layer}`)!;
+
 /**
  * A golden page as a page with JavaScript off can open: it links base.css and
  * theme.css by paths relative to its file, so the sheets go inline.
@@ -61,11 +64,11 @@ describe("tabs", () => {
     expect(shown(board)).toEqual(["nav"]);
   });
 
-  // VoiceOver presses a radio by clicking where it sits (ticket 24's runs).
+  // VoiceOver presses a radio by clicking where it sits, as it did on a macOS runner.
   test("clicking where a radio sits switches to its Layer, as VO+Space does", async () => {
     const board = mount(render(numpadNav.layout, numpadNav.keymap));
     for (const layer of ["nav", "base", "fn"]) {
-      await userEvent.click(board.querySelector(`#numpad-nav-layer-${layer}`)!);
+      await userEvent.click(radio(board, layer));
       expect(shown(board)).toEqual([layer]);
     }
   });
@@ -143,16 +146,14 @@ describe("the keyboard", () => {
   test("Tab reaches the checked radio, arrow keys move through the Layers, and Tab reaches the Layer", async () => {
     document.body.innerHTML = `<button>Before</button>${render(numpadNav.layout, numpadNav.keymap)}`;
     const board = document.body.querySelector<HTMLElement>(".chavi")!;
-    const radio = (layer: string) =>
-      board.querySelector<HTMLInputElement>(`#numpad-nav-layer-${layer}`)!;
     document.body.querySelector("button")!.focus();
 
     await userEvent.tab();
-    expect(document.activeElement).toBe(radio("base"));
+    expect(document.activeElement).toBe(radio(board, "base"));
 
     await userEvent.keyboard("{ArrowRight}");
-    expect(document.activeElement).toBe(radio("nav"));
-    expect(radio("nav").checked).toBe(true);
+    expect(document.activeElement).toBe(radio(board, "nav"));
+    expect(radio(board, "nav").checked).toBe(true);
     expect(shown(board)).toEqual(["nav"]);
 
     await userEvent.keyboard("{ArrowRight}");
