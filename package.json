@@ -51,6 +51,8 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
+    "@guidepup/guidepup": "0.40.0",
+    "@guidepup/setup": "0.29.2",
     "@kcf-hub/kle-serial": "0.17.0",
     "@types/node": "^22.20.5",
     "@vitest/browser-playwright": "catalog:",
