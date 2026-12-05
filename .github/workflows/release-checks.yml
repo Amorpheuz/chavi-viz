@@ -1,8 +1,8 @@
 name: Release checks
 
-# Checks before a minor release that need an OS other than Linux, on a
-# macOS runner. macOS minutes count ten times against a private repo's quota,
-# so this runs only when started by hand.
+# Checks before a minor release that need an OS other than Linux: the symbol
+# Labels and VoiceOver on a macOS runner, NVDA on a Windows runner. They're
+# slow and leave recordings, so this runs only when started by hand.
 on:
   workflow_dispatch:
 
@@ -14,9 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One job for every macOS check, so a run boots one macOS runner.
   macos:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,5 +33,47 @@ jobs:
         with:
           name: symbols
           path: .vitest/symbols/
+          if-no-files-found: error
+          retention-days: 3
+      # VoiceOver reads the Twin golden page in WebKit.
+      - if: ${{ !cancelled() }}
+        run: pnpm exec guidepup setup --ci
+      - if: ${{ !cancelled() }}
+        run: pnpm exec guidepup install voiceover
+      - if: ${{ !cancelled() }}
+        run: node test/screen-readers/twin.ts
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voiceover
+          path: .screen-readers/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          require-lockfile: true
+      - run: pnpm exec playwright install chromium
+      # The image has no ffmpeg to record the screen with; pinned, so a run
+      # never picks up a new build unseen.
+      - run: choco install ffmpeg --version 9.1.0 -y --no-progress
+      # NVDA reads the Twin golden page in Chromium.
+      - run: pnpm exec guidepup setup --ci
+      - run: pnpm exec guidepup install nvda
+      - run: node test/screen-readers/twin.ts
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nvda
+          path: .screen-readers/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 3

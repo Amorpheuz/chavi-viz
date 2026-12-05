@@ -131,6 +131,7 @@ export default defineConfig({
           "test/unit/release-scripts.test.ts",
           "test/unit/theme-section.test.ts",
           "test/packed/**",
+          "test/screen-readers/**",
           "vite.config.ts",
           "site/astro.config.mjs",
           "site/scripts/**",
