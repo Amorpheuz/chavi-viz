@@ -64,7 +64,7 @@ describe("tabs", () => {
     expect(shown(board)).toEqual(["nav"]);
   });
 
-  // VoiceOver presses a radio by clicking where it sits, as it did on a macOS runner.
+  // VoiceOver presses a radio by clicking where it sits, as seen on a macOS runner.
   test("clicking where a radio sits switches to its Layer, as VO+Space does", async () => {
     const board = mount(render(numpadNav.layout, numpadNav.keymap));
     for (const layer of ["nav", "base", "fn"]) {

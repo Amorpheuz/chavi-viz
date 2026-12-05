@@ -19,7 +19,7 @@ describe("render", () => {
   });
 
   // WebKit stops calling a list a list once its markers are styled away, and
-  // VoiceOver then reads a Half as a "group", as it did on a macOS runner.
+  // VoiceOver then reads a Half as a "group", as seen on a macOS runner.
   test("names every list a list, a one-piece board's and the Legend's too", () => {
     const split = render(twin.layout, twin.keymap);
     for (const html of [split, render(numpad.layout, numpad.keymap)]) {

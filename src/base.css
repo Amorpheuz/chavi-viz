@@ -31,12 +31,12 @@
 
 /*
  * Layer switching: tabs sit in the grid's first row, the chosen Layer below.
- * Each radio has a zero-width column just before its tab, so it overlaps its
- * own tab's first pixel. VoiceOver presses a radio by clicking where it sits,
+ * Each radio has a zero-width column just before its tab, so it overlaps the
+ * start of its own tab. VoiceOver presses a radio by clicking where it sits,
  * and that click lands on the radio or its own tab.
  */
 .chavi-layers {
-  /* Holds the visually hidden Layer headings. */
+  /* Holds the visually hidden text: Layer headings and .chavi-sr spans. */
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--chavi-layers), auto auto) 1fr;
