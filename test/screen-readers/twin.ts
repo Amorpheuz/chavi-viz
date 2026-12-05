@@ -1,4 +1,4 @@
-// A release check (ticket 24): a real screen reader reads the Twin golden
+// A release check: a real screen reader reads the Twin golden
 // page, VoiceOver on macOS in WebKit or NVDA on Windows in Chromium, both
 // driven by Guidepup. It reads the Base Layer, switches to Nav by its radio
 // as a user would, reads Nav, and checks that the key phrases were spoken.
