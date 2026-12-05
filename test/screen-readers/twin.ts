@@ -6,7 +6,7 @@
 // review. Run by .github/workflows/release-checks.yml, after `guidepup setup`
 // and `guidepup install`; it needs a desktop session, so not locally in WSL.
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -42,8 +42,10 @@ const log = (line: string) => {
  * record, and ffmpeg on Windows at 5 frames a second, which keeps the file
  * small. A recording that fails to start is logged, not fatal.
  */
+const recording = resolve(out, mac ? `${name}.mov` : `${name}.mp4`);
+
 function record(): ChildProcess {
-  const file = resolve(out, mac ? `${name}.mov` : `${name}.mp4`);
+  const file = recording;
   const recorder = mac
     ? spawn("screencapture", ["-v", "-C", "-x", file], { stdio: ["pipe", "ignore", "inherit"] })
     : spawn(
@@ -57,13 +59,23 @@ function record(): ChildProcess {
   return recorder;
 }
 
+/**
+ * Stops the recording, and warns on the run when it left no file: screencapture
+ * has once ended without one and without a word. The spoken log is the check.
+ */
 async function stopRecording(recorder: ChildProcess) {
-  if (recorder.exitCode !== null || recorder.pid === undefined) return;
-  const closed = new Promise((done) => recorder.once("close", done));
-  if (mac) recorder.kill("SIGINT");
-  else recorder.stdin?.end("q");
-  await Promise.race([closed, delay(20_000)]);
-  if (recorder.exitCode === null) recorder.kill("SIGKILL");
+  if (recorder.exitCode === null && recorder.pid !== undefined) {
+    const closed = new Promise((done) => recorder.once("close", done));
+    if (mac) recorder.kill("SIGINT");
+    else recorder.stdin?.end("q");
+    await Promise.race([closed, delay(20_000)]);
+    if (recorder.exitCode === null) recorder.kill("SIGKILL");
+  }
+  if (!existsSync(recording)) {
+    const how = `exit code ${recorder.exitCode}, signal ${recorder.signalCode}`;
+    console.log(`::warning::The screen recording is missing (the recorder ended with ${how}).`);
+    log(`The screen recording is missing (${how}).`);
+  }
 }
 
 /** Puts VoiceOver's cursor in the page through the Item Chooser, as @guidepup/playwright does. */
