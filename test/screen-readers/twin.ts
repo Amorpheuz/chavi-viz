@@ -28,7 +28,7 @@ const readerName = mac ? "voiceover" : "nvda";
 const outDir = resolve(".screen-readers");
 mkdirSync(outDir, { recursive: true });
 const walkFile = resolve(outDir, `${readerName}-walk.txt`);
-const recording = resolve(outDir, mac ? `${readerName}.mov` : `${readerName}.mp4`);
+const recording = resolve(outDir, `${readerName}.mp4`);
 writeFileSync(walkFile, "");
 
 const delay = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -52,21 +52,22 @@ async function hear(where: Where): Promise<string> {
 }
 
 /**
- * Records the screen: screencapture on macOS, which `guidepup setup` lets
- * record, and ffmpeg on Windows at 5 frames a second, which keeps the file
- * small. A recording that fails to start is logged, not fatal.
+ * Records the screen with ffmpeg, from AVFoundation on macOS and GDI on
+ * Windows, at 5 frames a second, which keeps the file small. On macOS,
+ * screencapture -v sometimes ignored its stop signal and was killed before it
+ * wrote a file; ffmpeg stops when it reads "q". A recording that fails to
+ * start is logged, not fatal.
  */
 function record(): ChildProcess {
-  const file = recording;
-  const recorder = mac
-    ? spawn("screencapture", ["-v", "-C", "-x", file], { stdio: ["pipe", "ignore", "inherit"] })
-    : spawn(
-        "ffmpeg",
-        // prettier-ignore
-        ["-y", "-f", "gdigrab", "-framerate", "5", "-i", "desktop", "-vf", "scale=1280:-2",
-          "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "32", file],
-        { stdio: ["pipe", "ignore", "inherit"] },
-      );
+  const input = mac
+    ? ["-f", "avfoundation", "-capture_cursor", "1", "-i", "Capture screen 0:none"]
+    : ["-f", "gdigrab", "-i", "desktop"];
+  // prettier-ignore
+  const output = ["-vf", "scale=1280:-2", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "32",
+    recording];
+  const recorder = spawn("ffmpeg", ["-y", "-framerate", "5", ...input, ...output], {
+    stdio: ["pipe", "ignore", "inherit"],
+  });
   recorder.on("error", (error) => log(`The recording didn't start: ${error.message}`));
   return recorder;
 }
@@ -81,10 +82,8 @@ async function stopRecording(recorder: ChildProcess) {
   if (running) {
     const closed = new Promise((done) => recorder.once("close", done));
     const asked = Date.now();
-    if (mac) recorder.kill("SIGINT");
-    else recorder.stdin?.end("q");
-    // screencapture has taken over 20 s to write its file.
-    await Promise.race([closed, delay(60_000)]);
+    recorder.stdin?.end("q");
+    await Promise.race([closed, delay(30_000)]);
     if (recorder.exitCode === null && recorder.signalCode === null) {
       recorder.kill("SIGKILL");
       await Promise.race([closed, delay(5_000)]);
