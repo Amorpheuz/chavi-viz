@@ -98,10 +98,13 @@ async function nvdaToPage(page: Page) {
   await page.bringToFront();
   await page.locator("body").click();
   await nvda.perform(NVDAKeyCodeCommands.exitFocusMode, { capture: false });
-  await nvda.perform(
-    { keyCode: [WindowsKeyCodes.Home], modifiers: [WindowsModifiers.Control] },
-    { capture: false },
-  );
+  // The click can move NVDA's cursor after the jump to the top, so check it got there.
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await delay(500);
+    await nvda.perform({ keyCode: [WindowsKeyCodes.Home], modifiers: [WindowsModifiers.Control] });
+    if (/Screen reader check/.test(await nvda.lastSpokenPhrase())) return;
+  }
+  throw new Error("NVDA didn't reach the top of the page.");
 }
 
 /** Moves item by item, logging what each says, until `until` matches; false if it never does. */
