@@ -18,6 +18,17 @@ describe("render", () => {
     expect(html).not.toMatch(/<style|<script/i);
   });
 
+  // WebKit stops calling a list a list once its markers are styled away, and
+  // VoiceOver then reads a Half as a "group" (ticket 24's runs).
+  test("names every list a list, a one-piece board's and the Legend's too", () => {
+    for (const html of [render(twin.layout, twin.keymap), render(numpad.layout, numpad.keymap)]) {
+      const lists = html.match(/<ul [^>]*>/g)!;
+      expect(lists.length).toBeGreaterThan(0);
+      for (const list of lists) expect(list).toContain(' role="list"');
+    }
+    expect(render(twin.layout, twin.keymap)).toContain('<ul class="chavi-legend" role="list"');
+  });
+
   test("is pure: the same documents give the same string and stay unchanged", () => {
     const layout = structuredClone(numpad.layout);
     const keymap = structuredClone(numpad.keymap);

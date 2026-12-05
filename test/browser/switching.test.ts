@@ -61,6 +61,15 @@ describe("tabs", () => {
     expect(shown(board)).toEqual(["nav"]);
   });
 
+  // VoiceOver presses a radio by clicking where it sits (ticket 24's runs).
+  test("clicking where a radio sits switches to its Layer, as VO+Space does", async () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    for (const layer of ["nav", "base", "fn"]) {
+      await userEvent.click(board.querySelector(`#numpad-nav-layer-${layer}`)!);
+      expect(shown(board)).toEqual([layer]);
+    }
+  });
+
   test("switch Layers with JavaScript turned off, on the golden page", async () => {
     const steps = ["nav", "fn", "base"].map((layer) => ({
       click: `label.chavi-tab[for="numpad-nav-layer-${layer}"]`,

@@ -61,7 +61,8 @@ export function boardHtml(board: BoardNode): string {
       ? ""
       : element(
           "ul",
-          { class: "chavi-legend", "aria-label": "Legend" },
+          // WebKit drops a list's role once its markers are styled away; say it outright.
+          { class: "chavi-legend", role: "list", "aria-label": "Legend" },
           board.legend.map(legendItemHtml).join(""),
         );
   return element(
@@ -124,6 +125,7 @@ function groupHtml(board: BoardNode, group: GroupNode): string {
     {
       class: "chavi-half",
       "data-half": group.half,
+      role: "list",
       "aria-label": group.half === undefined ? undefined : halfNames[group.half],
       style: properties({ "half-y": group.y, "half-w": group.w, "half-h": group.h }),
     },
