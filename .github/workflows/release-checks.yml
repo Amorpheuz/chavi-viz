@@ -41,8 +41,13 @@ jobs:
       - id: voiceover-setup
         if: ${{ !cancelled() }}
         run: pnpm exec guidepup setup --ci
-      - id: voiceover-install
+      # The image has no ffmpeg to record the screen with; Homebrew checks
+      # each bottle's checksum.
+      - id: voiceover-ffmpeg
         if: ${{ !cancelled() && steps.voiceover-setup.outcome == 'success' }}
+        run: brew install ffmpeg
+      - id: voiceover-install
+        if: ${{ !cancelled() && steps.voiceover-ffmpeg.outcome == 'success' }}
         run: pnpm exec guidepup install voiceover
       - id: voiceover
         if: ${{ !cancelled() && steps.voiceover-install.outcome == 'success' }}
