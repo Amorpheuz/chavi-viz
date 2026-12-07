@@ -41,13 +41,22 @@ jobs:
       - id: voiceover-setup
         if: ${{ !cancelled() }}
         run: pnpm exec guidepup setup --ci
-      # The image has no ffmpeg to record the screen with; Homebrew checks
-      # each bottle's checksum.
-      - id: voiceover-ffmpeg
-        if: ${{ !cancelled() && steps.voiceover-setup.outcome == 'success' }}
-        run: brew install ffmpeg
+      # The image has no ffmpeg to record the screen with. Homebrew pins only
+      # a major version, through versioned formulae it says aren't for
+      # pinning, and an exact pin would mean a repackaged binary. So this takes
+      # the current bottle, checks its checksum and that Homebrew's CI built
+      # it, and logs its version. Without ffmpeg the run warns that the
+      # recording is missing; VoiceOver still runs.
+      - if: ${{ !cancelled() && steps.voiceover-setup.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          HOMEBREW_VERIFY_ATTESTATIONS: 1
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          brew install ffmpeg
+          ffmpeg -version | head -1
       - id: voiceover-install
-        if: ${{ !cancelled() && steps.voiceover-ffmpeg.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.voiceover-setup.outcome == 'success' }}
         run: pnpm exec guidepup install voiceover
       - id: voiceover
         if: ${{ !cancelled() && steps.voiceover-install.outcome == 'success' }}
@@ -74,8 +83,10 @@ jobs:
           require-lockfile: true
       - run: pnpm exec playwright install chromium
       # The image has no ffmpeg to record the screen with; pinned, so a run
-      # never picks up a new build unseen.
-      - run: choco install ffmpeg --version 9.1.0 -y --no-progress
+      # never picks up a new build unseen. Without it the run warns that the
+      # recording is missing; NVDA still runs.
+      - continue-on-error: true
+        run: choco install ffmpeg --version 9.1.0 -y --no-progress
       # NVDA reads the Twin golden page in Chromium.
       - run: pnpm exec guidepup setup --ci
       - run: pnpm exec guidepup install nvda

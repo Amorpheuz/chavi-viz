@@ -53,10 +53,8 @@ async function hear(where: Where): Promise<string> {
 
 /**
  * Records the screen with ffmpeg, from AVFoundation on macOS and GDI on
- * Windows, at 5 frames a second, which keeps the file small. On macOS,
- * screencapture -v sometimes ignored its stop signal and was killed before it
- * wrote a file; ffmpeg stops when it reads "q". A recording that fails to
- * start is logged, not fatal.
+ * Windows, at 5 frames a second, which keeps the file small. A recording that
+ * fails to start is logged, not fatal.
  */
 function record(): ChildProcess {
   const input = mac
@@ -73,7 +71,8 @@ function record(): ChildProcess {
 }
 
 /**
- * Stops the recording, and warns on the run when it left no file. The spoken
+ * Stops the recording, and warns on the run unless ffmpeg finished it: one
+ * that's killed or fails leaves a file that won't play, or none. The spoken
  * log is the check; the recording is for a person to watch.
  */
 async function stopRecording(recorder: ChildProcess) {
@@ -83,6 +82,8 @@ async function stopRecording(recorder: ChildProcess) {
     const closed = new Promise((done) => recorder.once("close", done));
     const asked = Date.now();
     recorder.stdin?.end("q");
+    // ffmpeg has always stopped within a second of reading "q"; past 30 s
+    // it's stuck, and waiting longer won't save the file.
     await Promise.race([closed, delay(30_000)]);
     if (recorder.exitCode === null && recorder.signalCode === null) {
       recorder.kill("SIGKILL");
@@ -90,10 +91,11 @@ async function stopRecording(recorder: ChildProcess) {
     }
     log(`The recorder stopped ${Math.round((Date.now() - asked) / 1000)} s after being asked.`);
   }
-  if (!existsSync(recording)) {
+  if (recorder.exitCode !== 0 || !existsSync(recording)) {
+    const what = existsSync(recording) ? "unfinished" : "missing";
     const how = `exit code ${recorder.exitCode}, signal ${recorder.signalCode}`;
-    console.log(`::warning::The screen recording is missing (the recorder ended with ${how}).`);
-    log(`The screen recording is missing (${how}).`);
+    console.log(`::warning::The screen recording is ${what} (the recorder ended with ${how}).`);
+    log(`The screen recording is ${what} (${how}).`);
   }
 }
 
@@ -144,14 +146,17 @@ async function nvdaToPage(page: Page) {
 
 /** Moves item by item, logging what each says, until `until` matches; false if it never does. */
 async function walk(where: Where, until: RegExp, { back = false, steps = 80 } = {}) {
-  const move = () => (back ? reader.previous() : reader.next());
-  const moveBack = () => (back ? reader.next() : reader.previous());
+  const forward = () => reader.next();
+  const backward = () => reader.previous();
+  const [move, moveBack] = back ? [backward, forward] : [forward, backward];
   for (let step = 1; step <= steps; step++) {
     await move();
     let phrase = await hear(where);
     // Guidepup now and then catches nothing (VoiceOver once, on entering a
-    // list); step off the item and back to hear it again.
+    // list); step off the item and back to hear it again. A notice on the run
+    // shows how often that happens.
     if (phrase.trim() === "") {
+      console.log(`::notice::Caught nothing at ${where} ${step}; heard it again.`);
       log(`${where} ${step}: (nothing caught; hearing it again)`);
       await moveBack();
       await move();
