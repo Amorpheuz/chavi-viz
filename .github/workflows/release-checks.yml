@@ -1,8 +1,8 @@
 name: Release checks
 
-# Checks before a minor release that need an OS other than Linux, on a
-# macOS runner. macOS minutes count ten times against a private repo's quota,
-# so this runs only when started by hand.
+# Checks before a minor release that need an OS other than Linux: the symbol
+# Labels and VoiceOver on a macOS runner, NVDA on a Windows runner. They're
+# slow and leave recordings, so this runs only when started by hand.
 on:
   workflow_dispatch:
 
@@ -14,9 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One job for every macOS check, so a run boots one macOS runner.
   macos:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,5 +33,71 @@ jobs:
         with:
           name: symbols
           path: .vitest/symbols/
+          if-no-files-found: error
+          retention-days: 3
+      # VoiceOver reads the Twin golden page in WebKit, whatever the symbols
+      # did; each step needs the one before it to have worked. node, not
+      # vpx: Node 26 runs the TypeScript as it is.
+      - id: voiceover-setup
+        if: ${{ !cancelled() }}
+        run: pnpm exec guidepup setup --ci
+      # The image has no ffmpeg to record the screen with. Homebrew pins only
+      # a major version, through versioned formulae it says aren't for
+      # pinning, and an exact pin would mean a repackaged binary. So this takes
+      # the current bottle, checks its checksum and that Homebrew's CI built
+      # it, and logs its version. Without ffmpeg the run warns that the
+      # recording is missing; VoiceOver still runs.
+      - if: ${{ !cancelled() && steps.voiceover-setup.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          HOMEBREW_VERIFY_ATTESTATIONS: 1
+          # The check reads the bottles' attestations through GitHub's API.
+          HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+        run: |
+          brew install ffmpeg
+          ffmpeg -version | head -1
+      - id: voiceover-install
+        if: ${{ !cancelled() && steps.voiceover-setup.outcome == 'success' }}
+        run: pnpm exec guidepup install voiceover
+      - id: voiceover
+        if: ${{ !cancelled() && steps.voiceover-install.outcome == 'success' }}
+        run: node test/screen-readers/twin.ts
+      - if: ${{ !cancelled() && steps.voiceover.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voiceover
+          path: .screen-readers/
+          # Without it, upload-artifact skips the folder: its name starts with a dot.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          require-lockfile: true
+      - run: pnpm exec playwright install chromium
+      # The image has no ffmpeg to record the screen with; pinned, so a run
+      # never picks up a new build unseen. Without it the run warns that the
+      # recording is missing; NVDA still runs.
+      - continue-on-error: true
+        run: choco install ffmpeg --version 9.1.0 -y --no-progress
+      # NVDA reads the Twin golden page in Chromium.
+      - run: pnpm exec guidepup setup --ci
+      - run: pnpm exec guidepup install nvda
+      - id: nvda
+        run: node test/screen-readers/twin.ts
+      - if: ${{ !cancelled() && steps.nvda.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nvda
+          path: .screen-readers/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 3

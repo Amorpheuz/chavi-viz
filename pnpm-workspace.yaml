@@ -4,8 +4,11 @@ packages:
 minimumReleaseAge: 10080
 trustPolicy: no-downgrade
 strictDepBuilds: true
-# No dependency may run build scripts.
-allowBuilds: {}
+# No dependency may run build scripts. ffmpeg-static (through @guidepup/setup's
+# optional recorder) downloads a binary on install; the release checks record
+# the screen with the runner's own tools instead.
+allowBuilds:
+  ffmpeg-static: false
 
 # Vite+ and the pieces that must match it. Bump them together: `vitest` and
 # `@vitest/browser-playwright` equal the Vitest that `vp toolchain vitest`
