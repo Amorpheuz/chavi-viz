@@ -204,7 +204,14 @@ try {
     }
   }
 } catch (error) {
-  problems.push(`stopped: ${(error as Error).stack}`);
+  // Guidepup wraps what went wrong, as when VoiceOver "cannot be started".
+  let cause = (error as Error).cause;
+  let because = "";
+  while (cause instanceof Error) {
+    because += `\n  because: ${cause.stack}`;
+    cause = cause.cause;
+  }
+  problems.push(`stopped: ${(error as Error).stack}${because}`);
 } finally {
   writeFileSync(
     resolve(outDir, `${readerName}-spoken.json`),
