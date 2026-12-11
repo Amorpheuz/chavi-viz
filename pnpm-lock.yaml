@@ -206,8 +206,8 @@ importers:
         specifier: 0.40.0
         version: 0.40.0(supports-color@7.2.0)
       '@guidepup/setup':
-        specifier: 0.29.2
-        version: 0.29.2(supports-color@7.2.0)
+        specifier: 0.30.0
+        version: 0.30.0(supports-color@7.2.0)
       '@kcf-hub/kle-serial':
         specifier: 0.17.0
         version: 0.17.0
@@ -831,8 +831,9 @@ packages:
   '@guidepup/record@0.3.0':
     resolution: {integrity: sha512-0PyoVl9yt/k34oYCWoo3WUKy452zsJDrz1xOq0SKeQM0RDD8M1emTRNEjuFU7+/BpZHisWaNXRRGIrnGvEkizg==}
 
-  '@guidepup/setup@0.29.2':
-    resolution: {integrity: sha512-RSAuCTd3LVTnxvv1+A33bu2y0h5Q6//Q+RoJI73JuVydRhpNd+jz62ElJT6oqgmzURKKEaM2tO572z33wyWcow==}
+  '@guidepup/setup@0.30.0':
+    resolution: {integrity: sha512-mmc3hDyRVp+Sa+4vfKOYNcUSebTVKW4YRO4ZVbQi1atjJlKgnHHPtIPp298d42/LrDVAL8J3nCl6PEN4sYIdCQ==}
+    engines: {node: '>=24'}
     hasBin: true
 
   '@img/colour@1.1.0':
@@ -2940,6 +2941,7 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
+    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 
@@ -4844,7 +4846,7 @@ snapshots:
       - supports-color
     optional: true
 
-  '@guidepup/setup@0.29.2(supports-color@7.2.0)':
+  '@guidepup/setup@0.30.0(supports-color@7.2.0)':
     dependencies:
       chalk: 4.1.2
       commander: 15.1.0
