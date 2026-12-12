@@ -13,6 +13,24 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "chavi-viz",
+      logo: { light: "./src/assets/mark-light.svg", dark: "./src/assets/mark-dark.svg", alt: "" },
+      head: [
+        {
+          tag: "link",
+          attrs: { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+        },
+        {
+          tag: "meta",
+          attrs: { property: "og:image", content: "https://chavi.amorpheuz.dev/social.png" },
+        },
+        {
+          tag: "meta",
+          attrs: {
+            property: "og:image:alt",
+            content: "chavi-viz: a split keyboard's Base Layer, drawn by the package.",
+          },
+        },
+      ],
       customCss: ["./src/styles/ink.css"],
       plugins: [
         starlightLlmsTxt({
