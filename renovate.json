@@ -31,7 +31,7 @@
       "allowedVersions": "22.x"
     },
     {
-      "description": "The undici-types override is the undici the Node 22 floor bundles. Raise this with engines.node.",
+      "description": "The undici-types override stands in for the 6.x that @types/node 22 asks for, so it stays on 6. Raise this with @types/node.",
       "matchPackageNames": ["undici-types"],
       "allowedVersions": "6.x"
     },
