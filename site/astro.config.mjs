@@ -27,7 +27,8 @@ export default defineConfig({
           tag: "meta",
           attrs: {
             property: "og:image:alt",
-            content: "chavi-viz: a split keyboard's Base Layer, drawn by the package.",
+            content:
+              "chavi-viz: Keyboard layouts and keymaps as accessible HTML. Beside it, the corner of a keyboard around a solid ISO Enter.",
           },
         },
       ],
