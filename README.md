@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/site/src/assets/mark-dark.svg">
+  <img src="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/site/src/assets/mark-light.svg" alt="chavi-viz logo" width="60" height="80">
+</picture>
+
 # chavi-viz
 
 Render a keyboard's layout and keymap as accessible, no-JavaScript HTML.
