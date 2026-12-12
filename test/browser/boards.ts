@@ -40,13 +40,13 @@ export function isoWithEnterIn(slot: number | null): [LayoutInput, KeymapInput] 
   return [iso.layout, { ...iso.keymap, roles: roles(7), layers: [{ ...layer, bindings }] }];
 }
 
-export const keyIn = (board: Element, slot: number | null) =>
+export const keyIn = (board: Element, slot: number | null): HTMLElement =>
   board.querySelector<HTMLElement>(
     slot === null ? ".chavi-key:not([data-role-slot])" : `.chavi-key[data-role-slot="${slot}"]`,
   )!;
 
-export const swatchIn = (board: Element, slot: number) =>
+export const swatchIn = (board: Element, slot: number): HTMLElement =>
   board.querySelector<HTMLElement>(`.chavi-legend-item[data-role-slot="${slot}"] > .chavi-swatch`)!;
 
-export const enterIn = (board: Element) =>
+export const enterIn = (board: Element): HTMLElement =>
   board.querySelector<HTMLElement>('.chavi-key[data-shape="two-rectangles"]')!;

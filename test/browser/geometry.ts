@@ -4,7 +4,7 @@ import { expect } from "vite-plus/test";
 
 import type { KeymapInput, LayoutInput } from "../../src/index.ts";
 
-export const box = (el: Element) => el.getBoundingClientRect();
+export const box = (el: Element): DOMRect => el.getBoundingClientRect();
 
 /** A Keymap on `layout` whose base Layer Labels each Key with its place in the Layout. */
 export function numbered(layout: LayoutInput): KeymapInput {
@@ -43,11 +43,11 @@ export const secondRectangle = (key: WrittenKey): WrittenKey => ({
   h: key.h2 ?? key.h ?? 1,
 });
 
-export const hasSecondRectangle = (key: WrittenKey) =>
+export const hasSecondRectangle = (key: WrittenKey): boolean =>
   [key.x2, key.y2, key.w2, key.h2].some((field) => field !== undefined);
 
 /** Every corner of every Key's rectangles as turned, in key units. */
-export const allCorners = (layout: LayoutInput) =>
+export const allCorners = (layout: LayoutInput): [number, number][] =>
   layout.keys.flatMap((key) => [
     ...turned(key),
     ...(hasSecondRectangle(key) ? turned(secondRectangle(key)) : []),
@@ -64,7 +64,7 @@ export function onBoard(board: HTMLElement, layout: LayoutInput, unit: number) {
   const left = Math.min(...all.map(([x]) => x));
   const top = Math.min(...all.map(([, y]) => y));
   const origin = box(board.querySelector(".chavi-board")!);
-  return (r: DOMRect, corners: [number, number][], at: string, shift = 0) => {
+  return (r: DOMRect, corners: [number, number][], at: string, shift = 0): void => {
     const xs = corners.map(([x]) => x);
     const ys = corners.map(([, y]) => y);
     expect(r.left - origin.left, at).toBeCloseTo((Math.min(...xs) - left) * unit + shift, 0);
@@ -85,7 +85,7 @@ export function expectTurnedKeysAt(
   unit: number,
   gap: number,
   splitGap = 0,
-) {
+): void {
   const expectBox = onBoard(board, layout, unit);
   const keys = [...board.querySelectorAll<HTMLElement>(".chavi-key")];
   expect(keys).toHaveLength(layout.keys.length);
