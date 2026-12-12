@@ -1,0 +1,106 @@
+{
+  "$schema": "https://chavi.amorpheuz.dev/schema/v1/keymap.json",
+  "kind": "keymap",
+  "version": 1,
+  "id": "board-main",
+  "layout": "board",
+  "roles": [
+    {
+      "id": "mod",
+      "label": "Modifier",
+      "match": ["Tab", "Caps", "Shift", "Ctrl", "Win", "Alt", "AltGr"]
+    },
+    {
+      "id": "enter",
+      "label": "Enter",
+      "match": ["Enter"]
+    }
+  ],
+  "layers": [
+    {
+      "id": "base",
+      "name": "Base",
+      "bindings": [
+        "Esc",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "0",
+        "-",
+        "=",
+        "Backspace",
+        "Home",
+        "Tab",
+        "Q",
+        "W",
+        "E",
+        "R",
+        "T",
+        "Y",
+        "U",
+        "I",
+        "O",
+        "P",
+        "[",
+        "]",
+        "Enter",
+        "PgUp",
+        "Caps",
+        "A",
+        "S",
+        "D",
+        "F",
+        "G",
+        "H",
+        "J",
+        "K",
+        "L",
+        ";",
+        "'",
+        "#",
+        "PgDn",
+        "Shift",
+        "\\",
+        "Z",
+        "X",
+        "C",
+        "V",
+        "B",
+        "N",
+        "M",
+        ",",
+        ".",
+        "/",
+        "Shift",
+        {
+          "tap": "↑",
+          "name": "Up"
+        },
+        "End",
+        "Ctrl",
+        "Win",
+        "Alt",
+        "Space",
+        "AltGr",
+        {
+          "tap": "←",
+          "name": "Left"
+        },
+        {
+          "tap": "↓",
+          "name": "Down"
+        },
+        {
+          "tap": "→",
+          "name": "Right"
+        }
+      ]
+    }
+  ]
+}
