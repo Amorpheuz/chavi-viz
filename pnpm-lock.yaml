@@ -204,8 +204,8 @@ importers:
         specifier: 0.18.5
         version: 0.18.5
       '@guidepup/guidepup':
-        specifier: 0.40.0
-        version: 0.40.0(supports-color@7.2.0)
+        specifier: 0.41.0
+        version: 0.41.0(supports-color@7.2.0)
       '@guidepup/setup':
         specifier: 0.30.0
         version: 0.30.0(supports-color@7.2.0)
@@ -823,8 +823,9 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.3':
     resolution: {integrity: sha512-4Ae2xRSDV5kdWPsi40xWbOtoihbzM0zLVjQKkDAnD5KzFXl+6/kd+VhuWOlTRVaJ5cqGk++vCbAaf0MR1XbZlw==}
 
-  '@guidepup/guidepup@0.40.0':
-    resolution: {integrity: sha512-Rnrs6FCOa+v9q2jMyXeBTOHNIaMv3lCcE8Uq1HN8JIymbqpx59wct3VRyvhQYIStqW7uhmSjHiFE8ERCV3cc0w==}
+  '@guidepup/guidepup@0.41.0':
+    resolution: {integrity: sha512-rv6R3X2RwygRaF/FmvHWRjNFNClKWSajIKKGAJPryZ4Uh4lzWX2PcUP3FsWQpH/PXcRoFAaArMhnaLAWcO2TEw==}
+    engines: {node: '>=24'}
 
   '@guidepup/record@0.3.0':
     resolution: {integrity: sha512-0PyoVl9yt/k34oYCWoo3WUKy452zsJDrz1xOq0SKeQM0RDD8M1emTRNEjuFU7+/BpZHisWaNXRRGIrnGvEkizg==}
@@ -4723,7 +4724,7 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.3
 
-  '@guidepup/guidepup@0.40.0(supports-color@7.2.0)':
+  '@guidepup/guidepup@0.41.0(supports-color@7.2.0)':
     dependencies:
       dbus-native: 0.15.2
       debug: 4.4.3(supports-color@7.2.0)
