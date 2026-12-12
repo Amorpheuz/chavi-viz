@@ -25,7 +25,7 @@ overrides:
   # @types/node 22 asks for undici-types ~6.21.0, which has no provenance and
   # fails trustPolicy. 6.29.1 has provenance and is the undici that Node
   # 22.23.4, the engines floor, bundles; move the two together.
-  undici-types@6: 6.29.1
+  undici-types@6: 6.29.2
   # Fixes GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff.
   # svgo (through astro) and its css-select ask for css-what ^7, which has no
   # fixed release. The one breaking change in 8 is dropping CommonJS. Remove
