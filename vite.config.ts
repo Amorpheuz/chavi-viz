@@ -1,7 +1,7 @@
 import { builtinModules, createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import { defineConfig } from "vite-plus";
+import { defineConfig, type UserConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
 
 import {
@@ -65,7 +65,7 @@ const nodeGlobals = [
   "clearImmediate",
 ];
 
-export default defineConfig({
+const config: UserConfig = defineConfig({
   staged: {
     "*": "vp check --fix",
   },
@@ -200,3 +200,5 @@ export default defineConfig({
     ],
   },
 });
+
+export default config;
