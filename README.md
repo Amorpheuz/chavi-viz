@@ -1,11 +1,26 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/site/src/assets/mark-dark.svg">
-  <img src="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/site/src/assets/mark-light.svg" alt="chavi-viz logo" width="60" height="80">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/site/src/assets/mark-dark.svg">
+    <img src="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/site/src/assets/mark-light.svg" alt="chavi-viz logo" width="72" height="96">
+  </picture>
+</p>
 
-# chavi-viz
+<h1 align="center">chavi-viz</h1>
 
-Render a keyboard's layout and keymap as accessible, no-JavaScript HTML.
+<p align="center">Render a keyboard's layout and keymap as accessible, no-JavaScript HTML.</p>
+
+<p align="center">
+  <a href="https://chavi.amorpheuz.dev">Docs</a> ·
+  <a href="https://chavi.amorpheuz.dev/playground/">Playground</a> ·
+  <a href="https://www.npmjs.com/package/chavi-viz">npm</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/.github/assets/board-dark.png">
+    <img src="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/.github/assets/board-light.png" alt="The letter rows of a 65% keyboard drawn by chavi-viz, with shaded modifiers and a solid ISO Enter." width="766">
+  </picture>
+</p>
 
 ```sh
 npm install chavi-viz
