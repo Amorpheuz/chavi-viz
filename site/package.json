@@ -20,7 +20,7 @@
     "react-dom": "19.3.1",
     "starlight-llms-txt": "0.12.0",
     "svelte": "5.60.2",
-    "vue": "3.5.46"
+    "vue": "3.5.47"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
