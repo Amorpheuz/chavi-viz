@@ -2,10 +2,7 @@
 
 ## [0.1.1](https://github.com/Amorpheuz/chavi-viz/compare/v0.1.0...v0.1.1) (2026-12-12)
 
-
-### Bug Fixes
-
-* **release:** stage the tarball as a file ([#92](https://github.com/Amorpheuz/chavi-viz/issues/92)) ([cf0bd04](https://github.com/Amorpheuz/chavi-viz/commit/cf0bd043a590c8fce1ffe49a16a8311f67729532))
+The first version on npm. 0.1.0 was tagged, but a fault in the release workflow stopped it from being published. The package is the same; everything it brings is listed under 0.1.0.
 
 ## 0.1.0 (2026-12-12)
 
