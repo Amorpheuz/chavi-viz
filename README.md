@@ -18,7 +18,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/.github/assets/board-dark.png">
-    <img src="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/.github/assets/board-light.png" alt="The letter rows of a 65% keyboard drawn by chavi-viz, with shaded modifiers and a solid ISO Enter." width="766">
+    <img src="https://raw.githubusercontent.com/Amorpheuz/chavi-viz/main/.github/assets/board-light.png" alt="A 65% keyboard drawn by chavi-viz, with a 7u space bar, shaded modifiers and a solid ISO Enter." width="766">
   </picture>
 </p>
 
