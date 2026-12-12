@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1](https://github.com/Amorpheuz/chavi-viz/compare/v0.1.0...v0.1.1) (2026-12-12)
+
+The first version on npm. 0.1.0 was tagged, but a fault in the release workflow stopped it from being published. The package is the same; everything it brings is listed under 0.1.0.
+
 ## 0.1.0 (2026-12-12)
 
 The first release. chavi-viz renders a keyboard's Layout and Keymap as HTML that a screen reader can read in order and that needs no JavaScript.
