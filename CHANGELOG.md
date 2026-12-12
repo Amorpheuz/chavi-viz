@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/Amorpheuz/chavi-viz/compare/v0.1.0...v0.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **release:** stage the tarball as a file ([#92](https://github.com/Amorpheuz/chavi-viz/issues/92)) ([cf0bd04](https://github.com/Amorpheuz/chavi-viz/commit/cf0bd043a590c8fce1ffe49a16a8311f67729532))
+
 ## 0.1.0 (2026-12-12)
 
 The first release. chavi-viz renders a keyboard's Layout and Keymap as HTML that a screen reader can read in order and that needs no JavaScript.
