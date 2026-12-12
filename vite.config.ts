@@ -94,9 +94,10 @@ export default defineConfig({
     // fail the comparison. VIA's definitions are GPL copies kept as published,
     // so a reformat would be a change needing its own notice. The hard cases
     // keep one Key to a line, so each Key's geometry and Line read as one row.
-    // release-please writes the changelog in its own style, and the release
-    // build runs `vp check` on the commit that holds it.
+    // release-please writes the changelog and its manifest in its own style,
+    // and the release build runs `vp check` on the commit that holds them.
     ignorePatterns: [
+      ".release-please-manifest.json",
       "CHANGELOG.md",
       "test/golden/*.html",
       "test/fixtures/via/*.json",
