@@ -70,4 +70,5 @@ jobs:
         with:
           name: tarball
           path: packed
-      - run: npm stage publish packed/*.tgz
+      # The ./ matters: npm reads packed/x.tgz as a GitHub owner/repo.
+      - run: npm stage publish ./packed/*.tgz
