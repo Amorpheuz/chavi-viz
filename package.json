@@ -1,6 +1,6 @@
 {
   "name": "chavi-viz",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Render a keyboard's layout and keymap as accessible, no-JavaScript HTML.",
   "license": "MIT",
   "author": "Yash Dave",
