@@ -195,7 +195,8 @@ describe("sync-docs-live.sh", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(remoteDocsLive()).toBe(sha);
     expect(existsSync(outputFile)).toBe(false);
-    expect(result.stdout).not.toContain("approval");
+    expect(result.stdout).toContain("If its deploy is still waiting, approve it");
+    expect(result.stdout).not.toContain("waits for your approval");
   });
 
   test("will not overwrite a docs-live that has diverged", () => {

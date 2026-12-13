@@ -51,11 +51,11 @@ Approves a version CI has staged on npm, confirms npm serves it, then fast-forwa
 scripts/approve-release.sh 0.1.0
 ```
 
-The docs deploy then waits for approval: open the CI run on `docs-live`, choose **Review deployments**, tick `docs` and approve. CI keeps the built site for a day, so after that the whole run has to be re-run.
+The docs deploy then waits for approval: open the CI run on `docs-live`, choose **Review deployments**, tick `docs` and approve. CI keeps the built site for a day, so after that reject the deploy instead and re-run all jobs. Don't leave it waiting: runs on `docs-live` go one at a time, so it holds up the next deploy.
 
 ## sync-docs-live.sh
 
-Fast-forwards `docs-live` to a release's tag, never forcing it, and prints where to approve the deploy that starts. The tag must exist on the remote and be on `main`, and GitHub takes the push only if `check`, `test`, `pack` and `site` passed on its commit. With no argument the release is npm's `latest`, which is how the daily workflow calls it, and a `latest` with no tag is left alone without failing:
+Fast-forwards `docs-live` to a release's tag, never forcing it, and prints where to approve the deploy. The tag must exist on the remote and be on `main`, and GitHub takes the push only if `check`, `test`, `pack` and `site` passed on its commit. With no argument the release is npm's `latest`, which is how the daily workflow calls it, and a `latest` with no tag is left alone without failing:
 
 ```sh
 scripts/sync-docs-live.sh [version]

@@ -26,6 +26,8 @@ else
 fi
 require_plain_version "$version"
 
+runs="https://github.com/Amorpheuz/chavi-viz/actions/workflows/ci.yml?query=branch%3Adocs-live"
+
 # What the remote says, never a local tag of the same name.
 tag=refs/tags/v$version
 # 2 means the remote has no such tag; anything else non-zero is an error.
@@ -54,7 +56,8 @@ fi
 if git ls-remote --exit-code origin refs/heads/docs-live > /dev/null; then
   git fetch --quiet origin +refs/heads/docs-live:refs/remotes/origin/docs-live
   if git merge-base --is-ancestor "$commit" refs/remotes/origin/docs-live; then
-    echo "docs-live already has v$version."
+    echo "docs-live already has v$version. If its deploy is still waiting, approve it there:"
+    echo "$runs"
     exit 0
   fi
 fi
@@ -66,8 +69,10 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "moved=true" >> "$GITHUB_OUTPUT"
 fi
 
-# CI keeps the built site for a day (docs-dist in ci.yml).
-cat << 'EOF'
-Once CI has built the docs, their deploy waits for your approval. Approve it within a day, or re-run the whole workflow:
-https://github.com/Amorpheuz/chavi-viz/actions/workflows/ci.yml?query=branch%3Adocs-live
+# CI keeps the built site for a day (docs-dist in ci.yml), and runs on docs-live
+# one at a time.
+cat << EOF
+Once CI has built the docs, their deploy waits for your approval:
+$runs
+Approve it within a day. After that, reject it and re-run all jobs. Left waiting, it holds up the next deploy.
 EOF
