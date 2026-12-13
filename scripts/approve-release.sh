@@ -1,6 +1,7 @@
 #!/bin/sh
-# Approves a version CI staged on npm, then deploys the docs with it. npm asks
-# for 2FA here; anything after the version goes to `npm stage approve`.
+# Approves a version CI staged on npm, then starts a deploy of the docs with it,
+# which waits for the owner to approve it on GitHub. npm asks for 2FA here;
+# anything after the version goes to `npm stage approve`.
 #
 #   scripts/approve-release.sh <version> [--otp=<code>]
 set -eu

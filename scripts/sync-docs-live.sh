@@ -1,6 +1,7 @@
 #!/bin/sh
-# Fast-forwards docs-live to a release's tag, which deploys the docs. With no
-# argument the release is whatever npm's `latest` is.
+# Fast-forwards docs-live to a release's tag, which starts a deploy of the docs.
+# The deploy waits for the owner to approve it on GitHub. With no argument the
+# release is whatever npm's `latest` is.
 #
 #   scripts/sync-docs-live.sh [version]
 set -eu
@@ -24,6 +25,8 @@ else
   fi
 fi
 require_plain_version "$version"
+
+runs="https://github.com/Amorpheuz/chavi-viz/actions/workflows/ci.yml?query=branch%3Adocs-live"
 
 # What the remote says, never a local tag of the same name.
 tag=refs/tags/v$version
@@ -53,7 +56,8 @@ fi
 if git ls-remote --exit-code origin refs/heads/docs-live > /dev/null; then
   git fetch --quiet origin +refs/heads/docs-live:refs/remotes/origin/docs-live
   if git merge-base --is-ancestor "$commit" refs/remotes/origin/docs-live; then
-    echo "docs-live already has v$version."
+    echo "docs-live already has v$version. If its deploy is still waiting, approve it there:"
+    echo "$runs"
     exit 0
   fi
 fi
@@ -64,3 +68,11 @@ git push origin "$commit:refs/heads/docs-live"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "moved=true" >> "$GITHUB_OUTPUT"
 fi
+
+# CI keeps the built site for a day (docs-dist in ci.yml), and runs on docs-live
+# one at a time.
+cat << EOF
+Once CI has built the docs, their deploy waits for your approval:
+$runs
+Approve it within a day. After that, reject it and re-run all jobs. Left waiting, it holds up the next deploy.
+EOF
