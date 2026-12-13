@@ -3,11 +3,11 @@
 import "../../src/base.css";
 
 import { afterEach, describe, expect, test } from "vite-plus/test";
-import { commands, userEvent } from "vite-plus/test/browser";
+import { commands, page, userEvent } from "vite-plus/test/browser";
 
 import baseCss from "../../src/base.css?raw";
 import themeCss from "../../src/theme.css?raw";
-import { render } from "../../src/index.ts";
+import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { numpadHolds, numpadNav } from "../fixtures/index.ts";
 import goldenNumpadHolds from "../golden/numpad-holds.html?raw";
 import goldenNumpadNav from "../golden/numpad-nav.html?raw";
@@ -94,6 +94,42 @@ describe("tabs", () => {
     expect(tabs.map((t) => t.left)).toEqual(tabs.map((t) => t.left).toSorted((a, b) => a - b));
     expect(tabs[0]!.left).toBeLessThan(tabs[1]!.left);
     expect(Math.max(...tabs.map((t) => t.bottom))).toBeLessThanOrEqual(layer.top + 0.5);
+  });
+});
+
+describe("a Keymap of many Layers", () => {
+  /** A one-Key board of `n` Layers, named L0, L1 and so on. */
+  const stack = (n: number): HTMLElement =>
+    mount(
+      render(
+        { kind: "layout", version: 1, id: "one", keys: [{ x: 0, y: 0 }] },
+        {
+          kind: "keymap",
+          version: 1,
+          id: "stack",
+          layout: "one",
+          layers: Array.from({ length: n }, (_, i) => ({ id: `L${i}`, bindings: [`${i}`] })),
+        },
+      ),
+    );
+
+  // base.css writes out a rule for each place, so check every one.
+  test("each of 32 radios shows its own Layer alone", () => {
+    const board = stack(32);
+    for (let i = 0; i < 32; i += 1) {
+      radio(board, `L${i}`).checked = true;
+      expect(shown(board)).toEqual([`L${i}`]);
+    }
+  });
+
+  test("past 32, a radio shows every later Layer, so none is out of reach", () => {
+    const board = stack(34);
+    for (const layer of ["L32", "L33"]) {
+      radio(board, layer).checked = true;
+      expect(shown(board)).toEqual(["L32", "L33"]);
+    }
+    radio(board, "L31").checked = true;
+    expect(shown(board)).toEqual(["L31"]);
   });
 });
 
@@ -194,5 +230,76 @@ describe("two boards on one page", () => {
 
     await userEvent.click(tab(second!, "fn"));
     expect([shown(first!), shown(second!)]).toEqual([["nav"], ["fn"]]);
+  });
+});
+
+describe("a board scrolled sideways on a phone", () => {
+  /** A row of 16 Keys whose second-to-last Key holds each Layer's way to the other. */
+  function phoneBoard(): HTMLElement {
+    const keys = Array.from({ length: 16 }, (_, x) => ({ x, y: 0 }));
+    const layout: LayoutInput = { kind: "layout", version: 1, id: "wide", keys };
+    const keymap: KeymapInput = {
+      kind: "keymap",
+      version: 1,
+      id: "wide-main",
+      layout: "wide",
+      layers: [
+        {
+          id: "base",
+          bindings: keys.map((_, i) => (i === 14 ? { hold: { layer: "fn" } } : `${i}`)),
+        },
+        {
+          id: "fn",
+          bindings: keys.map((_, i) =>
+            i === 14 ? { tap: { layer: "base", mode: "to" } } : `F${i}`,
+          ),
+        },
+      ],
+    };
+    return mount(render(layout, keymap));
+  }
+  const layerKey = (board: Element, layer: string) =>
+    board.querySelectorAll<HTMLElement>(`[data-layer=${layer}] .chavi-key`)[14]!;
+  const left = (el: Element) => el.getBoundingClientRect().left;
+  const places = (board: Element) => [...board.querySelectorAll(".chavi-tab")].map(left);
+
+  /** Scrolls until the Layer key is in view, as a swipe would. */
+  function swipeToLayerKey(board: HTMLElement): void {
+    layerKey(board, "base").scrollIntoView({ inline: "end", block: "nearest" });
+    expect(left(layerKey(board, "base"))).toBeGreaterThan(0);
+  }
+
+  function expectInView(key: HTMLElement): void {
+    const { left: from, right: to, width } = key.getBoundingClientRect();
+    expect(width).toBeGreaterThan(0);
+    expect(from).toBeGreaterThanOrEqual(0);
+    expect(to).toBeLessThanOrEqual(window.innerWidth);
+  }
+
+  const ways: [string, (board: HTMLElement) => Promise<void>][] = [
+    ["a Layer key", (board) => userEvent.click(layerKey(board, "base").querySelector("label")!)],
+    ["a tab", (board) => userEvent.click(tab(board, "fn"))],
+    [
+      "an arrow key",
+      async (board) => {
+        radio(board, "base").focus();
+        await userEvent.keyboard("{ArrowRight}");
+      },
+    ],
+  ];
+
+  test.each(ways)("keeps its place when %s switches Layers", async (_, switchToFn) => {
+    await page.viewport(390, 640);
+    const board = phoneBoard();
+    const tabs = places(board);
+    swipeToLayerKey(board);
+    expect(places(board)).toEqual(tabs);
+    const before = left(layerKey(board, "base"));
+
+    await switchToFn(board);
+    expect(shown(board)).toEqual(["fn"]);
+    expectInView(layerKey(board, "fn"));
+    expect(left(layerKey(board, "fn"))).toBeCloseTo(before, 0);
+    expect(places(board)).toEqual(tabs);
   });
 });

@@ -37,7 +37,7 @@ const flat = new Set(["←", "→"]);
 
 /** A letter to measure against, then the symbols, one per Key. */
 const labels = ["E", ...symbols];
-/** Keys per row, few enough that the screenshot shows every one without the Layer scrolling. */
+/** Keys per row, few enough that the screenshot shows every one without the board scrolling. */
 const perRow = 6;
 const layout: LayoutInput = {
   kind: "layout",

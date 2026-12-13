@@ -102,16 +102,17 @@
   outline-offset: 2px;
 }
 
-.chavi-layer:focus-visible {
+/* Drawn on the box the Layers scroll in, which would clip it on the Layer. */
+.chavi-scroll:has(> .chavi-layer:focus-visible) {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
 /*
- * The scroll cue: a shade of the page's ink at each edge of the Layer that
- * has more to scroll. The Layer's own scroll drives each shade's width: the
+ * The scroll cue: a shade of the page's ink at each edge of the Layers' box
+ * that has more to scroll. The box's own scroll drives each shade's width: the
  * start shade grows over the first 1rem of scrolling, and the end shade
- * shrinks over the last. A Layer that doesn't scroll has no timeline, so its
+ * shrinks over the last. A box that doesn't scroll has no timeline, so its
  * shades keep their initial width of nothing. It needs no ground colour, so it
  * can't draw bands on a page whose ground isn't --chavi-paper.
  *
@@ -153,7 +154,7 @@
 }
 
 @supports (animation-timeline: scroll()) {
-  .chavi-layer {
+  .chavi-scroll {
     --_chavi-cue-ink: color-mix(in srgb, currentColor 22%, transparent);
     --_chavi-cue-from: left;
     --_chavi-cue-to: right;
@@ -179,11 +180,11 @@
   }
 
   /*
-   * A right-to-left Layer starts scrolling from its right edge. Its
+   * A right-to-left box starts scrolling from its right edge. Its
    * direction comes from the dir attribute, as :dir() reads it; a page that
    * sets only CSS direction gets the cue mirrored.
    */
-  .chavi-layer:dir(rtl) {
+  .chavi-scroll:dir(rtl) {
     --_chavi-cue-from: right;
     --_chavi-cue-to: left;
   }
@@ -1652,12 +1653,12 @@
  */
 @media (forced-colors: active) {
   /*
-   * Forced colours drop the cue's gradients, so the Layer opts out and draws
-   * them in the user's text colour. Opted out, it would keep the page's own
-   * colours too, so it sets its ink, and so its focus outline, to the user's.
-   * Everything inside it is forced as usual.
+   * Forced colours drop the cue's gradients, so the Layers' box opts out and
+   * draws them in the user's text colour. Opted out, it would keep the page's
+   * own colours too, so it sets its ink, and so its focus outline, to the
+   * user's. Everything inside it is forced as usual.
    */
-  .chavi-layer {
+  .chavi-scroll {
     --_chavi-cue-ink: color-mix(in srgb, CanvasText 45%, transparent);
     forced-color-adjust: none;
     color: CanvasText;
@@ -1665,7 +1666,7 @@
     scrollbar-color: auto;
   }
 
-  .chavi-layer > * {
+  .chavi-scroll > * {
     forced-color-adjust: auto;
   }
 

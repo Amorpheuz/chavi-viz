@@ -3,11 +3,13 @@
 import "../../src/base.css";
 
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import baseCss from "../../src/base.css?raw";
 import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { iso, numpad, twin } from "../fixtures/index.ts";
+import { focusLayer } from "./boards.ts";
+import { nextFrames } from "./frames.ts";
 import {
   box,
   expectTurnedKeysAt,
@@ -95,22 +97,22 @@ describe("Key geometry", () => {
 });
 
 describe("a board wider than its box", () => {
-  test("scrolls inside its Layer while the page reflows", async () => {
+  test("scrolls inside its own box while the page reflows", async () => {
     await page.viewport(320, 640);
     const board = mount(render(...row(16)));
-    const layer = board.querySelector<HTMLElement>(".chavi-layer")!;
-    expect(layer.scrollWidth).toBeGreaterThan(layer.clientWidth);
+    const scroller = board.querySelector<HTMLElement>(".chavi-scroll")!;
+    expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-    layer.scrollLeft = 200;
-    expect(layer.scrollLeft).toBeGreaterThan(0);
+    scroller.scrollLeft = 200;
+    expect(scroller.scrollLeft).toBeGreaterThan(0);
     expectKeysAt(board, row(16)[0], 48, 4);
   });
 
   test("shrinks to fit instead, when a site lowers --chavi-unit-min", async () => {
     await page.viewport(320, 640);
     const board = mount(render(...row(16)), "--chavi-unit-min: 1rem");
-    const layer = board.querySelector<HTMLElement>(".chavi-layer")!;
-    expect(layer.scrollWidth).toBeLessThanOrEqual(layer.clientWidth);
+    const scroller = board.querySelector<HTMLElement>(".chavi-scroll")!;
+    expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
     const unit = box(board.querySelector(".chavi-half")!).width / 16;
     expect(unit).toBeGreaterThan(16);
     expect(unit).toBeLessThan(48);
@@ -120,15 +122,15 @@ describe("a board wider than its box", () => {
   test("stops shrinking at --chavi-unit-min and scrolls", async () => {
     await page.viewport(320, 640);
     const board = mount(render(...row(16)), "--chavi-unit-min: 1.5rem");
-    const layer = board.querySelector<HTMLElement>(".chavi-layer")!;
-    expect(layer.scrollWidth).toBeGreaterThan(layer.clientWidth);
+    const scroller = board.querySelector<HTMLElement>(".chavi-scroll")!;
+    expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
     expectKeysAt(board, row(16)[0], 24, 4);
   });
 
   test("a board that fits does not scroll", async () => {
     await page.viewport(320, 640);
-    const layer = mount(render(numpad.layout, numpad.keymap)).querySelector(".chavi-layer")!;
-    expect(layer.scrollWidth).toBe(layer.clientWidth);
+    const scroller = mount(render(numpad.layout, numpad.keymap)).querySelector(".chavi-scroll")!;
+    expect(scroller.scrollWidth).toBe(scroller.clientWidth);
   });
 });
 
@@ -177,12 +179,12 @@ describe("rotated Keys and split Halves", () => {
     expect(list.left).toBeCloseTo(box(board.querySelector(".chavi-board")!).left, 0);
   });
 
-  test("Halves stay side by side and the Layer scrolls when they don't fit", () => {
+  test("Halves stay side by side and the board scrolls when they don't fit", () => {
     const board = mount(twinNumbered(), `--chavi-split-gap: 20px; width: ${sideBySide(20) - 4}px`);
     const [left, right] = [...board.querySelectorAll(".chavi-half")].map(box);
     expect(right!.top).toBeCloseTo(left!.top, 0);
-    const layer = board.querySelector(".chavi-layer")!;
-    expect(layer.scrollWidth).toBeGreaterThan(layer.clientWidth);
+    const scroller = board.querySelector(".chavi-scroll")!;
+    expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
   });
 
   test("--chavi-wrap: wrap stacks the Halves once they don't fit side by side", () => {
@@ -198,8 +200,8 @@ describe("rotated Keys and split Halves", () => {
       expect.closeTo(48, 0),
       expect.closeTo(48, 0),
     ]);
-    const layer = board.querySelector(".chavi-layer")!;
-    expect(layer.scrollWidth).toBeLessThanOrEqual(layer.clientWidth);
+    const scroller = board.querySelector(".chavi-scroll")!;
+    expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
   });
 
   test("but keeps them side by side while the board fits, with no breakpoint", () => {
@@ -216,8 +218,8 @@ describe("rotated Keys and split Halves", () => {
       twinNumbered(),
       `--chavi-split-gap: 20px; --chavi-unit-min: 1rem; width: ${width}px`,
     );
-    const layer = board.querySelector(".chavi-layer")!;
-    expect(layer.scrollWidth).toBeLessThanOrEqual(layer.clientWidth);
+    const scroller = board.querySelector(".chavi-scroll")!;
+    expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
     const unit = (width - 1 - 20) / 14;
     const [left, right] = [...board.querySelectorAll(".chavi-half")].map(box);
     expect(right!.top).toBeCloseTo(left!.top, 0);
@@ -274,14 +276,14 @@ describe("rotated Keys and split Halves", () => {
     });
   });
 
-  test("at half the viewport, the page reflows while the board scrolls in its Layer", async () => {
+  test("at half the viewport, the page reflows while the board scrolls in its box", async () => {
     await page.viewport(512, 768);
     const board = mount(twinNumbered());
-    const layer = board.querySelector<HTMLElement>(".chavi-layer")!;
-    expect(layer.scrollWidth).toBeGreaterThan(layer.clientWidth);
+    const scroller = board.querySelector<HTMLElement>(".chavi-scroll")!;
+    expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-    layer.scrollLeft = 200;
-    expect(layer.scrollLeft).toBeGreaterThan(0);
+    scroller.scrollLeft = 200;
+    expect(scroller.scrollLeft).toBeGreaterThan(0);
   });
 });
 
@@ -368,6 +370,44 @@ describe("an ISO Enter", () => {
   });
 });
 
+describe("the focused Layer", () => {
+  test("shows the browser's focus ring on the box around it, which would clip its own", async () => {
+    await page.viewport(320, 640);
+    const scroller = await focusLayer(mount(render(...row(16))));
+    expect(getComputedStyle(scroller).outlineStyle).toBe("auto");
+    expect(getComputedStyle(document.activeElement!).outlineStyle).toBe("none");
+  });
+
+  test.each([
+    ["one-piece", () => render(...row(16)), ""],
+    ["split", () => render(twin.layout, twin.keymap), "--chavi-split-gap: 20px"],
+    [
+      "stacked",
+      () => render(twin.layout, twin.keymap),
+      "--chavi-split-gap: 20px; --chavi-wrap: wrap",
+    ],
+  ])("leaves a %s board where it was scrolled to", async (_, html, style) => {
+    await page.viewport(240, 640);
+    const board = mount(html(), style);
+    const scroller = board.querySelector<HTMLElement>(".chavi-scroll")!;
+    const most = scroller.scrollWidth - scroller.clientWidth;
+    expect(most).toBeGreaterThan(40);
+    for (const at of [0, Math.round(most / 2), most]) {
+      scroller.scrollLeft = at;
+      await focusLayer(board);
+      await nextFrames();
+      expect(scroller.scrollLeft).toBeCloseTo(at, 0);
+    }
+  });
+
+  test("scrolls with the arrow keys", async () => {
+    await page.viewport(320, 640);
+    const scroller = await focusLayer(mount(render(...row(16))));
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.poll(() => scroller.scrollLeft).toBeGreaterThan(0);
+  });
+});
+
 describe("the tab and Layer grid", () => {
   test("puts the tab above the chosen Layer", () => {
     const board = mount(render(numpad.layout, numpad.keymap));
@@ -388,11 +428,15 @@ describe("the tab and Layer grid", () => {
 });
 
 describe("base.css stays structural", () => {
-  test("it sets no colour, font or border on any part of the board", () => {
+  test("it sets no colour, font or border, and only moves the focus outline", () => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(baseCss);
     expect(sheet.cssRules.length).toBeGreaterThan(0);
-    const text = [...sheet.cssRules].map((rule) => rule.cssText).join("\n");
-    expect(text).not.toMatch(/\b(color|background|font|border|outline|box-shadow)\b[\w-]*\s*:/);
+    const rules = [...sheet.cssRules].map((rule) => rule.cssText);
+    const text = rules.join("\n");
+    expect(text).not.toMatch(/\b(color|background|font|border|box-shadow)\b[\w-]*\s*:/);
+    const outlined = rules.filter((rule) => /\boutline\b[\w-]*\s*:/.test(rule));
+    expect(outlined).toHaveLength(2);
+    for (const rule of outlined) expect(rule).toContain(":focus-visible");
   });
 });

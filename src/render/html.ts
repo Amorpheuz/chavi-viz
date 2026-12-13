@@ -54,7 +54,16 @@ export function boardHtml(board: BoardNode): string {
   const layers = element(
     "div",
     { class: "chavi-layers", style: properties({ layers: board.layers.length }) },
-    board.layers.map((layer) => layerHtml(board, layer)).join(""),
+    // Every radio and tab comes first, outside the box the Layers share, so
+    // the tabs stay put while a wide board scrolls.
+    board.layers.map((layer) => tabHtml(board, layer)).join("") +
+      element(
+        "div",
+        // Firefox makes a box that scrolls a Tab stop, and this one has no
+        // name. The Layer in it is the stop.
+        { class: "chavi-scroll", tabindex: -1 },
+        board.layers.map((layer) => layerHtml(board, layer)).join(""),
+      ),
   );
   const legend =
     board.legend === undefined
@@ -81,9 +90,15 @@ function legendItemHtml(item: LegendItemNode): string {
   );
 }
 
-function layerHtml(board: BoardNode, layer: LayerNode): string {
-  const radio = `${board.id}-layer-${layer.id}`;
-  const heading = `h${board.headingLevel + 1}`;
+/** The id of a Layer's radio, from the Layer's own id. Its tab's and heading's ids grow from it. */
+const radioId = (board: BoardNode, layer: string): string => `${board.id}-layer-${layer}`;
+
+/**
+ * A Layer's radio, then its tab. base.css matches radios to Layers by their
+ * place, so both lists keep the Keymap's order.
+ */
+function tabHtml(board: BoardNode, layer: LayerNode): string {
+  const radio = radioId(board, layer.id);
   return (
     `<input${attributes({
       class: "chavi-switch",
@@ -96,26 +111,25 @@ function layerHtml(board: BoardNode, layer: LayerNode): string {
       // would join its name; the tab alone names it.
       "aria-labelledby": `${radio}-tab`,
     })}>` +
-    element("label", { class: "chavi-tab", id: `${radio}-tab`, for: radio }, escape(layer.name)) +
+    element("label", { class: "chavi-tab", id: `${radio}-tab`, for: radio }, escape(layer.name))
+  );
+}
+
+function layerHtml(board: BoardNode, layer: LayerNode): string {
+  const title = `${radioId(board, layer.id)}-title`;
+  return element(
+    "section",
+    { class: "chavi-layer", "data-layer": layer.id, tabindex: 0, "aria-labelledby": title },
     element(
-      "section",
-      {
-        class: "chavi-layer",
-        "data-layer": layer.id,
-        tabindex: 0,
-        "aria-labelledby": `${radio}-title`,
-      },
+      `h${board.headingLevel + 1}`,
+      { class: "chavi-layer-title", id: title },
+      escape(`${layer.name} layer`),
+    ) +
       element(
-        heading,
-        { class: "chavi-layer-title", id: `${radio}-title` },
-        escape(`${layer.name} layer`),
-      ) +
-        element(
-          "div",
-          { class: "chavi-board", style: properties({ span: layer.span, apart: layer.apart }) },
-          layer.groups.map((group) => groupHtml(board, group)).join(""),
-        ),
-    )
+        "div",
+        { class: "chavi-board", style: properties({ span: layer.span, apart: layer.apart }) },
+        layer.groups.map((group) => groupHtml(board, group)).join(""),
+      ),
   );
 }
 
@@ -182,10 +196,6 @@ function labelHtml(board: BoardNode, className: string, label: LabelNode): strin
     { class: className, "data-mode": label.mode },
     label.link === undefined
       ? content
-      : element(
-          "label",
-          { class: "chavi-layer-link", for: `${board.id}-layer-${label.link}` },
-          content,
-        ),
+      : element("label", { class: "chavi-layer-link", for: radioId(board, label.link) }, content),
   );
 }
