@@ -132,10 +132,10 @@ function long(): [LayoutInput, KeymapInput] {
 }
 
 const scrollTo = (where: "start" | "middle" | "end") => async (root: HTMLElement) => {
-  const layer = root.querySelector<HTMLElement>(".chavi-layer")!;
-  // A right-to-left Layer scrolls from 0 towards negative offsets.
-  const most = (layer.scrollWidth - layer.clientWidth) * (root.dir === "rtl" ? -1 : 1);
-  layer.scrollLeft = where === "start" ? 0 : where === "middle" ? most / 2 : most;
+  const scroller = root.querySelector<HTMLElement>(".chavi-scroll")!;
+  // A right-to-left box scrolls from 0 towards negative offsets.
+  const most = (scroller.scrollWidth - scroller.clientWidth) * (root.dir === "rtl" ? -1 : 1);
+  scroller.scrollLeft = where === "start" ? 0 : where === "middle" ? most / 2 : most;
   await nextFrames();
 };
 

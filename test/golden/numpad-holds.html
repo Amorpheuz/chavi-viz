@@ -13,6 +13,13 @@
 <div class="chavi-layers" style="--chavi-layers:4">
 <input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-base" value="base" checked aria-labelledby="numpad-holds-layer-base-tab">
 <label class="chavi-tab" id="numpad-holds-layer-base-tab" for="numpad-holds-layer-base">Base</label>
+<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-nav" value="nav" aria-labelledby="numpad-holds-layer-nav-tab">
+<label class="chavi-tab" id="numpad-holds-layer-nav-tab" for="numpad-holds-layer-nav">Nav</label>
+<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-media" value="media" aria-labelledby="numpad-holds-layer-media-tab">
+<label class="chavi-tab" id="numpad-holds-layer-media-tab" for="numpad-holds-layer-media">Media</label>
+<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-fn" value="fn" aria-labelledby="numpad-holds-layer-fn-tab">
+<label class="chavi-tab" id="numpad-holds-layer-fn-tab" for="numpad-holds-layer-fn">Fn</label>
+<div class="chavi-scroll" tabindex="-1">
 <section class="chavi-layer" data-layer="base" tabindex="0" aria-labelledby="numpad-holds-layer-base-title">
 <h3 class="chavi-layer-title" id="numpad-holds-layer-base-title">Base layer</h3>
 <div class="chavi-board" style="--chavi-span:4">
@@ -34,8 +41,6 @@
 <li class="chavi-key" style="--chavi-x:3;--chavi-y:3;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">Enter</span><span class="chavi-hold" data-mode="hold"><label class="chavi-layer-link" for="numpad-holds-layer-nav"><span class="chavi-sr">, hold: </span>Nav</label></span></li>
 <li class="chavi-key" style="--chavi-x:0;--chavi-y:4;--chavi-w:2;--chavi-h:1"><span class="chavi-tap"></span><span class="chavi-hold" data-mode="hold"><label class="chavi-layer-link" for="numpad-holds-layer-nav"><span class="chavi-sr">hold: </span>Nav</label></span></li>
 <li class="chavi-key" style="--chavi-x:2;--chavi-y:4;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="oneshot"><label class="chavi-layer-link" for="numpad-holds-layer-fn"><span class="chavi-sr">One-shot </span>Fn</label></span></li></ul></div></section>
-<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-nav" value="nav" aria-labelledby="numpad-holds-layer-nav-tab">
-<label class="chavi-tab" id="numpad-holds-layer-nav-tab" for="numpad-holds-layer-nav">Nav</label>
 <section class="chavi-layer" data-layer="nav" tabindex="0" aria-labelledby="numpad-holds-layer-nav-title">
 <h3 class="chavi-layer-title" id="numpad-holds-layer-nav-title">Nav layer</h3>
 <div class="chavi-board" style="--chavi-span:4">
@@ -57,8 +62,6 @@
 <li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:3;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">Enter</span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">, hold: </span>Nav</span></li>
 <li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:4;--chavi-w:2;--chavi-h:1"><span class="chavi-tap"></span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">hold: </span>Nav</span></li>
 <li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:4;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="oneshot"><span class="chavi-sr">One-shot </span>Fn</span></li></ul></div></section>
-<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-media" value="media" aria-labelledby="numpad-holds-layer-media-tab">
-<label class="chavi-tab" id="numpad-holds-layer-media-tab" for="numpad-holds-layer-media">Media</label>
 <section class="chavi-layer" data-layer="media" tabindex="0" aria-labelledby="numpad-holds-layer-media-title">
 <h3 class="chavi-layer-title" id="numpad-holds-layer-media-title">Media layer</h3>
 <div class="chavi-board" style="--chavi-span:4">
@@ -80,8 +83,6 @@
 <li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:3;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">Enter</span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">, hold: </span>Nav</span></li>
 <li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:0;--chavi-y:4;--chavi-w:2;--chavi-h:1"><span class="chavi-tap"></span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">hold: </span>Nav</span></li>
 <li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:2;--chavi-y:4;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="oneshot"><span class="chavi-sr">One-shot </span>Fn</span></li></ul></div></section>
-<input class="chavi-switch" type="radio" name="numpad-holds-layer" id="numpad-holds-layer-fn" value="fn" aria-labelledby="numpad-holds-layer-fn-tab">
-<label class="chavi-tab" id="numpad-holds-layer-fn-tab" for="numpad-holds-layer-fn">Fn</label>
 <section class="chavi-layer" data-layer="fn" tabindex="0" aria-labelledby="numpad-holds-layer-fn-title">
 <h3 class="chavi-layer-title" id="numpad-holds-layer-fn-title">Fn layer</h3>
 <div class="chavi-board" style="--chavi-span:4">
@@ -102,6 +103,6 @@
 <li class="chavi-key" style="--chavi-x:2;--chavi-y:3;--chavi-w:1;--chavi-h:1"><span class="chavi-tap">F3</span><span class="chavi-sr">, on 3</span></li>
 <li class="chavi-key" data-binding="transparent" aria-hidden="true" style="--chavi-x:3;--chavi-y:3;--chavi-w:1;--chavi-h:2"><span class="chavi-tap">Enter</span><span class="chavi-hold" data-mode="hold"><span class="chavi-sr">, hold: </span>Nav</span></li>
 <li class="chavi-key" style="--chavi-x:0;--chavi-y:4;--chavi-w:2;--chavi-h:1"><span class="chavi-tap">Esc</span><span class="chavi-hold"><span class="chavi-sr">, hold: </span>Shift</span><span class="chavi-sr">, on the Nav key</span></li>
-<li class="chavi-key" style="--chavi-x:2;--chavi-y:4;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="to"><label class="chavi-layer-link" for="numpad-holds-layer-base"><span class="chavi-sr">Switch to </span>Base</label></span><span class="chavi-sr">, on the Fn key</span></li></ul></div></section></div></section>
+<li class="chavi-key" style="--chavi-x:2;--chavi-y:4;--chavi-w:1;--chavi-h:1"><span class="chavi-tap" data-mode="to"><label class="chavi-layer-link" for="numpad-holds-layer-base"><span class="chavi-sr">Switch to </span>Base</label></span><span class="chavi-sr">, on the Fn key</span></li></ul></div></section></div></div></section>
 </body>
 </html>

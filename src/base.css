@@ -12,7 +12,7 @@
  *                     fit side by side (nowrap)
  *   --chavi-stack-gap the space between stacked Halves (1.5rem)
  *
- * A board wider than its box keeps its size, and its Layer scrolls sideways.
+ * A board wider than its box keeps its size and scrolls sideways.
  */
 
 .chavi {
@@ -60,16 +60,74 @@
   cursor: pointer;
 }
 
-/* The Layer is the scroll container, and focusable so a keyboard can scroll it. */
-.chavi-layer {
-  display: none;
+/*
+ * The scroll container. Every Layer shares it, so a board scrolled sideways
+ * keeps its place when the Layer changes.
+ */
+.chavi-scroll {
   grid-row: 2;
   grid-column: 1 / -1;
   min-width: 0;
   overflow-x: auto;
 }
 
-.chavi-switch:checked + .chavi-tab + .chavi-layer {
+/*
+ * A Layer is focusable, so a keyboard can scroll the box around it. That box
+ * would clip the Layer's focus ring, so the box draws the ring instead.
+ */
+.chavi-scroll:has(> .chavi-layer:focus-visible) {
+  outline: auto;
+}
+
+.chavi-layer:focus-visible {
+  outline: none;
+}
+
+/*
+ * The first radio shows the first Layer, and so on. CSS can't match one
+ * list's place to another's, so each place is written out, up to the 32
+ * Layers QMK, and so VIA and Vial, can hold. Past those, any later radio
+ * shows every later Layer, one above the other, so none is out of reach.
+ */
+.chavi-layer {
+  display: none;
+  /* As wide as its board: a browser scrolls a focused Layer narrower than that back to its start. */
+  min-width: min-content;
+}
+
+.chavi-switch:nth-of-type(1):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(1),
+.chavi-switch:nth-of-type(2):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(2),
+.chavi-switch:nth-of-type(3):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(3),
+.chavi-switch:nth-of-type(4):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(4),
+.chavi-switch:nth-of-type(5):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(5),
+.chavi-switch:nth-of-type(6):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(6),
+.chavi-switch:nth-of-type(7):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(7),
+.chavi-switch:nth-of-type(8):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(8),
+.chavi-switch:nth-of-type(9):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(9),
+.chavi-switch:nth-of-type(10):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(10),
+.chavi-switch:nth-of-type(11):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(11),
+.chavi-switch:nth-of-type(12):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(12),
+.chavi-switch:nth-of-type(13):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(13),
+.chavi-switch:nth-of-type(14):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(14),
+.chavi-switch:nth-of-type(15):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(15),
+.chavi-switch:nth-of-type(16):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(16),
+.chavi-switch:nth-of-type(17):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(17),
+.chavi-switch:nth-of-type(18):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(18),
+.chavi-switch:nth-of-type(19):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(19),
+.chavi-switch:nth-of-type(20):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(20),
+.chavi-switch:nth-of-type(21):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(21),
+.chavi-switch:nth-of-type(22):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(22),
+.chavi-switch:nth-of-type(23):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(23),
+.chavi-switch:nth-of-type(24):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(24),
+.chavi-switch:nth-of-type(25):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(25),
+.chavi-switch:nth-of-type(26):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(26),
+.chavi-switch:nth-of-type(27):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(27),
+.chavi-switch:nth-of-type(28):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(28),
+.chavi-switch:nth-of-type(29):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(29),
+.chavi-switch:nth-of-type(30):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(30),
+.chavi-switch:nth-of-type(31):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(31),
+.chavi-switch:nth-of-type(32):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(32),
+.chavi-switch:nth-of-type(n + 33):checked ~ .chavi-scroll > .chavi-layer:nth-of-type(n + 33) {
   display: block;
 }
 
@@ -123,7 +181,9 @@
   --chavi-u: calc(100cqi / var(--chavi-half-w));
   container-type: inline-size;
   position: relative;
-  flex: 1 0 calc(var(--chavi-half-w) * var(--chavi-u-fit));
+  /* Where it starts, before it grows; Firefox and Safari size the Layer around it from width alone. */
+  width: calc(var(--chavi-half-w) * var(--chavi-u-fit));
+  flex: 1 0 auto;
   max-width: calc(var(--chavi-half-w) * var(--chavi-unit, 3rem));
   aspect-ratio: var(--chavi-half-w) / var(--chavi-half-h);
   margin: calc(var(--chavi-half-y) * var(--chavi-u-fit)) 0 0;

@@ -10,7 +10,15 @@ import baseCss from "../../src/base.css?raw";
 import themeCss from "../../src/theme.css?raw";
 import { render, type KeymapInput, type LayoutInput } from "../../src/index.ts";
 import { iso, numpad, numpadHolds, numpadNav, twin } from "../fixtures/index.ts";
-import { enterIn, isoWithEnterIn, keyIn, mount as mountIn, row, swatchIn } from "./boards.ts";
+import {
+  enterIn,
+  focusLayer,
+  isoWithEnterIn,
+  keyIn,
+  mount as mountIn,
+  row,
+  swatchIn,
+} from "./boards.ts";
 import { channels, underForcedColours } from "./colours.ts";
 import { nextFrames } from "./frames.ts";
 import { box, expectTurnedKeysAt, numbered, onBoard, turned, type WrittenKey } from "./geometry.ts";
@@ -659,6 +667,19 @@ describe("tabs", () => {
   });
 });
 
+describe("a focused Layer", () => {
+  test("shows focus as a 2px ink outline on the box it scrolls in", async () => {
+    const board = mount(render(numpadNav.layout, numpadNav.keymap));
+    const style = getComputedStyle(await focusLayer(board));
+    expect([style.outlineWidth, style.outlineStyle, value(style.outlineColor)]).toEqual([
+      "2px",
+      "solid",
+      computed(INK),
+    ]);
+    expect(getComputedStyle(document.activeElement!).outlineStyle).toBe("none");
+  });
+});
+
 describe("Keys", () => {
   test("have a 55% ink edge, rounded at a tenth of a key unit", () => {
     const key = keyIn(mount(render(numpad.layout, numpad.keymap)), null);
@@ -817,46 +838,46 @@ describe("settings", () => {
 describe("the scroll cue", () => {
   const hasScrollTimelines = CSS.supports("animation-timeline: scroll()");
 
-  /** Scrolls the Layer to `at`, a share of its scroll from its start, and reads each shade's width. */
-  async function shades(layer: HTMLElement, at: number): Promise<[string, string]> {
-    // A right-to-left Layer scrolls from 0 towards negative offsets.
-    const towardsEnd = getComputedStyle(layer).direction === "rtl" ? -1 : 1;
-    layer.scrollLeft = (layer.scrollWidth - layer.clientWidth) * at * towardsEnd;
+  /** Scrolls the Layers' box to `at`, a share of its scroll from its start, and reads each shade's width. */
+  async function shades(scroller: HTMLElement, at: number): Promise<[string, string]> {
+    // A right-to-left box scrolls from 0 towards negative offsets.
+    const towardsEnd = getComputedStyle(scroller).direction === "rtl" ? -1 : 1;
+    scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) * at * towardsEnd;
     await nextFrames();
-    const style = getComputedStyle(layer);
+    const style = getComputedStyle(scroller);
     return [
       style.getPropertyValue("--_chavi-cue-start").trim(),
       style.getPropertyValue("--_chavi-cue-end").trim(),
     ];
   }
 
-  /** Where a background layer sits across the Layer: 0% at its left, 100% at its right. */
-  const across = (layer: HTMLElement, index: number) =>
-    splitAtTopLevel(getComputedStyle(layer).backgroundPositionX, ",")[index]!.trim();
+  /** Where a background layer sits across the box: 0% at its left, 100% at its right. */
+  const across = (scroller: HTMLElement, index: number) =>
+    splitAtTopLevel(getComputedStyle(scroller).backgroundPositionX, ",")[index]!.trim();
 
   const longRow = () => render(...row(16, (tap) => tap, 0));
-  const layerIn = (root: ParentNode) => root.querySelector<HTMLElement>(".chavi-layer")!;
+  const scrollerIn = (root: ParentNode) => root.querySelector<HTMLElement>(".chavi-scroll")!;
 
   test.runIf(hasScrollTimelines)("shades only an edge with more to scroll", async () => {
     await page.viewport(320, 640);
-    const layer = layerIn(mount(longRow()));
-    expect(await shades(layer, 0)).toEqual(["0px", "16px"]);
-    expect(await shades(layer, 0.5)).toEqual(["16px", "16px"]);
-    expect(await shades(layer, 1)).toEqual(["16px", "0px"]);
-    // The start shade is the first layer, at the left; the end shade the second, at the right.
-    expect([across(layer, 0), across(layer, 1)]).toEqual(["0%", "100%"]);
+    const scroller = scrollerIn(mount(longRow()));
+    expect(await shades(scroller, 0)).toEqual(["0px", "16px"]);
+    expect(await shades(scroller, 0.5)).toEqual(["16px", "16px"]);
+    expect(await shades(scroller, 1)).toEqual(["16px", "0px"]);
+    // The start shade is the first background layer, at the left; the end shade the second, at the right.
+    expect([across(scroller, 0), across(scroller, 1)]).toEqual(["0%", "100%"]);
   });
 
   test.runIf(hasScrollTimelines)("grows with the first rem of scrolling", async () => {
     await page.viewport(320, 640);
-    const layer = layerIn(mount(longRow()));
-    const [start] = await shades(layer, 8 / (layer.scrollWidth - layer.clientWidth));
+    const scroller = scrollerIn(mount(longRow()));
+    const [start] = await shades(scroller, 8 / (scroller.scrollWidth - scroller.clientWidth));
     expect(Number.parseFloat(start)).toBeCloseTo(8, 0);
   });
 
   test.runIf(hasScrollTimelines)("draws nothing on a board that fits", async () => {
-    const layer = layerIn(mount(render(numpad.layout, numpad.keymap)));
-    expect(await shades(layer, 0)).toEqual(["0px", "0px"]);
+    const scroller = scrollerIn(mount(render(numpad.layout, numpad.keymap)));
+    expect(await shades(scroller, 0)).toEqual(["0px", "0px"]);
   });
 
   test.runIf(hasScrollTimelines)(
@@ -865,11 +886,11 @@ describe("the scroll cue", () => {
       await page.viewport(320, 640);
       mount(longRow());
       document.querySelector("main")!.dir = "rtl";
-      const layer = layerIn(document);
-      expect(await shades(layer, 0)).toEqual(["0px", "16px"]);
-      expect(await shades(layer, 1)).toEqual(["16px", "0px"]);
+      const scroller = scrollerIn(document);
+      expect(await shades(scroller, 0)).toEqual(["0px", "16px"]);
+      expect(await shades(scroller, 1)).toEqual(["16px", "0px"]);
       // Mirrored: the start shade at the right, the end shade at the left.
-      expect([across(layer, 0), across(layer, 1)]).toEqual(["100%", "0%"]);
+      expect([across(scroller, 0), across(scroller, 1)]).toEqual(["100%", "0%"]);
     },
   );
 
@@ -882,9 +903,9 @@ describe("the scroll cue", () => {
         "* { animation-delay: -1ms !important; animation-duration: 1ms !important; animation-play-state: paused !important; }";
       document.head.append(reset);
       try {
-        const layer = layerIn(mount(longRow()));
-        expect(await shades(layer, 0)).toEqual(["0px", "16px"]);
-        expect(await shades(layer, 1)).toEqual(["16px", "0px"]);
+        const scroller = scrollerIn(mount(longRow()));
+        expect(await shades(scroller, 0)).toEqual(["0px", "16px"]);
+        expect(await shades(scroller, 1)).toEqual(["16px", "0px"]);
       } finally {
         reset.remove();
       }
@@ -892,13 +913,13 @@ describe("the scroll cue", () => {
   );
 
   test("needs no ground colour, so it never paints the page's ground", () => {
-    const layer = layerIn(mount(longRow()));
-    expect(getComputedStyle(layer).backgroundImage).not.toContain(serialised("Canvas"));
-    expect(value(getComputedStyle(layer).backgroundColor)).toBe(TRANSPARENT);
+    const scroller = scrollerIn(mount(longRow()));
+    expect(getComputedStyle(scroller).backgroundImage).not.toContain(serialised("Canvas"));
+    expect(value(getComputedStyle(scroller).backgroundColor)).toBe(TRANSPARENT);
   });
 
   test.skipIf(hasScrollTimelines)("is left out where scroll timelines aren't supported", () => {
-    expect(getComputedStyle(layerIn(mount(longRow()))).backgroundImage).toBe("none");
+    expect(getComputedStyle(scrollerIn(mount(longRow()))).backgroundImage).toBe("none");
   });
 });
 
@@ -1012,21 +1033,23 @@ describe("under forced colours", () => {
   });
 
   test("the scroll cue draws in the user's colours, and the board inside is forced as usual", () => {
-    const layer = mount(render(numpad.layout, numpad.keymap)).querySelector<HTMLElement>(
-      ".chavi-layer",
+    const scroller = mount(render(numpad.layout, numpad.keymap)).querySelector<HTMLElement>(
+      ".chavi-scroll",
     )!;
-    expect(getComputedStyle(layer).forcedColorAdjust).toBe("none");
-    expect(getComputedStyle(layer.querySelector(".chavi-board")!).forcedColorAdjust).toBe("auto");
-    expect(getComputedStyle(layer.querySelector(".chavi-key")!).forcedColorAdjust).toBe("auto");
+    expect(getComputedStyle(scroller).forcedColorAdjust).toBe("none");
+    expect(getComputedStyle(scroller.querySelector(".chavi-board")!).forcedColorAdjust).toBe(
+      "auto",
+    );
+    expect(getComputedStyle(scroller.querySelector(".chavi-key")!).forcedColorAdjust).toBe("auto");
   });
 
-  test("the Layer keeps the user's colours, its focus outline included, whatever the page sets", () => {
-    const layer = mount(
+  test("the Layers' box keeps the user's colours, its focus outline included, whatever the page sets", () => {
+    const scroller = mount(
       render(numpad.layout, numpad.keymap),
       "color: rgb(200, 0, 0)",
-    ).querySelector<HTMLElement>(".chavi-layer")!;
-    layer.style.backgroundColor = "rgb(0, 200, 0)";
-    const style = getComputedStyle(layer);
+    ).querySelector<HTMLElement>(".chavi-scroll")!;
+    scroller.style.backgroundColor = "rgb(0, 200, 0)";
+    const style = getComputedStyle(scroller);
     expect(value(style.color)).toBe(computed("CanvasText"));
     expect(value(style.outlineColor)).toBe(computed("CanvasText"));
   });

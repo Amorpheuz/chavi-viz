@@ -71,11 +71,11 @@ describe("the board", () => {
 });
 
 describe("the Layer", () => {
-  test("is a checked radio, then its tab, then its section, in a grid sized for one Layer", () => {
+  test("is a checked radio, then its tab, then the box its section scrolls in, in a grid sized for one Layer", () => {
     const board = mount(render(numpad.layout, numpad.keymap));
     const layers = board.querySelector(".chavi-layers")!;
     expect(style(layers, "--chavi-layers")).toBe("1");
-    const [radio, tab, section] = [...layers.children] as HTMLElement[];
+    const [radio, tab, scroller] = [...layers.children] as HTMLElement[];
     expect(layers.children).toHaveLength(3);
 
     expect(radio).toBeInstanceOf(HTMLInputElement);
@@ -89,6 +89,9 @@ describe("the Layer", () => {
     expect((tab as HTMLLabelElement).htmlFor).toBe("numpad-main-layer-base");
     expect(tab!.textContent).toBe("Base");
 
+    expect(scroller!.matches("div.chavi-scroll[tabindex='-1']")).toBe(true);
+    expect(scroller!.children).toHaveLength(1);
+    const section = scroller!.firstElementChild as HTMLElement | null;
     expect(section!.matches("section.chavi-layer[data-layer=base]")).toBe(true);
     expect(section!.tabIndex).toBe(0);
     expect(section!.getAttribute("aria-labelledby")).toBe("numpad-main-layer-base-title");
@@ -103,25 +106,27 @@ describe("the Layer", () => {
 });
 
 describe("several Layers", () => {
-  test("each get a radio, a tab and a section, in Layer order, with only the base checked", () => {
+  test("each get a radio and a tab, then a section in one shared box, in Layer order, with only the base checked", () => {
     const board = mount(render(numpadNav.layout, numpadNav.keymap));
     const layers = board.querySelector(".chavi-layers")!;
     expect(style(layers, "--chavi-layers")).toBe("3");
     expect(
-      [...layers.children].map((el) => {
+      [...layers.children, ...layers.querySelector(".chavi-scroll")!.children].map((el) => {
         if (el instanceof HTMLInputElement) return `radio ${el.id} ${el.name} ${el.checked}`;
         if (el instanceof HTMLLabelElement) return `tab ${el.htmlFor} ${el.textContent}`;
+        if (el.matches(".chavi-scroll")) return "scroll";
         return `${el.className} ${el.getAttribute("aria-labelledby")}`;
       }),
     ).toEqual([
       "radio numpad-nav-layer-base numpad-nav-layer true",
       "tab numpad-nav-layer-base Base",
-      "chavi-layer numpad-nav-layer-base-title",
       "radio numpad-nav-layer-nav numpad-nav-layer false",
       "tab numpad-nav-layer-nav Nav",
-      "chavi-layer numpad-nav-layer-nav-title",
       "radio numpad-nav-layer-fn numpad-nav-layer false",
       "tab numpad-nav-layer-fn Fn",
+      "scroll",
+      "chavi-layer numpad-nav-layer-base-title",
+      "chavi-layer numpad-nav-layer-nav-title",
       "chavi-layer numpad-nav-layer-fn-title",
     ]);
     expect([...board.querySelectorAll(".chavi-layer-title")].map((h) => h.textContent)).toEqual([

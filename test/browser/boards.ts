@@ -1,3 +1,6 @@
+import { expect } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
+
 import type { BindingInput, KeymapInput, LayoutInput } from "../../src/index.ts";
 import { iso } from "../fixtures/index.ts";
 
@@ -50,3 +53,13 @@ export const swatchIn = (board: Element, slot: number): HTMLElement =>
 
 export const enterIn = (board: Element): HTMLElement =>
   board.querySelector<HTMLElement>('.chavi-key[data-shape="two-rectangles"]')!;
+
+/** Focuses the shown Layer from the keyboard, by Tab from its radio, and returns the box it scrolls in. */
+export async function focusLayer(board: Element): Promise<HTMLElement> {
+  board.querySelector<HTMLElement>(".chavi-switch:checked")!.focus();
+  await userEvent.tab();
+  const scroller = board.querySelector<HTMLElement>(".chavi-scroll")!;
+  const shown = [...scroller.children].find((layer) => layer.checkVisibility());
+  expect(document.activeElement).toBe(shown);
+  return scroller;
+}

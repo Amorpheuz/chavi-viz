@@ -36,10 +36,11 @@ The markup below is the contract. The contract tests check these classes, attrib
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `section.chavi`             | The root. Its `id` is the `id` option (the Keymap's `id` by default).                                                                                                                       |
 | `.chavi-title`              | The heading, at `headingLevel`. Holds `.chavi-layout-name` and `.chavi-keymap-name`.                                                                                                        |
-| `.chavi-layers`             | The grid that holds every Layer's radio, tab and section, in that order.                                                                                                                    |
+| `.chavi-layers`             | The grid that holds every Layer's radio and tab, in Layer order, and then `.chavi-scroll`.                                                                                                  |
 | `input.chavi-switch`        | A radio, one per Layer. Visually hidden, and the one the keyboard operates.                                                                                                                 |
 | `label.chavi-tab`           | The tab for a Layer. It follows its radio directly.                                                                                                                                         |
-| `section.chavi-layer`       | A Layer, with `data-layer` set to the Layer's `id`. Scrolls sideways and has `tabindex="0"`.                                                                                                |
+| `div.chavi-scroll`          | The box that scrolls a wide board sideways. Every Layer is in it, so the board keeps its place when the Layer changes. Has `tabindex="-1"`, so it isn't a Tab stop of its own.              |
+| `section.chavi-layer`       | A Layer, with `data-layer` set to the Layer's `id`. Has `tabindex="0"`, so a keyboard can scroll the box around it.                                                                         |
 | `.chavi-layer-title`        | A visually hidden heading, one level below the title.                                                                                                                                       |
 | `.chavi-board`              | The Layer's Keys, in one or two groups. Carries `--chavi-span` and, unless its groups touch, `--chavi-apart`.                                                                               |
 | `ul.chavi-half`             | A group of Keys. A split board has two, with `data-half="left"` and `data-half="right"`. A one-piece board has one, with no `data-half`.                                                    |
@@ -91,6 +92,16 @@ There is no state attribute. Style the current tab and focus from the radio, whi
 }
 ```
 
+`.chavi-scroll` would clip a focus ring on the Layer inside it, so `base.css` draws the browser's ring on `.chavi-scroll` instead. To style it:
+
+```css
+.chavi-scroll:has(> .chavi-layer:focus-visible) {
+  /* keyboard focus on the Layer */
+}
+```
+
+`base.css` shows one Layer at a time for up to 32 Layers, the most QMK can hold. From the 33rd on, choosing any of their tabs shows all of them, one above the other.
+
 ## Settings
 
 Set a setting on any ancestor of the board, such as `:root`, `body` or a wrapper element. Settings are inherited, so one value covers every board below it.
@@ -108,7 +119,7 @@ Read by `base.css`.
 | `--chavi-wrap`      | Set to `wrap` to stack a split board's Halves once they no longer fit side by side.                                                                                 | `nowrap`                  |
 | `--chavi-stack-gap` | The space between stacked Halves.                                                                                                                                   | `1.5rem`                  |
 
-A board wider than its box at `--chavi-unit-min` keeps that size, and its Layer scrolls sideways.
+A board wider than its box at `--chavi-unit-min` keeps that size and scrolls sideways.
 
 ### Colour, font and Labels
 
@@ -234,7 +245,7 @@ Load `base.css` and skip `theme.css`. `base.css` positions every Key but gives i
 Keep these in mind:
 
 - Size Labels from `--chavi-u`, not a fixed length, so they follow the Key as the board shrinks.
-- Give the focused Layer (`.chavi-layer:focus-visible`) and the focused tab a visible outline. The Layer scrolls and can take focus.
+- Give the focused tab a visible outline. `base.css` draws one for the focused Layer; to restyle it, style `.chavi-scroll`, as [above](#layer-state), because an outline on the Layer is clipped.
 - A Key with `data-shape="two-rectangles"` draws its second rectangle as an empty `::before` with `z-index: -1`. Give it the same fill and border as the Key; left unstyled, it doesn't show.
 - Fill and border go on the Key, not a wrapper. `base.css` sets `isolation: isolate` on each Key so that anything drawn behind the Labels stays above the Key's background.
 - `transparent` and `none` Keys are `aria-hidden`. Dim them with `[data-binding]`.
