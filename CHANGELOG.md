@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/Amorpheuz/chavi-viz/compare/v0.1.1...v0.2.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* the Layers moved into a new div.chavi-scroll, after every radio and tab. Use base.css and the HTML from the same version. Styles that treat .chavi-layer as the scroller, such as focus outlines and edge margins, move to .chavi-scroll. The selector ".chavi-switch:checked + .chavi-tab + .chavi-layer" no longer matches. Past 32 Layers, choosing any later one shows all of those together.
+
+### Bug Fixes
+
+* **deps:** update dependency vue to v3.5.47 ([#96](https://github.com/Amorpheuz/chavi-viz/issues/96)) ([6c7563f](https://github.com/Amorpheuz/chavi-viz/commit/6c7563f3487b59ec9865578d440990f187891274))
+* keep a board's place when the Layer changes ([#102](https://github.com/Amorpheuz/chavi-viz/issues/102)) ([b156fc2](https://github.com/Amorpheuz/chavi-viz/commit/b156fc2d8e026ad277f149ac419cb08163aa284e))
+
 ## [0.1.1](https://github.com/Amorpheuz/chavi-viz/compare/v0.1.0...v0.1.1) (2026-12-12)
 
 The first version on npm. 0.1.0 was tagged, but a fault in the release workflow stopped it from being published. The package is the same; everything it brings is listed under 0.1.0.
