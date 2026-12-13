@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.0](https://github.com/Amorpheuz/chavi-viz/compare/v0.1.1...v0.2.0) (2026-12-13)
+
+On a narrow screen, a board now keeps its place when you switch Layers. This changes the HTML that `render` returns, so check the upgrade notes if you have CSS of your own.
+
+### Fixed
+
+- Pressing a Layer key on a board scrolled sideways no longer sends the board back to its left edge, with the key you pressed off screen. Switching by a tab or the arrow keys keeps its place too.
+- A screen reader now reads every Layer's radio button, then the open Layer. The open Layer used to sit between the radio buttons.
+
+### Upgrading from 0.1.1
+
+Every Layer now sits in one scrolling box, a new `div.chavi-scroll`, which comes after all the radio buttons and tabs.
+
+- **Use `base.css` and the HTML from the same version.** If you copied `base.css` or saved the HTML, update both. With the old `base.css`, the new HTML shows no Layer.
+- **Move scrolling styles from `.chavi-layer` to `.chavi-scroll`**, such as a margin that takes the board to the edge of the screen.
+- **Move the Layer's focus outline too.** Use `.chavi-scroll:has(> .chavi-layer:focus-visible)` in place of `.chavi-layer:focus-visible`, which is now clipped. Without Ink, a general `:focus-visible` style no longer shows on the Layer either; the browser's own outline does.
+- **`.chavi-switch:checked + .chavi-tab + .chavi-layer` no longer matches.** `.chavi-switch:checked + .chavi-tab`, for the current tab, still does.
+- **Keymaps of more than 32 Layers:** choosing any Layer after the 32nd shows all of those together. QMK allows 32 at most.
+
+The [CSS reference](https://chavi.amorpheuz.dev/reference/css/) describes the new markup.
+
 ## [0.1.1](https://github.com/Amorpheuz/chavi-viz/compare/v0.1.0...v0.1.1) (2026-12-12)
 
 The first version on npm. 0.1.0 was tagged, but a fault in the release workflow stopped it from being published. The package is the same; everything it brings is listed under 0.1.0.
