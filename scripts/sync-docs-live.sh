@@ -1,6 +1,7 @@
 #!/bin/sh
-# Fast-forwards docs-live to a release's tag, which deploys the docs. With no
-# argument the release is whatever npm's `latest` is.
+# Fast-forwards docs-live to a release's tag, which starts a deploy of the docs.
+# The deploy waits for the owner to approve it on GitHub. With no argument the
+# release is whatever npm's `latest` is.
 #
 #   scripts/sync-docs-live.sh [version]
 set -eu
@@ -64,3 +65,9 @@ git push origin "$commit:refs/heads/docs-live"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "moved=true" >> "$GITHUB_OUTPUT"
 fi
+
+# CI keeps the built site for a day (docs-dist in ci.yml).
+cat << 'EOF'
+Once CI has built the docs, their deploy waits for your approval. Approve it within a day, or re-run the whole workflow:
+https://github.com/Amorpheuz/chavi-viz/actions/workflows/ci.yml?query=branch%3Adocs-live
+EOF

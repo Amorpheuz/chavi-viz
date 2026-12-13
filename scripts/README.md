@@ -45,15 +45,17 @@ scripts/packed-suite.sh chavi-viz-0.0.0.tgz node
 
 ## approve-release.sh
 
-Approves a version CI has staged on npm, confirms npm serves it, then fast-forwards `docs-live` to its tag, which deploys the docs. npm asks for 2FA; pass `--otp=<code>` to give it up front. A version already approved on npmjs.com skips straight to moving `docs-live`:
+Approves a version CI has staged on npm, confirms npm serves it, then fast-forwards `docs-live` to its tag, which starts a deploy of the docs. npm asks for 2FA; pass `--otp=<code>` to give it up front. A version already approved on npmjs.com skips straight to moving `docs-live`:
 
 ```sh
 scripts/approve-release.sh 0.1.0
 ```
 
+The docs deploy then waits for approval: open the CI run on `docs-live`, choose **Review deployments**, tick `docs` and approve. CI keeps the built site for a day, so after that the whole run has to be re-run.
+
 ## sync-docs-live.sh
 
-Fast-forwards `docs-live` to a release's tag, never forcing it. The tag must exist on the remote and be on `main`. With no argument the release is npm's `latest`, which is how the daily workflow calls it, and a `latest` with no tag is left alone without failing:
+Fast-forwards `docs-live` to a release's tag, never forcing it, and prints where to approve the deploy that starts. The tag must exist on the remote and be on `main`, and GitHub takes the push only if `check`, `test`, `pack` and `site` passed on its commit. With no argument the release is npm's `latest`, which is how the daily workflow calls it, and a `latest` with no tag is left alone without failing:
 
 ```sh
 scripts/sync-docs-live.sh [version]

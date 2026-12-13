@@ -165,7 +165,8 @@ jobs:
           retention-days: 1
 
   # Runs nothing from the site: only its wrangler config, the built files and
-  # an exactly pinned wrangler.
+  # an exactly pinned wrangler. The docs environment holds it until the owner
+  # approves, which has to be before docs-dist expires.
   docs-deploy:
     needs: site
     if: github.ref == 'refs/heads/docs-live' && needs.site.outputs.keep-dist == 'true'

@@ -134,6 +134,7 @@ describe("sync-docs-live.sh", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(remoteDocsLive()).toBe(sha);
     expect(readFileSync(outputFile, "utf8")).toContain("moved=true");
+    expect(result.stdout).toContain("waits for your approval");
   });
 
   test("leaves docs-live alone when npm's latest is not a plain version", () => {
@@ -194,6 +195,7 @@ describe("sync-docs-live.sh", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(remoteDocsLive()).toBe(sha);
     expect(existsSync(outputFile)).toBe(false);
+    expect(result.stdout).not.toContain("approval");
   });
 
   test("will not overwrite a docs-live that has diverged", () => {
@@ -253,6 +255,7 @@ describe("approve-release.sh", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(npmCalls()).toContain("stage approve 33333333-3333-4333-8333-333333333333");
     expect(remoteDocsLive()).toBe(sha);
+    expect(result.stdout).toContain("waits for your approval");
   });
 
   test("passes a one-time password on to npm", () => {
