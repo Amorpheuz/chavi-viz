@@ -82,6 +82,23 @@ export function importVial(input: VialInput, options: VialOptions = {}): ImportR
   });
 }
 
+/** What a board is called when its definition has no name, which Vial doesn't ask for. */
+const defaultName = "Keyboard";
+
+/**
+ * The id of a board its definition doesn't name: `keyboard-` and the uid
+ * its keymap was saved with, in hex, so that most such boards differ and
+ * one imported again keeps its id. The uid is set in the firmware and meant
+ * for one model, but some makers copy another board's, and those boards
+ * share an id. It has 64 bits, so `JSON.parse` has rounded it, the same way
+ * each time. Without one, or with the -1 Vial saves for a board that has
+ * none, the id is undefined.
+ */
+const idFromUid = (uid: unknown): string | undefined =>
+  typeof uid === "number" && Number.isInteger(uid) && uid > 0
+    ? `keyboard-${uid.toString(16)}`
+    : undefined;
+
 /** The vial_protocol whose keycode numbers chavi-viz can spell out from hex. */
 const decodedProtocol = 6;
 
@@ -98,7 +115,7 @@ function readVial(
     issues.error("invalid-type", "", "Pass the two files as { definition, keymap }.");
     return undefined;
   }
-  const definition = readDefinition(input.definition, "Vial", issues);
+  const definition = readDefinition(input.definition, "Vial", issues, defaultName);
   if (!isFields(input.keymap)) {
     issues.error("invalid-type", "/keymap", "A keymap saved from Vial must be an object.");
     return undefined;
@@ -117,6 +134,7 @@ function readVial(
   warnIgnored(saved, issues);
   return {
     name: definition.name,
+    id: definition.named ? undefined : idFromUid(saved.uid),
     rows: definition.rows,
     rowsPath: "/definition/layouts/keymap",
     matrix: definition.matrix,

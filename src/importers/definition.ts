@@ -9,7 +9,10 @@ import type { KeyLabel } from "./keycodes.ts";
 /** What a reader takes from a definition. */
 export interface Definition {
   fields: Fields;
+  /** The board's name, or the app's default when the definition has none. */
   name: string;
+  /** Whether the definition gave the name. */
+  named: boolean;
   matrix: Matrix;
   layouts: Fields;
   /** The KLE rows, as written. */
@@ -18,20 +21,31 @@ export interface Definition {
 
 /**
  * The parts of a definition the stages need, or undefined when any is
- * missing. `app` names the definition in messages, as "VIA" or "Vial".
+ * missing. `app` names the definition in messages, as "VIA" or "Vial". An
+ * app that lets a definition leave out its name passes a `defaultName`,
+ * which such a board takes with a `board-name-defaulted` warning.
  */
 export function readDefinition(
   definition: unknown,
   app: string,
   issues: Issues,
+  defaultName?: string,
 ): Definition | undefined {
   const subject = `A ${app} definition`;
   if (!isFields(definition)) {
     issues.error("invalid-type", "/definition", `${subject} must be an object.`);
     return undefined;
   }
-  const { name, matrix, layouts } = definition;
-  if (name === undefined) {
+  const { matrix, layouts } = definition;
+  const named = definition.name !== undefined;
+  const name = named ? definition.name : defaultName;
+  if (!named && defaultName !== undefined) {
+    issues.warning(
+      "board-name-defaulted",
+      "/definition/name",
+      `The definition doesn't name the board, so it is called ${JSON.stringify(defaultName)}. Add a "name" to the definition to give the board its own name and ids.`,
+    );
+  } else if (name === undefined) {
     issues.error("missing-field", "/definition/name", `${subject} needs the board's "name".`);
   } else if (typeof name !== "string") {
     issues.error("invalid-type", "/definition/name", `${subject}'s "name" must be a string.`);
@@ -81,7 +95,7 @@ export function readDefinition(
   if (typeof name !== "string" || size === undefined || !isFields(layouts) || rows === undefined) {
     return undefined;
   }
-  return { fields: definition, name, matrix: size, layouts, rows };
+  return { fields: definition, name, named, matrix: size, layouts, rows };
 }
 
 /**

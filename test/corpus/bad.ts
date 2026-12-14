@@ -978,6 +978,12 @@ export const badVialImports: BadVialImport[] = [
     imports: true,
   },
   {
+    name: "a definition without a name",
+    input: { definition: { ...definition, name: undefined }, keymap: vialSaved },
+    issues: [["board-name-defaulted", "/definition/name"]],
+    imports: true,
+  },
+  {
     name: "hex from an older vial_protocol",
     input: {
       definition,

@@ -169,6 +169,49 @@ test("the id and labels options work as VIA's do", () => {
   expect(bound(result, 0)).toEqual({ tap: "⌘", code: "KC_LGUI" });
 });
 
+describe("a definition without a name, which Vial doesn't ask for", () => {
+  const { name: _, ...nameless } = definition;
+  const ids = (result: ReturnType<typeof importVial>) =>
+    result.ok ? [result.layout.id, result.layout.name, result.keymap.id] : found(result);
+
+  test("imports under a general name, with a warning and an id from the keymap's uid", () => {
+    const result = importAndRender(nameless, { ...saved, uid: 0xd4a36200 });
+    expect(found(result)).toEqual([["warning", "board-name-defaulted", "/definition/name"]]);
+    expect(ids(result)).toEqual(["keyboard-d4a36200", "Keyboard", "keyboard-d4a36200-keymap"]);
+  });
+
+  test("a uid past 2^53, as Vial's are, gives one id every time", () => {
+    const read = () =>
+      importAndRender(nameless, { ...saved, uid: JSON.parse("7311029245117213291") });
+    expect(ids(read())).toEqual(ids(read()));
+    expect(read().layout.id).toMatch(/^keyboard-[0-9a-f]{16}$/);
+  });
+
+  test.each([undefined, -1, 0, 1.5, "1"])("a uid of %s gives the plain id", (uid) => {
+    expect(ids(importAndRender(nameless, { ...saved, uid }))).toEqual([
+      "keyboard",
+      "Keyboard",
+      "keyboard-keymap",
+    ]);
+  });
+
+  test("the id option wins over the uid, and an earlier import's ids over both", () => {
+    const options = { id: { layout: "mine", keymap: "daily" } };
+    const named = importAndRender(nameless, saved, options);
+    expect(ids(named)).toEqual(["mine", "Keyboard", "daily"]);
+    const { layout, keymap } = named;
+    const previous = { layout, keymap };
+    expect(ids(importAndRender(nameless, saved, { previous }))).toEqual([
+      "mine",
+      "Keyboard",
+      "daily",
+    ]);
+    expect(
+      ids(importAndRender(nameless, saved, { id: { layout: "other", keymap: "other" }, previous })),
+    ).toEqual(["mine", "Keyboard", "daily"]);
+  });
+});
+
 test("a board's own keycodes, USERnn, by the definition's names", () => {
   const result = importVial({
     definition: { ...definition, customKeycodes: [{ name: "Sniping Mode", shortName: "Snipe" }] },
@@ -444,9 +487,9 @@ describe("report what stops an import as an error, never a throw", () => {
       ],
     ],
     [
-      "a definition without a name",
-      { definition: { ...definition, name: undefined }, keymap: saved },
-      [["error", "missing-field", "/definition/name"]],
+      "a definition whose name isn't text",
+      { definition: { ...definition, name: null }, keymap: saved },
+      [["error", "invalid-type", "/definition/name"]],
     ],
     [
       "a saved keymap without its layout",
