@@ -10,8 +10,10 @@ import type { ImportedLayer } from "./prune.ts";
 
 /** What an Importer has built, ready to write. */
 export interface ImportedBoard {
-  /** The definition's name for the board. */
+  /** The definition's name for the board, or the Importer's when it has none. */
   name: string;
+  /** The Layout's id, when it isn't to be made from the name. */
+  id?: string | undefined;
   keys: readonly BuiltKey[];
   layers: readonly ImportedLayer[];
 }
@@ -26,16 +28,16 @@ export interface ImportIds {
 
 /**
  * The Layout and Keymap of an imported board, in the newest format version
- * with a `$schema` line. The Layout is named by the definition and its id
- * is a slug of that name; the Keymap's id is the Layout's with `-keymap`.
- * `ids` replaces either. Each Key is written with only what differs from
- * the format's defaults, to a millionth of a key unit.
+ * with a `$schema` line. The Layout takes the board's name, and its id or a
+ * slug of that name; the Keymap's id is the Layout's with `-keymap`. `ids`
+ * replaces either. Each Key is written with only what differs from the
+ * format's defaults, to a millionth of a key unit.
  */
 export function writeDocuments(
   board: ImportedBoard,
   ids: ImportIds = {},
 ): { layout: LayoutInput; keymap: KeymapInput } {
-  const layoutId = ids.layout ?? slug(board.name);
+  const layoutId = ids.layout ?? board.id ?? slug(board.name);
   const layout: LayoutInput = {
     $schema: schemaUrl(currentVersion, "layout"),
     kind: "layout",

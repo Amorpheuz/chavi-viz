@@ -16,12 +16,14 @@ import { prune } from "./prune.ts";
 import { steps } from "../migrate.ts";
 
 /**
- * What a reader makes of a firmware's files: the board's name, its KLE rows,
- * its matrix, the choice for each layout option group, each saved Layer's
- * keycodes, the names it gives its own keycodes, and its tap dances.
+ * What a reader makes of a firmware's files: the board's name and id, its
+ * KLE rows, its matrix, the choice for each layout option group, each saved
+ * Layer's keycodes, the names it gives its own keycodes, and its tap dances.
  */
 export interface SourceBoard {
   name: string;
+  /** The Layout's id when the name can't give one of the board's own. */
+  id?: string | undefined;
   /** The definition's KLE rows, as written. */
   rows: unknown;
   /** A JSON Pointer to the KLE rows in the input. */
@@ -38,7 +40,7 @@ export interface SourceBoard {
 
 /** The options every Importer takes, beside its layout options and Labels. */
 export interface ImporterOptions {
-  /** Ids for the Layout and Keymap in place of the ones made from the definition's name. */
+  /** Ids for the Layout and Keymap in place of the ones the Importer makes up. */
   id?: ImportIds;
   /**
    * Splits the board into Halves by matrix row, as split firmware wires it:
@@ -128,7 +130,7 @@ export function importBoard(
   const layers = prune(
     bindings.layers.map((bindings, place) => ({ id: layerId(place), bindings })),
   );
-  const fresh = writeDocuments({ name: board.name, keys, layers }, rules.ids);
+  const fresh = writeDocuments({ name: board.name, id: board.id, keys, layers }, rules.ids);
   // With no previous import, Merge leaves the documents as written and validates them.
   const merged = mergeWith(rules.previous ?? {}, fresh, steps);
   issues.push(...merged.issues);

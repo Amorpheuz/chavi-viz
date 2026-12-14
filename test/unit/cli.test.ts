@@ -639,6 +639,28 @@ describe("chavi import vial", () => {
   test("--strict fails on its warnings", () => {
     expect(chavi("import", "vial", "--strict", definition, saved).status).toBe(1);
   });
+
+  test("--out keeps two boards without a name apart, and re-imports each in place", () => {
+    const { name: _, ...nameless } = read(definition) as { name: string };
+    const board = writeDocument("nameless.json", nameless);
+    const savedAs = (uid: number) =>
+      writeDocument(`nameless-${uid}.vil`, { ...(read(saved) as object), uid });
+    const out = mkdtempSync(join(tmpdir(), "chavi-nameless-"));
+    const run = (uid: number) => chavi("import", "vial", "--out", out, board, savedAs(uid)).status;
+
+    expect(run(1)).toBe(0);
+    const first = join(out, "keyboard-1-keymap.keymap.json");
+    const edited = { ...(read(first) as object), name: "Daily" };
+    writeFileSync(first, JSON.stringify(edited));
+    expect([run(2), run(1)]).toEqual([0, 0]);
+    expect(readdirSync(out).toSorted()).toEqual([
+      "keyboard-1-keymap.keymap.json",
+      "keyboard-1.layout.json",
+      "keyboard-2-keymap.keymap.json",
+      "keyboard-2.layout.json",
+    ]);
+    expect(read(first)).toEqual(edited);
+  });
 });
 
 describe("chavi import, re-importing over an earlier import", () => {

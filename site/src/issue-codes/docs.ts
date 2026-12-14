@@ -218,6 +218,14 @@ export const issueDocs = {
       "The definition has layout options, but the files do not say which are fitted and you named none. Each option takes its first choice. VIA does not save the choices. Vial does, so for Vial this means the saved keymap lacks them.",
     fix: "Nothing to fix if the first choices are right. Otherwise pass the options you fit, with `options`, or `--option` in the CLI.",
   },
+  "board-name-defaulted": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importVial"],
+    meaning:
+      "The Vial definition has no `name`, which Vial does not require. The Layout is named `Keyboard`, and its id is `keyboard-` with the `uid` from the saved keymap, in hex and rounded as JavaScript reads it. Without a `uid` above 0, the id is `keyboard`.",
+    fix: "Nothing to fix if that name will do. Otherwise add a `name` to the definition, before you edit what was imported: the ids are then made from the name, so `--out` in the CLI writes new files. Always add one before you import two such boards into one `--out` folder if they have the same `uid`, as some boards do, or none: they get the same id, and the second would overwrite the first.",
+  },
   "keymap-matrix-mismatch": {
     group: "importer",
     severity: ["error"],
