@@ -173,10 +173,10 @@ interface Fresh {
 
 `previous` can hold the Layout, the Keymap or both, in any format version. `fresh` is an Importer's own `layout` and `keymap`. The result is validated as an import's is. `merge` keeps:
 
-- **Ids.** The Layout's `id`, each Key's `id` by its place, the Keymap's `id`, and each Layer's `id`. They win over the `id` option and the ids the Importer makes up.
+- **Ids.** The Layout's `id`, each Key's `id`, the Keymap's `id`, and each Layer's `id`. They win over the `id` option and the ids the Importer makes up. Each fresh Key is matched to a previous Key of the same Half with the same `x y w h r rx ry` and second rectangle, wherever it sits in the order, so a layout option that adds or takes away a Key moves no other Key's id. A Key new since has no `id` from `previous`.
 - **Names and Roles.** The Keymap's `name` and `roles`, and each Layer's `name`.
-- **Bindings.** A Binding stays as you edited it where its `code` is still the firmware's code at its place. Your `tap`, `name` and `role` stay. Layer actions keep naming the Layer their code reaches.
-- **Lines.** A Half's Lines carry over Key by Key. Each fresh Key takes the Line of a previous Key of the same Half with the same `x y w h r rx ry` and second rectangle, wherever it sits in the order. The fresh import's own Lines are used only for a Half that had none, so your numbering always wins.
+- **Bindings.** A Binding stays as you edited it where its `code` is still the firmware's code at its Key. Your `tap`, `name` and `role` stay. Layer actions keep naming the Layer their code reaches.
+- **Lines.** A Half's Lines carry over Key by Key. Each fresh Key takes the Line of the previous Key it matches. The fresh import's own Lines are used only for a Half that had none, so your numbering always wins.
 
 Layers match by id first. Then the two base Layers (the first of each Keymap) match, then the Layers a Layer action reaches from a Binding whose code is the same on both sides. The rest match in order.
 
