@@ -9,6 +9,8 @@ import { merge } from "../../../src/importers/shared.ts";
 import { importVia } from "../../../src/importers/via.ts";
 import hiroSaved from "../../fixtures/saved/mnk65.layout.json" with { type: "json" };
 import hiro from "../../fixtures/via/mnk65.json" with { type: "json" };
+import kohakuSaved from "../../fixtures/saved/kohaku_solder_rgb.layout.json" with { type: "json" };
+import kohaku from "../../fixtures/via/kohaku_solder_rgb.json" with { type: "json" };
 import kyria from "../../fixtures/via/kyria.json" with { type: "json" };
 import lunakey from "../../fixtures/via/lunakey-mini.json" with { type: "json" };
 import lumberjack from "../../fixtures/vial/lumberjack.json" with { type: "json" };
@@ -322,6 +324,51 @@ describe("re-import Hiro (MNK65) from VIA", () => {
       tap: "Ctrl",
       code: "KC_RCTL",
     });
+  });
+});
+
+describe("re-import the Kohaku from VIA with a layout option turned on", () => {
+  const first = importVia({ definition: kohaku, keymap: kohakuSaved });
+  if (!first.ok) throw new Error("expected the Kohaku to import");
+  // The owner names every Key and writes their own Label on the Key below Tab.
+  const escape = (first.keymap.layers[0]!.bindings as BindingInput[]).findIndex(
+    (binding) => (binding as { code?: string } | null)?.code === "MT(MOD_LCTL,KC_ESC)",
+  );
+  const label = { tap: "Escape", hold: "Control", code: "MT(MOD_LCTL,KC_ESC)" };
+  const previous = {
+    layout: { ...first.layout, keys: first.layout.keys.map((key, k) => ({ ...key, id: `k${k}` })) },
+    keymap: {
+      ...first.keymap,
+      layers: first.keymap.layers.map((layer, place) =>
+        place === 0
+          ? { ...layer, bindings: (layer.bindings as BindingInput[]).with(escape, label) }
+          : layer,
+      ),
+    },
+  };
+  // Split Backspace puts two 1U Keys in place of the 2U one, so every Key after them moves up a place.
+  const result = importVia(
+    { definition: kohaku, keymap: kohakuSaved },
+    { options: { "Split Backspace": true }, previous },
+  );
+  if (!result.ok) throw new Error(`re-import failed: ${JSON.stringify(result.issues)}`);
+  const shape = ({ id: _id, ...key }: KeyInput) => JSON.stringify(key);
+  const before = new Map(previous.layout.keys.map((key) => [shape(key), key.id]));
+
+  test("keeps each Key's id where its place and size are unchanged, and the new Keys have none", () => {
+    expect(found(result)).toEqual([]);
+    const kept = result.layout.keys.filter((key) => before.has(shape(key)));
+    expect(kept).toHaveLength(first.layout.keys.length - 1);
+    for (const key of kept) expect(key.id).toBe(before.get(shape(key)));
+    expect(result.layout.keys.filter((key) => !before.has(shape(key))).map(({ id }) => id)).toEqual(
+      [undefined, undefined],
+    );
+  });
+
+  test("and the owner's Label stays on the same Key, at its new place", () => {
+    const place = result.layout.keys.findIndex(({ id }) => id === `k${escape}`);
+    expect(place).toBe(escape + 1);
+    expect((result.keymap.layers[0]!.bindings as BindingInput[])[place]).toEqual(label);
   });
 });
 
