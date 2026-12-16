@@ -60,12 +60,11 @@ export interface ImporterOptions {
    * matched Key's id carry forward, and so does each Binding whose firmware
    * code is still the one at its Key. Elsewhere the fresh import's Binding
    * wins, with a `binding-replaced` warning where the two differ. A Half's
-   * Lines carry over Key by Key, through the same matches; a new Key takes the Line
-   * of the row geometry reads it in among the matched Keys, with a
+   * Lines carry over Key by Key, through the same matches; a new Key takes
+   * the Line of the row geometry reads it in among the matched Keys, with a
    * `lines-guessed` warning. A Half that had no Lines takes the fresh
-   * import's. `merge` in
-   * `chavi-viz/importers/shared` does the same to documents already
-   * imported.
+   * import's. `merge` in `chavi-viz/importers/shared` does the same to
+   * documents already imported.
    */
   previous?: Previous;
 }

@@ -355,7 +355,7 @@ describe("re-import the Kohaku from VIA with a layout option turned on", () => {
   const shape = ({ id: _id, ...key }: KeyInput) => JSON.stringify(key);
   const before = new Map(previous.layout.keys.map((key) => [shape(key), key.id]));
 
-  test("keeps each Key's id where its place and size are unchanged, and the new Keys have none", () => {
+  test("keeps each Key's id where its place, size and turn are unchanged, and the new Keys have none", () => {
     expect(found(result)).toEqual([]);
     const kept = result.layout.keys.filter((key) => before.has(shape(key)));
     expect(kept).toHaveLength(first.layout.keys.length - 1);
@@ -369,6 +369,90 @@ describe("re-import the Kohaku from VIA with a layout option turned on", () => {
     const place = result.layout.keys.findIndex(({ id }) => id === `k${escape}`);
     expect(place).toBe(escape + 1);
     expect((result.keymap.layers[0]!.bindings as BindingInput[])[place]).toEqual(label);
+  });
+
+  test("and so does a Label in Bindings keyed by Key id", () => {
+    const keyed = {
+      ...previous.keymap,
+      layers: previous.keymap.layers.map((layer) => ({
+        ...layer,
+        bindings: Object.fromEntries(
+          (layer.bindings as BindingInput[]).flatMap((binding, k) =>
+            binding === null ? [] : [[`k${k}`, binding]],
+          ),
+        ),
+      })),
+    };
+    const again = importVia(
+      { definition: kohaku, keymap: kohakuSaved },
+      { options: { "Split Backspace": true }, previous: { ...previous, keymap: keyed } },
+    );
+    if (!again.ok) throw new Error(`re-import failed: ${JSON.stringify(again.issues)}`);
+    expect(found(again)).toEqual([]);
+    expect(again.keymap).toEqual(result.keymap);
+  });
+});
+
+describe("a fresh Key matches the previous Key", () => {
+  /** A one-row Key of a Half, with an id if it has one. */
+  const key = (x: number, half: "left" | "right", id?: string): KeyInput => ({
+    x,
+    y: 0,
+    half,
+    ...(id === undefined ? {} : { id }),
+  });
+  /** A Keymap of one Layer on the Layout `pair`. */
+  const keymap = (bindings: KeymapInput["layers"][number]["bindings"]): KeymapInput => ({
+    kind: "keymap",
+    version: 1,
+    id: "pair-keymap",
+    name: "Pair",
+    layout: "pair",
+    layers: [{ id: "base", bindings }],
+  });
+
+  test("of its Half with the same shape, wherever either sits in the order", () => {
+    // Both Halves have Keys at x 0 and 1. The fresh import lists the right Half first and adds a Key to it.
+    const previous = {
+      layout: {
+        kind: "layout",
+        version: 1,
+        id: "pair",
+        name: "Pair",
+        keys: [
+          key(0, "left", "l0"),
+          key(1, "left", "l1"),
+          key(0, "right", "r0"),
+          key(1, "right", "r1"),
+        ],
+      } satisfies LayoutInput,
+      keymap: keymap({
+        l0: { tap: "Alpha", code: "KC_A" },
+        l1: { tap: "Bravo", code: "KC_B" },
+        r0: { tap: "Charlie", code: "KC_C" },
+        r1: { tap: "Delta", code: "KC_D" },
+      }),
+    };
+    const fresh = {
+      layout: {
+        ...previous.layout,
+        keys: [key(0, "right"), key(1, "right"), key(2, "right"), key(0, "left"), key(1, "left")],
+      },
+      keymap: keymap(
+        ["C", "D", "E", "A", "B"].map((letter) => ({ tap: letter, code: `KC_${letter}` })),
+      ),
+    };
+    const result = merge(previous, fresh);
+    if (!result.ok) throw new Error(`merge failed: ${JSON.stringify(result.issues)}`);
+    expect(found(result)).toEqual([]);
+    expect(result.layout.keys.map(({ id }) => id)).toEqual(["r0", "r1", undefined, "l0", "l1"]);
+    expect(result.keymap.layers[0]!.bindings).toEqual([
+      { tap: "Charlie", code: "KC_C" },
+      { tap: "Delta", code: "KC_D" },
+      { tap: "E", code: "KC_E" },
+      { tap: "Alpha", code: "KC_A" },
+      { tap: "Bravo", code: "KC_B" },
+    ]);
   });
 });
 

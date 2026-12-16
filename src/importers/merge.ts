@@ -47,17 +47,15 @@ export function mergeWith(
   if (failed()) return { ok: false, issues };
 
   const guessed = new Issues("layout");
-  const before = layout === undefined ? undefined : keysOf(layout);
-  // Without a previous Layout, a previous Keymap's Bindings are taken as written for the fresh one.
-  const places =
-    before === undefined
-      ? fresh.layout.keys.map((_, k) => k)
-      : matchKeys(before, fresh.layout.keys);
-  const mergedLayout = mergeLayout(layout, fresh.layout, places, guessed);
-  // Bindings keyed by Key id are placed by the Layout they were written on.
-  const keyed = { places, keyIds: keyIdsOf(layout ?? mergedLayout) };
+  // Bindings are placed by the Layout they were written on. Without a
+  // previous Layout, that is taken to be the fresh one.
+  const matches =
+    layout === undefined
+      ? fresh.layout.keys.map((key, place) => ({ place, key }))
+      : matchKeys(keysOf(layout), fresh.layout.keys);
+  const mergedLayout = mergeLayout(layout, fresh.layout, matches, guessed);
   const replaced = new Issues("keymap");
-  const mergedKeymap = mergeKeymap(keymap, fresh.keymap, mergedLayout.id, keyed, replaced);
+  const mergedKeymap = mergeKeymap(keymap, fresh.keymap, mergedLayout.id, matches, replaced);
   issues.push(...guessed.list, ...replaced.list, ...validateDocuments(mergedLayout, mergedKeymap));
   return failed()
     ? { ok: false, issues }
@@ -89,57 +87,61 @@ const idOf = (thing: unknown): string | undefined =>
 const keysOf = (layout: Fields | LayoutInput): unknown[] =>
   Array.isArray(layout.keys) ? (layout.keys as unknown[]) : [];
 
-/** Each Key's id as written, by its place. */
-const keyIdsOf = (layout: Fields | LayoutInput): (string | undefined)[] => keysOf(layout).map(idOf);
+/** The previous Key a fresh Key is: its place in the previous Layout, and the Key as written. */
+interface PreviousKey {
+  place: number;
+  key: unknown;
+}
 
 /**
- * Which previous Key each fresh Key is, by the fresh Key's place: the place
- * of a previous Key of the same Half with the same `x y w h r rx ry` and
- * second rectangle, wherever it sits in the order, Keys of one shape taken
- * in order; undefined for a Key new since. A layout option that adds or
- * takes away a Key shifts the place of every Key after it, so place alone
- * would match the wrong Keys. Shape is safe only between imports from one
- * source, whose Keys come from the same definition.
+ * For each fresh Key, by its place, the previous Key it is, or undefined
+ * for a Key new since; see {@link matchKeys}.
  */
-function matchKeys(
-  previous: readonly unknown[],
-  fresh: readonly KeyInput[],
-): (number | undefined)[] {
-  const unmatched = new Map<string, number[]>();
-  previous.forEach((key, had) => {
-    const shape = shapeOf(key);
-    if (shape === undefined) return;
-    const at = JSON.stringify([(key as Fields).half ?? null, shape]);
-    unmatched.set(at, [...(unmatched.get(at) ?? []), had]);
+type KeyMatches = readonly (PreviousKey | undefined)[];
+
+/**
+ * Which previous Key each fresh Key is: a previous Key of the same Half
+ * with the same `x y w h r rx ry` and second rectangle, wherever it sits
+ * in the order, Keys of one shape taken in order. A layout option that
+ * adds or takes away a Key shifts the place of every Key after it, so
+ * place alone would match the wrong Keys. Shape is safe only between
+ * imports from one source, whose Keys come from the same definition.
+ */
+function matchKeys(previous: readonly unknown[], fresh: readonly KeyInput[]): KeyMatches {
+  const unmatched = new Map<string, PreviousKey[]>();
+  previous.forEach((key, place) => {
+    const at = shapeInHalf(key);
+    if (at !== undefined) unmatched.set(at, [...(unmatched.get(at) ?? []), { place, key }]);
   });
-  return fresh.map((key) =>
-    unmatched.get(JSON.stringify([key.half ?? null, shapeOf(key)]))?.shift(),
-  );
+  return fresh.map((key) => unmatched.get(shapeInHalf(key)!)?.shift());
+}
+
+/**
+ * A Key's Half and {@link shapeOf}, as one string to match Keys by;
+ * undefined for a Key without a place.
+ */
+function shapeInHalf(key: unknown): string | undefined {
+  const shape = shapeOf(key);
+  return shape === undefined ? undefined : JSON.stringify([(key as Fields).half ?? null, shape]);
 }
 
 /**
  * The fresh Layout under the previous Layout's id, each Key with the id of
- * the previous Key it matches, by `places` from {@link matchKeys}, and each
- * Half with the previous Layout's Lines where it had them; see
- * {@link carryLines}.
+ * the previous Key it matches, and each Half with the previous Layout's
+ * Lines where it had them; see {@link carryLines}.
  */
 function mergeLayout(
   previous: Fields | undefined,
   fresh: LayoutInput,
-  places: readonly (number | undefined)[],
+  matches: KeyMatches,
   issues: Issues,
 ): LayoutInput {
   if (previous === undefined) return fresh;
-  const before = keysOf(previous);
-  const had = (k: number) => {
-    const place = places[k];
-    return place === undefined ? undefined : before[place];
-  };
   return {
     ...fresh,
     id: idOf(previous) ?? fresh.id,
-    keys: carryLines(had, fresh.keys, issues).map((key, k) => {
-      const id = idOf(had(k));
+    keys: carryLines(matches, fresh.keys, issues).map((key, k) => {
+      const id = idOf(matches[k]?.key);
       return id === undefined ? key : { ...key, id };
     }),
   };
@@ -147,7 +149,7 @@ function mergeLayout(
 
 /**
  * The fresh Keys with the previous Layout's Lines, Half by Half. Each fresh
- * Key takes the Line of the previous Key it matches, `had`. A fresh Key
+ * Key takes the Line of the previous Key it matches. A fresh Key
  * without a match, in a Half where matched Keys have Lines, takes the Line
  * of the row geometry reads it in among the matched Keys: the Line most of
  * them in that row have, the lowest on a tie, or, in a row of its own, the
@@ -156,13 +158,13 @@ function mergeLayout(
  * keeps the fresh import's, so an author's numbering always wins over the
  * Importer's.
  */
-function carryLines(had: (k: number) => unknown, fresh: KeyInput[], issues: Issues): KeyInput[] {
+function carryLines(matches: KeyMatches, fresh: KeyInput[], issues: Issues): KeyInput[] {
   const keys = [...fresh];
   for (const half of new Set(fresh.map((key) => key.half))) {
     const members = fresh.flatMap((key, k) => (key.half === half ? [k] : []));
     const carried = new Map<number, number>();
     for (const k of members) {
-      const before = had(k);
+      const before = matches[k]?.key;
       const line = lineOf(isFields(before) ? before : undefined);
       if (line !== undefined) carried.set(k, line);
     }
@@ -239,15 +241,6 @@ function nearest(linesIn: readonly number[][], row: number): number[] {
 }
 
 /**
- * Where a previous Keymap's Bindings sit: for each fresh Key's place, the
- * place of the previous Key it is, and each previous Key's id by its place.
- */
-interface Keyed {
-  places: readonly (number | undefined)[];
-  keyIds: readonly (string | undefined)[];
-}
-
-/**
  * The fresh Keymap under the previous Keymap's id, name and Roles, on the
  * merged Layout, each Layer with the id and name of the previous Layer it
  * matches, and each of its Bindings kept where its code is still the
@@ -257,12 +250,12 @@ function mergeKeymap(
   previous: Fields | undefined,
   fresh: KeymapInput,
   layoutId: string,
-  keyed: Keyed,
+  matches: KeyMatches,
   issues: Issues,
 ): KeymapInput {
   if (previous === undefined) return { ...fresh, layout: layoutId };
   const previousLayers = (Array.isArray(previous.layers) ? previous.layers : []).filter(isFields);
-  const matched = matchLayers(previousLayers, fresh.layers, keyed);
+  const matched = matchLayers(previousLayers, fresh.layers, matches);
   const ids = new Map(
     fresh.layers.map((layer, place) => [layer.id, idOf(matched[place]) ?? layer.id]),
   );
@@ -274,7 +267,7 @@ function mergeKeymap(
       ...(typeof name === "string" ? { name } : {}),
       bindings: (layer.bindings as BindingInput[]).map((binding, key) => {
         const after = pointed(binding, ids);
-        const before = bindingAt(match?.bindings, key, keyed);
+        const before = bindingAt(match?.bindings, matches[key]);
         if (before === undefined) return after;
         const had = code(before);
         if (had !== undefined && had === code(after)) return kept(before as BindingInput, after);
@@ -302,18 +295,16 @@ function mergeKeymap(
 }
 
 /**
- * The Binding a previous Layer had at the previous Key a fresh Key
- * matches, by the fresh Key's place: from a list by place, or from
- * Bindings keyed by Key id, where a Key left out is transparent.
- * Undefined when the Layer had nothing there to lose, as at a Key new
- * since.
+ * The Binding a previous Layer had at a previous Key: from a list by the
+ * Key's place, or from Bindings keyed by its id, where a Key left out is
+ * transparent. Undefined when the Layer had nothing there to lose, as at
+ * a Key new since.
  */
-function bindingAt(bindings: unknown, key: number, { places, keyIds }: Keyed): unknown {
-  const place = places[key];
-  if (place === undefined) return undefined;
-  if (Array.isArray(bindings)) return bindings[place];
+function bindingAt(bindings: unknown, previous: PreviousKey | undefined): unknown {
+  if (previous === undefined) return undefined;
+  if (Array.isArray(bindings)) return bindings[previous.place];
   if (!isFields(bindings)) return undefined;
-  const id = keyIds[place];
+  const id = idOf(previous.key);
   return id !== undefined && Object.hasOwn(bindings, id) ? bindings[id] : null;
 }
 
@@ -392,7 +383,7 @@ function layerOf(binding: unknown, slot: "tap" | "hold"): string | undefined {
 function matchLayers(
   previous: readonly Fields[],
   fresh: readonly LayerInput[],
-  keyed: Keyed,
+  matches: KeyMatches,
 ): (Fields | undefined)[] {
   const matched: (number | undefined)[] = fresh.map(() => undefined);
   const taken = new Set<number>();
@@ -419,7 +410,7 @@ function matchLayers(
     const before = previous[matched[place]!]!.bindings;
     const bindings = fresh[place]!.bindings as BindingInput[];
     bindings.forEach((after, key) => {
-      const binding = bindingAt(before, key, keyed);
+      const binding = bindingAt(before, matches[key]);
       if (code(binding) === undefined || code(binding) !== code(after)) return;
       for (const slot of ["tap", "hold"] as const) {
         const reached = layerOf(binding, slot);
