@@ -307,9 +307,17 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 
 - **Severity:** error.
 - **Reported by:** `importVia`, `importVial`, `importQmk`.
-- **Meaning:** You asked for `split`, but the first half of the matrix's rows and the rest do not part the board into a left and a right Half: a Key wired to the left rows reaches right of one wired to the right rows, or all Keys sit on one side, as they always do when the matrix has one row. The import stops.
+- **Meaning:** You asked for `split`, but the first half of the matrix's rows and the rest do not part the board into a left and a right Half: a Key wired to the left rows reaches right of one wired to the right rows, or all Keys sit on one side, as they always do when the matrix has one row. A QMK info that gives no row count, neither `matrix_size` nor `matrix_pins` to count, can't part it either. The import stops.
 - **To fix:** Import without `split` and set each Key's `half` in the Layout, or check the definition's matrix rows.
 - **Example:** split rows whose Keys don't sit left of the rest, at `/definition/layouts/keymap/0/1`.
+
+### `split-ignored`
+
+- **Severity:** warning.
+- **Reported by:** `importQmk`.
+- **Meaning:** The QMK info says the board is split, in `split.enabled`, so the Importer splits it by matrix row without being asked, but its rows do not part the board, as `split-rows-overlap` describes, or the info gives no row count. The board is imported as one piece.
+- **To fix:** Nothing to fix if one piece will do. To split it, set each Key's `half` in the Layout, or check the info's `matrix_size` and `matrix_pins`. In the API, `split: false` imports the board as one piece without this warning.
+- **Example:** an info that says the board is split, its Keys all on the first half of its rows, at `/info/matrix_size/rows`.
 
 ### `unknown-keycode`
 

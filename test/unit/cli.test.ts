@@ -679,6 +679,14 @@ describe("chavi import qmk", () => {
     expect({ status, stdout }).toEqual({ status: 0, stdout: stdoutOf(imported) });
   });
 
+  test("a board the info says is split comes out in two Halves without --split", () => {
+    const { status, stdout } = chavi("import", "qmk", info, saved);
+    const { layout } = JSON.parse(stdout) as { layout: { keys: { half?: string }[] } };
+    expect(status).toBe(0);
+    expect(layout.keys.filter(({ half }) => half === "left")).toHaveLength(29);
+    expect(layout.keys.filter(({ half }) => half === "right")).toHaveLength(29);
+  });
+
   test("an issue in the keymap names the keymap file, with a pointer into it", () => {
     const short = writeDocument("short.keymap.json", {
       ...(read(saved) as object),

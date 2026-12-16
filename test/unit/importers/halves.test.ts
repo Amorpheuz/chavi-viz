@@ -8,12 +8,11 @@ import { builtKey } from "./built-key.ts";
 const key = (row: number, col: number, x: number, y: number, more: Partial<BuiltKey> = {}) =>
   builtKey({ x, y, row, col, path: `/definition/layouts/keymap/${row}/${col}`, ...more });
 
-const matrix = { rows: 4, cols: 2 };
+const rows = 4;
 const rowsPath = "/definition/matrix/rows";
-const halves = (keys: BuiltKey[]) =>
-  splitHalves(keys, matrix, rowsPath).keys.map(({ half }) => half);
+const halves = (keys: BuiltKey[]) => splitHalves(keys, rows, rowsPath).keys.map(({ half }) => half);
 const errors = (keys: BuiltKey[]) =>
-  splitHalves(keys, matrix, rowsPath).issues.map(({ severity, code, path }) => [
+  splitHalves(keys, rows, rowsPath).issues.map(({ severity, code, path }) => [
     severity,
     code,
     path,
@@ -41,7 +40,7 @@ describe("split a board by matrix row", () => {
 
   test("with an odd number of rows, the middle one left", () => {
     const keys = [key(0, 0, 0, 0), key(1, 0, 0, 1), key(2, 0, 0, 2), key(3, 0, 3, 0)];
-    expect(splitHalves(keys, { rows: 5, cols: 1 }, rowsPath).keys.map(({ half }) => half)).toEqual([
+    expect(splitHalves(keys, 5, rowsPath).keys.map(({ half }) => half)).toEqual([
       "left",
       "left",
       "left",
@@ -52,7 +51,7 @@ describe("split a board by matrix row", () => {
   test("keeping everything else about each Key", () => {
     const left = key(0, 0, 0, 0, { w: 1.5 });
     const right = key(2, 0, 2, 0);
-    expect(splitHalves([left, right], matrix, rowsPath).keys).toEqual([
+    expect(splitHalves([left, right], rows, rowsPath).keys).toEqual([
       { ...left, half: "left" },
       { ...right, half: "right" },
     ]);
@@ -66,7 +65,7 @@ describe("rows that don't separate left from right", () => {
     expect(errors(keys)).toEqual([
       ["error", "split-rows-overlap", "/definition/layouts/keymap/1/0"],
     ]);
-    expect(splitHalves(keys, matrix, rowsPath).issues[0]!.message).toContain("3,0");
+    expect(splitHalves(keys, rows, rowsPath).issues[0]!.message).toContain("3,0");
   });
 
   test("give an error once they overlap by more than a millionth of a key unit", () => {
@@ -79,7 +78,7 @@ describe("rows that don't separate left from right", () => {
     const keys = [key(0, 0, 0, 0), key(1, 0, 1, 0)];
     expect(halves(keys)).toEqual([undefined, undefined]);
     expect(errors(keys)).toEqual([["error", "split-rows-overlap", "/definition/matrix/rows"]]);
-    expect(splitHalves(keys, matrix, rowsPath).issues[0]!.message).toBe(
+    expect(splitHalves(keys, rows, rowsPath).issues[0]!.message).toBe(
       "Every Key is wired to the first of matrix rows 0–1 and 2–3, so they don't part the board into a left and a right Half.",
     );
     expect(errors([key(2, 0, 0, 0)])).toEqual([
