@@ -55,18 +55,18 @@ export interface ImporterOptions {
    * An earlier import of the board, the Layout, the Keymap or both, as the
    * owner has edited them since, in any format version. Their ids win over
    * the ones made up and over `id`. Each Key is matched to a previous Key
-   * of the same Half by its place, size and turn, wherever it sits in the
-   * order. The Keymap's name and Roles, each Layer's id and name, and each
-   * matched Key's id carry forward, and so does each Binding whose firmware
-   * code is still the one at its Key. Elsewhere the fresh import's Binding
-   * wins, with a `binding-replaced` warning where the two differ. A Half's
-   * Lines carry over Key by Key, through the same matches; a new Key takes
-   * the Line of the row geometry reads it in among the matched Keys, with a
-   * `lines-guessed` warning. A previous Key with an id or Bindings that no
-   * fresh Key matches is dropped, with a `key-unmatched` warning. A Half
-   * that had no Lines takes the fresh import's. `merge` in
-   * `chavi-viz/importers/shared` does the same to documents already
-   * imported.
+   * by its `x`, `y`, size and turn, wherever it sits in the order, one of
+   * its own Half first. The Keymap's name and Roles, each Layer's id and
+   * name, and each matched Key's id carry forward, and so does each Binding
+   * whose firmware code is still the one at its Key. Elsewhere the fresh
+   * import's Binding wins, with a `binding-replaced` warning where the two
+   * differ. A Half's Lines carry over Key by Key, through the matches
+   * within it; a new Key takes the Line of the row geometry reads it in
+   * among the matched Keys, with a `lines-guessed` warning. A previous Key
+   * with an id or Bindings that no fresh Key matches is dropped, with a
+   * `key-unmatched` warning. A Half that had no Lines takes the fresh
+   * import's. `merge` in `chavi-viz/importers/shared` does the same to
+   * documents already imported.
    */
   previous?: Previous;
 }

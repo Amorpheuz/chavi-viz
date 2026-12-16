@@ -12,6 +12,7 @@ import hiro from "../../fixtures/via/mnk65.json" with { type: "json" };
 import kohakuSaved from "../../fixtures/saved/kohaku_solder_rgb.layout.json" with { type: "json" };
 import kohaku from "../../fixtures/via/kohaku_solder_rgb.json" with { type: "json" };
 import kyria from "../../fixtures/via/kyria.json" with { type: "json" };
+import lily58 from "../../fixtures/via/lily58.json" with { type: "json" };
 import lunakey from "../../fixtures/via/lunakey-mini.json" with { type: "json" };
 import lumberjack from "../../fixtures/vial/lumberjack.json" with { type: "json" };
 import lumberjackSavedText from "../../fixtures/saved/lumberjack.vil?raw";
@@ -346,7 +347,8 @@ describe("re-import the Kohaku from VIA with a layout option turned on", () => {
       ),
     },
   };
-  // Split Backspace puts two 1U Keys in place of the 2U one, so every Key after them moves up a place.
+  // Split Backspace puts two 1U Keys in place of the 2U one, so every Key
+  // after them moves up a place.
   const result = importVia(
     { definition: kohaku, keymap: kohakuSaved },
     { options: { "Split Backspace": true }, previous },
@@ -395,6 +397,48 @@ describe("re-import the Kohaku from VIA with a layout option turned on", () => {
   });
 });
 
+describe("re-import the Lily58 from VIA split, after importing it in one piece", () => {
+  const keymap = {
+    layers: [Array.from({ length: lily58.matrix.rows * lily58.matrix.cols }, () => "KC_A")],
+  };
+  const first = importVia({ definition: lily58, keymap });
+  if (!first.ok) throw new Error("expected the Lily58 to import");
+  // The owner names every Key and writes a Label on the first.
+  const label = { tap: "Alpha", name: "The first Key", code: "KC_A" };
+  const previous = {
+    layout: { ...first.layout, keys: first.layout.keys.map((key, k) => ({ ...key, id: `k${k}` })) },
+    keymap: {
+      ...first.keymap,
+      layers: first.keymap.layers.map((layer) => ({
+        ...layer,
+        bindings: (layer.bindings as BindingInput[]).with(0, label),
+      })),
+    },
+  };
+  const split = importVia({ definition: lily58, keymap }, { split: true });
+  if (!split.ok) throw new Error("expected the Lily58 to import split");
+  const result = importVia({ definition: lily58, keymap }, { split: true, previous });
+  if (!result.ok) throw new Error(`re-import failed: ${JSON.stringify(result.issues)}`);
+  const at = ({ x, y }: KeyInput) => `${x} ${y}`;
+  const ids = new Map(previous.layout.keys.map((key) => [at(key), key.id]));
+
+  test("keeps every Key's id and the owner's Label, each on its Key in its new Half", () => {
+    // Only what importing it split raises anyway.
+    expect(found(result)).toEqual(found(split));
+    expect(result.layout.keys.map((key) => key.id)).toEqual(
+      split.layout.keys.map((key) => ids.get(at(key))),
+    );
+    const place = result.layout.keys.findIndex(({ id }) => id === "k0");
+    expect((result.keymap.layers[0]!.bindings as BindingInput[])[place]).toEqual(label);
+  });
+
+  test("and takes each Half's Lines from the fresh import, a Line belonging to its Half", () => {
+    expect(result.layout.keys.map(({ line }) => line)).toEqual(
+      split.layout.keys.map(({ line }) => line),
+    );
+  });
+});
+
 describe("a fresh Key matches the previous Key", () => {
   /** A one-row Key of a Half, with an id if it has one. */
   const key = (x: number, half: "left" | "right", id?: string): KeyInput => ({
@@ -414,7 +458,8 @@ describe("a fresh Key matches the previous Key", () => {
   });
 
   test("of its Half with the same shape, wherever either sits in the order", () => {
-    // Both Halves have Keys at x 0 and 1. The fresh import lists the right Half first and adds a Key to it.
+    // Both Halves have Keys at x 0 and 1. The fresh import lists the right
+    // Half first and adds a Key to it.
     const previous = {
       layout: {
         kind: "layout",
@@ -496,6 +541,35 @@ describe("a fresh Key matches the previous Key", () => {
     expect(result.layout.keys.map(({ id }) => id)).toEqual([undefined, "l1"]);
     expect(result.keymap.layers.map(({ bindings }) => bindings)).toEqual(
       fresh.keymap.layers.map(({ bindings }) => bindings),
+    );
+  });
+
+  test("and key-unmatched names the Key, where it was and its Layers as written", () => {
+    // An empty id names nothing, and a Layer without an id is named by its number as written.
+    const previous = {
+      layout: {
+        kind: "layout",
+        version: 1,
+        id: "pair",
+        name: "Pair",
+        keys: [key(0, "left"), { ...key(5, "left", ""), w: 2, h: 2, r: 15 }],
+      } satisfies LayoutInput,
+      keymap: { ...keymap({}), layers: ["junk", { bindings: ["A", "B"] }] },
+    };
+    const fresh = {
+      layout: { ...previous.layout, keys: [key(0, "left")] },
+      keymap: keymap([{ tap: "A", code: "KC_A" }]),
+    };
+    const result = merge(previous, fresh);
+    if (!result.ok) throw new Error(`merge failed: ${JSON.stringify(result.issues)}`);
+    expect(found(result)).toContainEqual([
+      "warning",
+      "key-unmatched",
+      undefined,
+      "/previous/layout/keys/1",
+    ]);
+    expect(result.issues.find(({ code }) => code === "key-unmatched")!.message).toMatch(
+      /^Key 1 of the previous Layout \(at x 5, y 0, 2 key units wide and 2 tall, turned 15°\) .* on Layer 1\./,
     );
   });
 });

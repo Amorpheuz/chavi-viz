@@ -650,19 +650,20 @@ Options:
   --previous-layout <file>
   --previous-keymap <file>
                          An earlier import you've edited since. Keys are
-                         matched to its Keys by place, size and turn, so a
+                         matched to its Keys by x, y, size and turn, so a
                          layout option that adds or takes away a Key moves no
-                         others. The ids you gave the Layout, its Keys and
-                         the Keymap, the Keymap's name and Roles, each
-                         Layer's id and name, and each Binding whose keycode
-                         the saved keymap still has are kept. Where the
-                         keycode changed, the fresh Binding wins, with a
+                         others, and nor does turning --split on or off. The
+                         ids you gave the Layout, its Keys and the Keymap,
+                         the Keymap's name and Roles, each Layer's id and
+                         name, and each Binding whose keycode the saved
+                         keymap still has are kept. Where the keycode
+                         changed, the fresh Binding wins, with a
                          binding-replaced warning. A Half's Lines are kept
-                         Key by Key; a new Key takes the Line of the row it
-                         reads in among them, with a lines-guessed warning.
-                         An earlier Key that no new Key matches, as when an
-                         option takes a Key away, is dropped with its edits,
-                         with a key-unmatched warning
+                         Key by Key, within the Half; a new Key takes the
+                         Line of the row it reads in among them, with a
+                         lines-guessed warning. An earlier Key that no new
+                         Key matches, as when an option takes a Key away, is
+                         dropped with its edits, with a key-unmatched warning
   --out <dir>            Write <layout-id>.layout.json and
                          <keymap-id>.keymap.json into the folder instead.
                          Files already there with those names are the

@@ -16,11 +16,12 @@ export type { ImportResult } from "./pipeline.ts";
  * A fresh import laid over an earlier one the owner has edited since, as
  * an Importer's `previous` option does. `previous` is upgraded to the
  * newest format version first. Each fresh Key is matched to a previous
- * Key of the same Half with the same `x y w h r rx ry` and second
- * rectangle, wherever it sits in the order, so a layout option that adds
- * or takes away a Key moves nothing else. The Layout's id and each
- * matched Key's id carry forward, and so do the Keymap's id, name and
- * Roles and each Layer's id and name. A previous Layer stays with the
+ * Key with the same `x y w h r rx ry` and second rectangle, wherever it
+ * sits in the order, one of its own Half first, so a layout option that
+ * adds or takes away a Key moves nothing else, and nor does splitting the
+ * board into Halves or putting it back in one piece. The Layout's id and
+ * each matched Key's id carry forward, and so do the Keymap's id, name
+ * and Roles and each Layer's id and name. A previous Layer stays with the
  * fresh Layer of its id, the base Layers match, and so do the Layers a
  * Layer action reaches from a Binding whose code is the same on both
  * sides; the rest match in order. A Binding carries forward where its
@@ -29,18 +30,18 @@ export type { ImportResult } from "./pipeline.ts";
  * wins, with a `binding-replaced` warning wherever the code changed, or
  * wherever a Binding written without a code showed or did something else;
  * a Key with no match takes the fresh one. Bindings keyed by Key id are
- * placed through the previous Layout. Each matched Key takes its Line
- * too. A fresh Key with no match, in a Half whose matched Keys have
- * Lines, takes the Line of the row geometry reads it in among them, with
- * a `lines-guessed` warning. A previous Key with an id or Bindings that
- * no fresh Key matches is dropped, with a `key-unmatched` warning under
- * `/previous/layout`. The fresh import's own Lines are used only for a
- * Half that had none, so the author's numbering always wins. The result
- * is validated as an import's is, and a previous document whose version
- * can't be read is an error under `/previous/layout` or
- * `/previous/keymap`. A `previous` of any content is safe, but `previous`
- * and `fresh` must themselves be objects, and `fresh` an Importer's own
- * documents; otherwise it throws a `TypeError`.
+ * placed through the previous Layout. Each matched Key of the same Half
+ * takes its Line too. A fresh Key with no such match, in a Half whose
+ * matched Keys have Lines, takes the Line of the row geometry reads it in
+ * among them, with a `lines-guessed` warning. A previous Key with an id
+ * or Bindings that no fresh Key matches is dropped, with a
+ * `key-unmatched` warning under `/previous/layout`. The fresh import's
+ * own Lines are used only for a Half that had none, so the author's
+ * numbering always wins. The result is validated as an import's is, and a
+ * previous document whose version can't be read is an error under
+ * `/previous/layout` or `/previous/keymap`. A `previous` of any content
+ * is safe, but `previous` and `fresh` must themselves be objects, and
+ * `fresh` an Importer's own documents; otherwise it throws a `TypeError`.
  */
 export function merge(previous: Previous, fresh: Fresh): ImportResult {
   return mergeWith(previous, fresh, steps);
