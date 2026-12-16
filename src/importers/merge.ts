@@ -34,11 +34,17 @@ export interface Fresh {
   keymap: KeymapInput;
 }
 
-/** {@link merge} through a history of the caller's: the tests', since version 1 has none. */
+/**
+ * {@link merge} through a history of the caller's: the tests', since
+ * version 1 has none. With `checkOrder`, the previous Layout's Keys are
+ * first checked against the fresh ones for Key order, and an error it
+ * returns stops the merge; see `keyOrderBreak` in `./key-order.ts`.
+ */
 export function mergeWith(
   previous: Previous,
   fresh: Fresh,
   history: readonly Step[],
+  checkOrder?: (previous: readonly unknown[], fresh: readonly KeyInput[]) => Issue[],
 ): ImportResult {
   const issues: Issue[] = [];
   const failed = () => issues.some(({ severity }) => severity === "error");
@@ -48,6 +54,10 @@ export function mergeWith(
 
   const guessed = new Issues("layout");
   const before = layout === undefined ? undefined : keysOf(layout);
+  if (before !== undefined && checkOrder !== undefined) {
+    issues.push(...checkOrder(before, fresh.layout.keys));
+    if (failed()) return { ok: false, issues };
+  }
   const matches = matchKeys(before, fresh.layout.keys);
   if (before !== undefined) issues.push(...unmatchedWarnings(before, matches, keymap));
   const mergedLayout = mergeLayout(layout, fresh.layout, matches, guessed);
@@ -196,7 +206,7 @@ function unmatchedWarnings(
  * message says so because `--out` writes over the file the warning's path
  * points into.
  */
-function described(key: unknown): string {
+export function described(key: unknown): string {
   if (shapeOf(key) === undefined) return "";
   // shapeOf has checked that x and y are numbers.
   const { x, y } = key as Fields & { x: number; y: number };
@@ -295,7 +305,7 @@ const withDefaults = (key: KeyInput): Key => ({
  * default filled in, as one string to match Keys by; undefined for a Key
  * without an `x` and `y`.
  */
-function shapeOf(key: unknown): string | undefined {
+export function shapeOf(key: unknown): string | undefined {
   if (!isFields(key) || typeof key.x !== "number" || typeof key.y !== "number") return undefined;
   const { w, h, r } = sizeOf(key);
   const turn = [r, numberOr(key.rx, 0), numberOr(key.ry, 0)];

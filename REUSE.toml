@@ -76,6 +76,8 @@ SPDX-License-Identifier = "GPL-2.0-or-later"
 # API at keyboards.qmk.fm, built from qmk/qmk_firmware, whose keyboards are
 # GPL-2.0-or-later. Each is listed with its URL and the file's last_updated:
 #
+#   kopibeng-mnk65.json   https://keyboards.qmk.fm/v1/keyboards/kopibeng/mnk65/info.json
+#                         (last_updated 2026-12-15 09:57:31 GMT)
 #   lily58-rev1.json      https://keyboards.qmk.fm/v1/keyboards/lily58/rev1/info.json
 #                         (last_updated 2026-12-15 09:57:36 GMT)
 #   redox-rev1-base.json  https://keyboards.qmk.fm/v1/keyboards/redox/rev1/base/info.json

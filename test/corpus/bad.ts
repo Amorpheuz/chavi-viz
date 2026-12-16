@@ -1148,6 +1148,25 @@ export const badQmkImports: BadQmkImport[] = [
     imports: true,
   },
   {
+    name: "a re-import over an earlier Layout that lists the Keys in another order, as VIA can",
+    input: { info, keymap: qmkKeymap },
+    options: {
+      previous: {
+        layout: {
+          kind: "layout",
+          version: 1,
+          id: "pair",
+          name: "Pair",
+          keys: [
+            { x: 1, y: 0 },
+            { x: 0, y: 0 },
+          ],
+        },
+      },
+    },
+    issues: [["key-order-changed", "/previous/layout/keys/1"]],
+  },
+  {
     name: "a ZMK editor's keymap.json, its bindings as text",
     input: { info, keymap: { ...qmkKeymap, layers: [["&kp A", "&kp B"]] } },
     issues: [["invalid-value", "/keymap/layers/0/0"]],

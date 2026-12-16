@@ -48,6 +48,7 @@ export const issueCodes = [
   "binding-replaced",
   "lines-guessed",
   "key-unmatched",
+  "key-order-changed",
 ] as const;
 
 /** A stable code naming what an {@link Issue} is about. Match on this, not on `message`. */
