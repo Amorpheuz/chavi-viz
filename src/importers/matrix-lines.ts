@@ -65,11 +65,27 @@ function halfLines(keys: readonly WiredKey[], members: number[]): Map<number, nu
   ordered.forEach((row, line) => {
     for (const point of row) lines.set(point.k, line);
   });
-  for (const point of tall) {
-    const distances = ordered.map((row) => Math.abs(Math.round(heightAt(row, point.x)) - point.y));
-    lines.set(point.k, distances.indexOf(Math.min(...distances)));
-  }
+  for (const point of tall) lines.set(point.k, nearestLine(ordered, point));
   return lines;
+}
+
+/**
+ * The Line a tall Key reads in: the one, of a Half's Lines top first, each
+ * left to right, whose height at the Key's own x, between its Keys either
+ * side, is nearest the Key's centre, ties going to the upper Line. The
+ * Lines must not be empty.
+ */
+export function nearestLine(lines: readonly (readonly KeyCentre[])[], point: KeyCentre): number {
+  // A loop, not Math.min(...): a Half read in LAYOUT order can have a Line
+  // per Key, and spreading that many into one call overflows the stack.
+  let nearest = 0;
+  let least = Infinity;
+  lines.forEach((line, n) => {
+    const distance = Math.abs(Math.round(heightAt(line, point.x)) - point.y);
+    // Strictly nearer, so a tie stays with the upper Line, found first.
+    if (distance < least) [nearest, least] = [n, distance];
+  });
+  return nearest;
 }
 
 /**

@@ -390,6 +390,40 @@ describe("chavi lines", () => {
     });
   });
 
+  test("shows a QMK import's Lines from its LAYOUT order, and --number treats them as any named Lines", () => {
+    // The Redox's left Half passes as listed; its right Half is read by geometry.
+    const imported = chavi(
+      "import",
+      "qmk",
+      fixture("qmk/redox-rev1-base.json"),
+      fixture("saved/redox.keymap.json"),
+    );
+    const { layout: redox } = JSON.parse(imported.stdout) as {
+      layout: { keys: { half: string; line?: number }[] };
+    };
+    const path = writeDocument("redox.layout.json", redox);
+    const keys = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, k) => `#${from + k}`).join(" ");
+    const shown = chavi("lines", path);
+    expect(shown.status).toBe(0);
+    expect(shown.stdout.split("\n").filter((line) => line.startsWith("left"))).toEqual([
+      `left   line 0    ${keys(0, 5)}`,
+      `left   line 1    ${keys(12, 18)}`,
+      `left   line 2    ${keys(26, 32)}`,
+      `left   line 3    ${keys(40, 47)}`,
+      `left   line 4    ${keys(56, 62)}`,
+    ]);
+    expect(shown.stdout).toContain("right  geometry  ");
+    expect(chavi("lines", "--number", "left", path).stdout).toBe(
+      `${JSON.stringify(redox, null, 2)}\n`,
+    );
+    const numbered = JSON.parse(chavi("lines", "--number", "right", path).stdout) as typeof redox;
+    expect(numbered.keys.filter(({ line }) => line === undefined)).toEqual([]);
+    expect(numbered.keys.filter(({ half }) => half === "left")).toEqual(
+      redox.keys.filter(({ half }) => half === "left"),
+    );
+  });
+
   test("an error prints nothing, and --json prints the issues array with its file", () => {
     const path = writeDocument("empty.layout.json", emptyLayout);
     expect(chavi("lines", path)).toEqual({ status: 1, stdout: "", stderr: `${path}${empty}` });
