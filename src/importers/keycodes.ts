@@ -177,7 +177,13 @@ const entries: Entry[] = [
   ["Alt Repeat", "QK_AREP QK_ALT_REPEAT_KEY"],
   ["Caps Word", "CW_TOGG QK_CAPS_WORD_TOGGLE"],
   ["Alt⇄GUI", "MAGIC_TOGGLE_ALT_GUI AG_TOGG QK_MAGIC_TOGGLE_ALT_GUI", "Swap Alt and GUI"],
+  ["Alt⇄GUI On", "MAGIC_SWAP_ALT_GUI AG_SWAP QK_MAGIC_SWAP_ALT_GUI", "Swap Alt and GUI on"],
+  ["Alt⇄GUI Off", "MAGIC_UNSWAP_ALT_GUI AG_NORM QK_MAGIC_UNSWAP_ALT_GUI", "Swap Alt and GUI off"],
   ["GUI Lock", "MAGIC_TOGGLE_GUI GU_TOGG QK_MAGIC_TOGGLE_GUI"],
+  ["NKRO", "MAGIC_TOGGLE_NKRO NK_TOGG QK_MAGIC_TOGGLE_NKRO", "N-key rollover on/off"],
+  // Tri-layer keys: the firmware, not the keymap, sets the Layers they reach.
+  ["Lower", "FN_MO13 TL_LOWR QK_TRI_LAYER_LOWER", "Tri-layer lower"],
+  ["Upper", "FN_MO23 TL_UPPR QK_TRI_LAYER_UPPER", "Tri-layer upper"],
 
   ["BL", "BL_TOGG", "Backlight"],
   ["BL Step", "BL_STEP", "Backlight step"],
@@ -197,6 +203,17 @@ const entries: Entry[] = [
   ["Bright-", "RGB_VAD UG_VALD RM_VALD", "Brightness down"],
   ["Speed+", "RGB_SPI UG_SPDU RM_SPDU", "Speed up"],
   ["Speed-", "RGB_SPD UG_SPDD RM_SPDD", "Speed down"],
+  // Keys that pick one lighting mode, as QMK names the modes.
+  ["RGB Plain", "RGB_M_P RGB_MODE_PLAIN", "Plain RGB mode"],
+  ["RGB Breathe", "RGB_M_B RGB_MODE_BREATHE", "Breathing RGB mode"],
+  ["RGB Rainbow", "RGB_M_R RGB_MODE_RAINBOW", "Rainbow RGB mode"],
+  ["RGB Swirl", "RGB_M_SW RGB_MODE_SWIRL", "Swirl RGB mode"],
+  ["RGB Snake", "RGB_M_SN RGB_MODE_SNAKE", "Snake RGB mode"],
+  ["RGB Knight", "RGB_M_K RGB_MODE_KNIGHT", "Knight Rider RGB mode"],
+  ["RGB Xmas", "RGB_M_X RGB_MODE_XMAS", "Christmas RGB mode"],
+  ["RGB Gradient", "RGB_M_G RGB_MODE_GRADIENT", "Gradient RGB mode"],
+  ["RGB Test", "RGB_M_T RGB_MODE_RGBTEST", "RGB test mode"],
+  ["RGB Twinkle", "RGB_M_TW RGB_MODE_TWINKLE", "Twinkle RGB mode"],
 
   // Shifted symbols, which some files name on their own.
   ["~", "KC_TILD KC_TILDE"],
