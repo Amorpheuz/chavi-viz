@@ -174,7 +174,7 @@ const config: UserConfig = defineConfig({
               replacement: fileURLToPath(new URL("src/index.ts", import.meta.url)),
             },
             {
-              find: /^chavi-viz\/importers\/(via|vial)$/,
+              find: /^chavi-viz\/importers\/(via|vial|qmk)$/,
               replacement: fileURLToPath(new URL("src/importers/$1.ts", import.meta.url)),
             },
           ],
