@@ -47,12 +47,7 @@ export function mergeWith(
   if (failed()) return { ok: false, issues };
 
   const guessed = new Issues("layout");
-  // Bindings are placed by the Layout they were written on. Without a
-  // previous Layout, that is taken to be the fresh one.
-  const matches =
-    layout === undefined
-      ? fresh.layout.keys.map((key, place) => ({ place, key }))
-      : matchKeys(keysOf(layout), fresh.layout.keys);
+  const matches = matchKeys(layout === undefined ? undefined : keysOf(layout), fresh.layout.keys);
   const mergedLayout = mergeLayout(layout, fresh.layout, matches, guessed);
   const replaced = new Issues("keymap");
   const mergedKeymap = mergeKeymap(keymap, fresh.keymap, mergedLayout.id, matches, replaced);
@@ -87,43 +82,66 @@ const idOf = (thing: unknown): string | undefined =>
 const keysOf = (layout: Fields | LayoutInput): unknown[] =>
   Array.isArray(layout.keys) ? (layout.keys as unknown[]) : [];
 
-/** The previous Key a fresh Key is: its place in the previous Layout, and the Key as written. */
+/**
+ * The previous Key a fresh Key matches: its place in the previous
+ * Layout's order, and the Key as written.
+ */
 interface PreviousKey {
   place: number;
   key: unknown;
 }
 
 /**
- * For each fresh Key, by its place, the previous Key it is, or undefined
- * for a Key new since; see {@link matchKeys}.
+ * For each fresh Key, by its place, the previous Key it matches, or
+ * undefined for a Key new since; see {@link matchKeys}.
  */
 type KeyMatches = readonly (PreviousKey | undefined)[];
 
 /**
- * Which previous Key each fresh Key is: a previous Key of the same Half
- * with the same `x y w h r rx ry` and second rectangle, wherever it sits
- * in the order, Keys of one shape taken in order. A layout option that
- * adds or takes away a Key shifts the place of every Key after it, so
- * place alone would match the wrong Keys. Shape is safe only between
- * imports from one source, whose Keys come from the same definition.
+ * Which previous Key each fresh Key is: one with the same
+ * {@link shapeOf}, wherever it sits in the order, Keys of one shape taken
+ * in order. A layout option that adds or takes away a Key shifts the
+ * place of every Key after it, so place alone would match the wrong Keys.
+ * A previous Key of the fresh Key's own Half is matched first, then one
+ * of another Half, so a board split since, or put back in one piece,
+ * keeps its ids. Shape is safe only between imports from one source,
+ * whose Keys come from the same definition. Without a previous Layout,
+ * each fresh Key is the Key at its own place, as the previous Keymap's
+ * Bindings are then taken to be written on the fresh Layout.
  */
-function matchKeys(previous: readonly unknown[], fresh: readonly KeyInput[]): KeyMatches {
-  const unmatched = new Map<string, PreviousKey[]>();
-  previous.forEach((key, place) => {
-    const at = shapeInHalf(key);
-    if (at !== undefined) unmatched.set(at, [...(unmatched.get(at) ?? []), { place, key }]);
+function matchKeys(
+  previous: readonly unknown[] | undefined,
+  fresh: readonly KeyInput[],
+): KeyMatches {
+  if (previous === undefined) return fresh.map((key, place) => ({ place, key }));
+  const matches: (PreviousKey | undefined)[] = fresh.map(() => undefined);
+  const taken = new Set<number>();
+  const pass = (by: (key: unknown) => string | undefined) => {
+    const unmatched = new Map<string, PreviousKey[]>();
+    previous.forEach((key, place) => {
+      const shape = by(key);
+      if (shape === undefined || taken.has(place)) return;
+      unmatched.set(shape, [...(unmatched.get(shape) ?? []), { place, key }]);
+    });
+    fresh.forEach((key, k) => {
+      if (matches[k] !== undefined) return;
+      const match = unmatched.get(by(key)!)?.shift();
+      if (match === undefined) return;
+      matches[k] = match;
+      taken.add(match.place);
+    });
+  };
+  pass((key) => {
+    const shape = shapeOf(key);
+    return shape === undefined ? undefined : `${shape} ${halfOf(key) ?? ""}`;
   });
-  return fresh.map((key) => unmatched.get(shapeInHalf(key)!)?.shift());
+  pass(shapeOf);
+  return matches;
 }
 
-/**
- * A Key's Half and {@link shapeOf}, as one string to match Keys by;
- * undefined for a Key without a place.
- */
-function shapeInHalf(key: unknown): string | undefined {
-  const shape = shapeOf(key);
-  return shape === undefined ? undefined : JSON.stringify([(key as Fields).half ?? null, shape]);
-}
+/** The Half a Key names, if it names one as text. */
+const halfOf = (key: unknown): string | undefined =>
+  isFields(key) && typeof key.half === "string" ? key.half : undefined;
 
 /**
  * The fresh Layout under the previous Layout's id, each Key with the id of
@@ -149,8 +167,8 @@ function mergeLayout(
 
 /**
  * The fresh Keys with the previous Layout's Lines, Half by Half. Each fresh
- * Key takes the Line of the previous Key it matches. A fresh Key
- * without a match, in a Half where matched Keys have Lines, takes the Line
+ * Key takes the Line of the previous Key it matches, if that Key was of
+ * the same Half. A fresh Key without such a match, in a Half where matched Keys have Lines, takes the Line
  * of the row geometry reads it in among the matched Keys: the Line most of
  * them in that row have, the lowest on a tie, or, in a row of its own, the
  * nearest row's, the upper on a tie. Each such Key gets a `lines-guessed`
@@ -164,7 +182,9 @@ function carryLines(matches: KeyMatches, fresh: KeyInput[], issues: Issues): Key
     const members = fresh.flatMap((key, k) => (key.half === half ? [k] : []));
     const carried = new Map<number, number>();
     for (const k of members) {
+      // A Line belongs to its Half, so a Key that changed Half doesn't take it.
       const before = matches[k]?.key;
+      if (halfOf(before) !== half) continue;
       const line = lineOf(isFields(before) ? before : undefined);
       if (line !== undefined) carried.set(k, line);
     }
@@ -205,9 +225,9 @@ const withDefaults = (key: KeyInput): Key => ({
 });
 
 /**
- * A Key's place, size and turn, with its second rectangle, every default
- * filled in, as one string to match Keys by; undefined for a Key without
- * a place.
+ * A Key's `x`, `y`, size and turn, with its second rectangle, every
+ * default filled in, as one string to match Keys by; undefined for a Key
+ * without an `x` and `y`.
  */
 function shapeOf(key: unknown): string | undefined {
   if (!isFields(key) || typeof key.x !== "number" || typeof key.y !== "number") return undefined;

@@ -173,19 +173,19 @@ interface Fresh {
 
 `previous` can hold the Layout, the Keymap or both, in any format version. `fresh` is an Importer's own `layout` and `keymap`. The result is validated as an import's is. `merge` keeps:
 
-- **Ids.** The Layout's `id`, each Key's `id`, the Keymap's `id`, and each Layer's `id`. They win over the `id` option and the ids the Importer makes up. Each fresh Key is matched to a previous Key of the same Half with the same `x y w h r rx ry` and second rectangle, wherever it sits in the order, so a layout option that adds or takes away a Key moves no other Key's id. A Key new since has no `id` from `previous`.
+- **Ids.** The Layout's `id`, each Key's `id`, the Keymap's `id`, and each Layer's `id`. They win over the `id` option and the ids the Importer makes up. Each fresh Key is matched to a previous Key with the same `x y w h r rx ry` and second rectangle, wherever it sits in the order, one of its own Half first. So a layout option that adds or takes away a Key moves no other Key's id, and nor does splitting the board into Halves or putting it back in one piece. A Key new since has no `id` from `previous`.
 - **Names and Roles.** The Keymap's `name` and `roles`, and each Layer's `name`.
 - **Bindings.** A Binding stays as you edited it where its `code` is still the firmware's code at its Key. Your `tap`, `name` and `role` stay. Layer actions keep naming the Layer their code reaches.
-- **Lines.** A Half's Lines carry over Key by Key. Each fresh Key takes the Line of the previous Key it matches. The fresh import's own Lines are used only for a Half that had none, so your numbering always wins.
+- **Lines.** A Half's Lines carry over Key by Key. Each fresh Key takes the Line of the previous Key it matches, if that Key was in the same Half. The fresh import's own Lines are used only for a Half that had none, so your numbering always wins.
 
 Layers match by id first. Then the two base Layers (the first of each Keymap) match, then the Layers a Layer action reaches from a Binding whose code is the same on both sides. The rest match in order.
 
 Elsewhere the fresh Binding wins:
 
-| Warning                                                        | When                                                                                                                                                                                                          |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`binding-replaced`](/reference/issue-codes/#binding-replaced) | The firmware's code at a place changed, or a Binding with no `code` differs from the fresh one. Without a `code`, an edit can't be told apart from a firmware change, so keep `code` when you edit a Binding. |
-| [`lines-guessed`](/reference/issue-codes/#lines-guessed)       | A fresh Key matched no previous Key, in a Half whose matched Keys have Lines. It takes the Line of the row geometry reads it in among them.                                                                   |
+| Warning                                                        | When                                                                                                                                                                                                        |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`binding-replaced`](/reference/issue-codes/#binding-replaced) | The firmware's code at a Key changed, or a Binding with no `code` differs from the fresh one. Without a `code`, an edit can't be told apart from a firmware change, so keep `code` when you edit a Binding. |
+| [`lines-guessed`](/reference/issue-codes/#lines-guessed)       | A fresh Key matched no previous Key, in a Half whose matched Keys have Lines. It takes the Line of the row geometry reads it in among them.                                                                 |
 
 A `previous` whose version cannot be read is an error under `/previous/layout` or `/previous/keymap`.
 
