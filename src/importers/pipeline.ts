@@ -1,7 +1,7 @@
 // The stages every Importer shares, run over the source board a reader
-// makes of its files: Geometry, Build, Halves when asked, Lines from
-// matrix rows, Bindings, Prune, then writing the documents, Merge and
-// Validate. A board whose Keys the reader has placed itself skips
+// makes of its files: Geometry, Build, Halves when asked or declared,
+// Lines from matrix rows, Bindings, Prune, then writing the documents,
+// Merge and Validate. A board whose Keys the reader has placed itself skips
 // Geometry and Build, and its Lines don't come from matrix rows.
 import type { Issue } from "../issues.ts";
 import type { KeymapInput, LayoutInput } from "../types.ts";
@@ -29,7 +29,6 @@ interface BoardBase {
   name: string;
   /** The Layout's id when the name can't give one of the board's own. */
   id?: string | undefined;
-  matrix: Matrix;
   /** A JSON Pointer to the matrix's row count in the input, which a split that fails points at. */
   matrixRowsPath: string;
   layers: readonly SourceLayer[];
@@ -39,6 +38,8 @@ interface BoardBase {
   tapDances?: readonly TapDance[];
   /** Keycodes the files declare for themselves, by spelling, read before the firmware's table. */
   declared?: KeycodeTable;
+  /** Whether the files declare the board split, as QMK's info does: then it is split unless `split` is false. */
+  splitDeclared?: boolean;
 }
 
 /**
@@ -47,6 +48,7 @@ interface BoardBase {
  * Its Lines come from its matrix rows.
  */
 export interface KleBoard extends BoardBase {
+  matrix: Matrix;
   /** The definition's KLE rows, as written. */
   rows: unknown;
   /** A JSON Pointer to the KLE rows in the input. */
@@ -64,6 +66,8 @@ export interface KleBoard extends BoardBase {
  */
 export interface PlacedBoard extends BoardBase {
   keys: readonly BuiltKey[];
+  /** The matrix's row count, which only splitting by matrix row needs; undefined when the files don't give it. */
+  matrix: { rows: number | undefined };
 }
 
 /** The options every Importer takes, beside its layout options and Labels. */
@@ -107,7 +111,10 @@ export interface ImporterRules {
   ids?: ImportIds | undefined;
   /** The owner's Labels by source spelling, read before the table. */
   labels?: Labels | undefined;
-  /** Whether to split the board into Halves by matrix row. */
+  /**
+   * Whether to split the board into Halves by matrix row; left out, a board
+   * is split when its files declare it split.
+   */
   split?: boolean | undefined;
   /** An earlier import to carry the owner's edits from. */
   previous?: Previous | undefined;
@@ -147,8 +154,9 @@ export function importBoard(
     if (failed()) return { ok: false, issues };
     keys = buildKeys(geometry.keys, board.choices, board.placement);
   }
-  if (rules.split === true) {
-    const halves = splitHalves(keys, board.matrix, board.matrixRowsPath);
+  if (rules.split ?? board.splitDeclared ?? false) {
+    const declared = rules.split === undefined;
+    const halves = splitHalves(keys, board.matrix.rows, board.matrixRowsPath, declared);
     keys = halves.keys;
     issues.push(...halves.issues);
   }

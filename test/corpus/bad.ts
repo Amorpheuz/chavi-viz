@@ -1114,6 +1114,15 @@ export const badQmkImports: BadQmkImport[] = [
     imports: true,
   },
   {
+    name: "an info that says the board is split, its Keys all on the first half of its rows",
+    input: {
+      info: { ...info, matrix_size: { rows: 2, cols: 2 }, split: { enabled: true } },
+      keymap: qmkKeymap,
+    },
+    issues: [["split-ignored", "/info/matrix_size/rows"]],
+    imports: true,
+  },
+  {
     name: "an encoder that sends something",
     input: { info, keymap: { ...qmkKeymap, encoders: [[{ ccw: "KC_VOLD", cw: "KC_VOLU" }]] } },
     issues: [["encoders-ignored", "/keymap/encoders"]],

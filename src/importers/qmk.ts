@@ -4,7 +4,6 @@
 import { isFields, type Fields } from "../fields.ts";
 import { count, Issues, pointerToken } from "../issues.ts";
 import { sends, type SourceCode, type SourceLayer } from "./bindings.ts";
-import type { Matrix } from "./geometry.ts";
 import { outlineBox, type BuiltKey } from "./build.ts";
 import { keycodes, type KeycodeTable, type KeyLabel, type Labels } from "./keycodes.ts";
 import {
@@ -37,6 +36,13 @@ export interface QmkOptions extends ImporterOptions {
    * changes what a Binding does.
    */
   labels?: Labels;
+  /**
+   * Splits the board into Halves by matrix row, as for VIA. A board whose
+   * info says `split.enabled` is split when this is left out, as its
+   * firmware declares its Halves; if its rows don't part it, it stays one
+   * piece with a `split-ignored` warning. `false` keeps any board one piece.
+   */
+  split?: boolean;
 }
 
 /**
@@ -55,7 +61,7 @@ export function importQmk(input: QmkInput, options: QmkOptions = {}): ImportResu
     keycodes,
     ids: isFields(id) ? id : undefined,
     labels: isFields(labels) ? (labels as Labels) : undefined,
-    split: split === true,
+    split: typeof split === "boolean" ? split : undefined,
     previous: isFields(previous) ? previous : undefined,
   });
 }
@@ -95,9 +101,18 @@ function readQmk(input: QmkInput, issues: Issues): PlacedBoard | undefined {
   const keys = toOrigin(listed);
   const layers = layOut(keymap.layers, keys, issues);
   if (layers === undefined) return undefined;
-  const matrix = readMatrix(info, at, keys, layout.at);
+  const splitDeclared = isFields(info.split) && info.split.enabled === true;
+  const { rows, rowsPath } = readRows(info, at, splitDeclared);
   const declared = declaredKeycodes(keymap.fields.keycodes);
-  return { name, keys, matrix: matrix.size, matrixRowsPath: matrix.rowsPath, layers, declared };
+  return {
+    name,
+    keys,
+    matrix: { rows },
+    matrixRowsPath: rowsPath,
+    layers,
+    declared,
+    splitDeclared,
+  };
 }
 
 /**
@@ -489,25 +504,33 @@ function toOrigin(keys: readonly BuiltKey[]): BuiltKey[] {
 }
 
 /**
- * The matrix's size, and a JSON Pointer to where its row count comes from:
- * the info's `matrix_size`, which QMK's published file always gives, or,
- * where `qmk info` leaves it out, one more than the largest row and column
- * a Key of the layout is wired to.
+ * The matrix's row count, and a JSON Pointer to where it comes from: the
+ * info's `matrix_size`, which QMK's published file always gives. `qmk info`
+ * leaves that out when the board lists its `matrix_pins`, so then the count
+ * is made as QMK makes it (`_matrix_size` in `lib/python/qmk/info.py`): the
+ * length of `matrix_pins.direct`, or of `matrix_pins.rows` beside `cols`,
+ * doubled on a board whose info says `split.enabled`, as one side's pins
+ * scan half the rows. Undefined when the info gives neither.
  */
-function readMatrix(
+function readRows(
   info: Fields,
   at: string,
-  keys: readonly BuiltKey[],
-  layoutAt: string,
-): { size: Matrix; rowsPath: string } {
+  split: boolean,
+): { rows: number | undefined; rowsPath: string } {
   const size = isFields(info.matrix_size) ? info.matrix_size : {};
-  const wired = (field: "row" | "col") =>
-    keys.reduce((largest, key) => Math.max(largest, key[field]), -1) + 1;
-  const rows = isCount(size.rows) ? size.rows : wired("row");
-  const cols = isCount(size.cols) ? size.cols : wired("col");
+  if (isCount(size.rows)) return { rows: size.rows, rowsPath: `${at}/matrix_size/rows` };
+  const pins = isFields(info.matrix_pins) ? info.matrix_pins : {};
+  const counted = Array.isArray(pins.direct)
+    ? { pins: pins.direct, field: "direct" }
+    : Array.isArray(pins.rows) && Array.isArray(pins.cols)
+      ? { pins: pins.rows, field: "rows" }
+      : undefined;
+  if (counted === undefined || counted.pins.length === 0) {
+    return { rows: undefined, rowsPath: `${at}/matrix_size` };
+  }
   return {
-    size: { rows, cols },
-    rowsPath: isCount(size.rows) ? `${at}/matrix_size/rows` : layoutAt,
+    rows: counted.pins.length * (split ? 2 : 1),
+    rowsPath: `${at}/matrix_pins/${counted.field}`,
   };
 }
 

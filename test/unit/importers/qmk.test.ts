@@ -82,9 +82,12 @@ describe("import a small board from the shape `qmk info` prints", () => {
 
 /**
  * The board `qmk info -kb <keyboard> -f json` prints, made from QMK's
- * published file as `_strip_api_content` in QMK's `lib/python/qmk/cli/info.py`
- * makes it: the board unwrapped, without the fields only the API serves,
- * and without `matrix_size` when the board lists its matrix pins.
+ * published file as `_strip_api_content` makes it (`lib/python/qmk/cli/info.py`,
+ * lines 21–44 at qmk_firmware 261e936): the board unwrapped, without the
+ * fields only the API serves, and without `matrix_size` when the board lists
+ * its matrix pins. QMK made that `matrix_size` from the pins, doubling their
+ * rows on a split board (`_matrix_size` in `lib/python/qmk/info.py`, lines
+ * 856–872), so the Importer has to count them again.
  */
 function qmkInfo(published: { keyboards: Record<string, unknown> }): Record<string, unknown> {
   const [board] = Object.values(published.keyboards) as Record<string, unknown>[];
@@ -93,13 +96,12 @@ function qmkInfo(published: { keyboards: Record<string, unknown> }): Record<stri
     platform_key: _platformKey,
     processor_type: _processorType,
     protocol: _protocol,
-    config_h_features: _configHFeatures,
     keymaps: _keymaps,
     keyboard_folder: _keyboardFolder,
     parse_errors: _parseErrors,
     parse_warnings: _parseWarnings,
     ...info
-  } = board!;
+  } = structuredClone(board!);
   const layouts = Object.entries(info.layouts as Record<string, Record<string, unknown>>).map(
     ([name, { filename: _filename, c_macro: _cMacro, json_layout: _jsonLayout, ...layout }]) => [
       name,
@@ -109,11 +111,19 @@ function qmkInfo(published: { keyboards: Record<string, unknown> }): Record<stri
   info.layouts = Object.fromEntries(layouts);
   if ("matrix_pins" in info) delete info.matrix_size;
   for (const feature of ["rgb_matrix", "led_matrix"]) {
-    const { layout: _layout, ...rest } = (info[feature] ?? {}) as Record<string, unknown>;
-    if (feature in info) info[feature] = rest;
+    const lit = info[feature] as Record<string, unknown> | undefined;
+    if (lit !== undefined && pythonTruthy(lit.layout)) delete lit.led_count;
   }
   return info;
 }
+
+/** Whether Python takes a JSON value as true: empty lists, objects and text are false, as are 0 and null. */
+const pythonTruthy = (value: unknown): boolean =>
+  Array.isArray(value)
+    ? value.length > 0
+    : typeof value === "object" && value !== null
+      ? Object.keys(value).length > 0
+      : Boolean(value);
 
 /** An info of one layout, `LAYOUT`, of the Keys given, as `qmk info` prints it. */
 const infoOf = (layout: unknown[], more: Record<string, unknown> = {}) => ({
@@ -121,6 +131,24 @@ const infoOf = (layout: unknown[], more: Record<string, unknown> = {}) => ({
   layouts: { LAYOUT: { layout } },
   ...more,
 });
+
+/**
+ * One Key on each matrix row of a Ferris Sweep-like board, a split board
+ * wired directly: rows 0–3 on the left, 4–7 on the right, a thumb on each
+ * side's last row.
+ */
+const ferrisKeys = [
+  { matrix: [0, 0], x: 0, y: 0 },
+  { matrix: [1, 0], x: 0, y: 1 },
+  { matrix: [2, 0], x: 0, y: 2 },
+  { matrix: [3, 0], x: 3, y: 3.5 },
+  { matrix: [3, 1], x: 4, y: 3.5 },
+  { matrix: [4, 0], x: 11, y: 0 },
+  { matrix: [5, 0], x: 11, y: 1 },
+  { matrix: [6, 0], x: 11, y: 2 },
+  { matrix: [7, 0], x: 7, y: 3.5 },
+  { matrix: [7, 1], x: 8, y: 3.5 },
+];
 
 /** A keymap on `LAYOUT` of the Layers given. */
 const keymapOf = (...layers: unknown[][]) => ({ keyboard: "small", layout: "LAYOUT", layers });
@@ -135,7 +163,8 @@ const taps = (bindings: unknown[]) =>
   });
 
 describe("import the Lily58 from QMK's published file, as one piece", () => {
-  const result = importAndRender(lily58Published, lily58Keymap);
+  // Its info says it is split; split: false turns that off.
+  const result = importAndRender(lily58Published, lily58Keymap, { split: false });
 
   test("with its 58 Keys in LAYOUT order, the left Half's first row and then the right's", () => {
     const { keys } = result.layout;
@@ -209,6 +238,121 @@ describe("import the Lily58 from what `qmk info` prints", () => {
     const fromInfo = importAndRender(info, lily58Keymap);
     const fromPublished = importAndRender(lily58Published, lily58Keymap);
     expect(fromInfo).toEqual(fromPublished);
+  });
+});
+
+describe("a board whose info says it is split", () => {
+  test("is split by matrix row without being asked, in either shape of the info", () => {
+    for (const info of [lily58Published, qmkInfo(lily58Published)]) {
+      const { keys } = importAndRender(info, lily58Keymap).layout;
+      expect(keys.filter(({ half }) => half === "left")).toHaveLength(29);
+      expect(keys.filter(({ half }) => half === "right")).toHaveLength(29);
+      expect(keys.slice(5, 7).map(({ half }) => half)).toEqual(["left", "right"]);
+    }
+  });
+
+  test("whose matrix_pins.direct gives its rows, as on the Ferris Sweep, is split by them doubled", () => {
+    // As `qmk info` prints a board of directly wired switches: 4 rows of
+    // pins a side (two of each row's five here), so QMK counts 8 rows, the
+    // right Half's from row 4. The info says split, so no option is needed.
+    const sweep = infoOf(ferrisKeys, {
+      matrix_pins: {
+        direct: [
+          ["E6", "F7"],
+          ["B1", "B3"],
+          ["D1", "D0"],
+          ["B4", "B5"],
+        ],
+      },
+      split: { enabled: true },
+    });
+    const keymap = keymapOf(ferrisKeys.map(() => "KC_A"));
+    const { keys } = importAndRender(sweep, keymap).layout;
+    expect(keys.map(({ half }) => half)).toEqual([
+      ...Array<string>(5).fill("left"),
+      ...Array<string>(5).fill("right"),
+    ]);
+  });
+
+  describe("whose rows don't part the board", () => {
+    // Two Keys a side, the left row's second Key reaching past the right row's first.
+    const crossedKeys = [
+      { matrix: [0, 0], x: 0, y: 0 },
+      { matrix: [0, 1], x: 1, y: 0, w: 2 },
+      { matrix: [1, 0], x: 2.5, y: 1 },
+      { matrix: [1, 1], x: 3.5, y: 1 },
+    ];
+    const uncounted = infoOf(crossedKeys, { split: { enabled: true } });
+    const crossed = { ...uncounted, matrix_size: { rows: 2, cols: 2 } };
+    const keymap = keymapOf(["KC_A", "KC_B", "KC_C", "KC_D"]);
+
+    test("stays one piece with a split-ignored warning at the Key reaching furthest right", () => {
+      const result = importAndRender(crossed, keymap);
+      expect(result.layout.keys.filter((key) => "half" in key)).toEqual([]);
+      expect(found(result)).toEqual([
+        ["warning", "split-ignored", "/info/layouts/LAYOUT/layout/1"],
+      ]);
+      expect(result.issues[0]!.message).toBe(
+        "The board's files say it is split, but the Key wired to 0,1 reaches right of the Key wired to 1,0, so matrix rows 0 and 1 don't part the board into a left and a right Half; it is imported as one piece.",
+      );
+    });
+
+    test("stays one piece with split-ignored when the info gives no row count", () => {
+      const result = importAndRender(uncounted, keymap);
+      expect(found(result)).toEqual([["warning", "split-ignored", "/info/matrix_size"]]);
+      expect(result.issues[0]!.message).toBe(
+        "The board's files say it is split, but the matrix's row count isn't given, so its rows can't part the board into a left and a right Half; it is imported as one piece.",
+      );
+    });
+
+    test.each([
+      ["matrix_pins.rows without cols, which QMK doesn't count", { rows: ["B1"] }],
+      ["an empty matrix_pins.direct", { direct: [], rows: ["B1"], cols: ["F6"] }],
+      ["an empty matrix_pins.rows", { rows: [], cols: ["F6"] }],
+    ])("stays one piece with split-ignored when the info's only row count is %s", (_, pins) => {
+      const result = importAndRender({ ...uncounted, matrix_pins: pins }, keymap);
+      expect(found(result)).toEqual([["warning", "split-ignored", "/info/matrix_size"]]);
+    });
+
+    test("counts a huge matrix_pins.rows by its length alone, quickly", () => {
+      const pins = { rows: Array<string>(1_000_000).fill("B1"), cols: ["F6"] };
+      const started = performance.now();
+      const result = importAndRender({ ...uncounted, matrix_pins: pins }, keymap);
+      expect(performance.now() - started).toBeLessThan(1000);
+      expect(found(result)).toEqual([["warning", "split-ignored", "/info/matrix_pins/rows"]]);
+      expect(result.issues[0]!.message).toContain("matrix rows 0–999999 and 1000000–1999999");
+    });
+
+    test("stops with split-rows-overlap when asked for with split: true", () => {
+      const result = importQmk({ info: crossed, keymap }, { split: true });
+      expect(found(result)).toEqual([
+        ["error", "split-rows-overlap", "/info/layouts/LAYOUT/layout/1"],
+      ]);
+    });
+  });
+
+  test("stays one piece with split: false, which differs from leaving split out", () => {
+    const { keys } = importAndRender(lily58Published, lily58Keymap, { split: false }).layout;
+    expect(keys.filter((key) => "half" in key)).toEqual([]);
+  });
+});
+
+describe("a board whose info doesn't say it is split", () => {
+  // The Lily58's published file without its split section: matrix_size still gives 10 rows.
+  const unsplit = structuredClone(lily58Published) as {
+    keyboards: Record<string, { split?: unknown }>;
+  };
+  delete unsplit.keyboards["lily58/rev1"]!.split;
+
+  test("is one piece unless asked", () => {
+    const { keys } = importAndRender(unsplit, lily58Keymap).layout;
+    expect(keys.filter((key) => "half" in key)).toEqual([]);
+  });
+
+  test("is split by matrix row with split: true, as for VIA", () => {
+    const { keys } = importAndRender(unsplit, lily58Keymap, { split: true }).layout;
+    expect(keys.filter(({ half }) => half === "left")).toHaveLength(29);
+    expect(keys.filter(({ half }) => half === "right")).toHaveLength(29);
   });
 });
 
@@ -800,6 +944,32 @@ describe("the options every Importer takes", () => {
       },
     );
     expect(found(result)).toEqual([["error", "split-rows-overlap", "/info/matrix_size/rows"]]);
+  });
+
+  test("split, which counts rows by matrix_pins.rows where `qmk info` leaves matrix_size out, doubled only on a split board, as QMK does", () => {
+    // The Lily58 has 5 row pins a side, and QMK doubles them to 10 because
+    // its info says split.enabled. Without that, 5 rows cut the board
+    // between rows 2 and 3, a quarter of the way through its real rows.
+    const { split: _split, ...unsplit } = qmkInfo(lily58Published);
+    const result = importQmk({ info: unsplit, keymap: lily58Keymap }, { split: true });
+    expect(found(result)[0]).toEqual([
+      "error",
+      "split-rows-overlap",
+      "/info/layouts/LAYOUT/layout/5",
+    ]);
+    expect(result.issues[0]!.message).toContain("matrix rows 0–2 and 3–4");
+  });
+
+  test("split, which stops when the info gives no matrix_size or matrix_pins to count rows by", () => {
+    const pair = infoOf([
+      { matrix: [0, 0], x: 0, y: 0 },
+      { matrix: [1, 0], x: 2, y: 0 },
+    ]);
+    const result = importQmk({ info: pair, keymap: keymapOf(["KC_A", "KC_B"]) }, { split: true });
+    expect(found(result)).toEqual([["error", "split-rows-overlap", "/info/matrix_size"]]);
+    expect(result.issues[0]!.message).toBe(
+      "The matrix's row count isn't given, so its rows can't part the board into a left and a right Half.",
+    );
   });
 
   test("id and labels", () => {
