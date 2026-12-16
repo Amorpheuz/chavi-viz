@@ -47,7 +47,9 @@ export function mergeWith(
   if (failed()) return { ok: false, issues };
 
   const guessed = new Issues("layout");
-  const matches = matchKeys(layout === undefined ? undefined : keysOf(layout), fresh.layout.keys);
+  const before = layout === undefined ? undefined : keysOf(layout);
+  const matches = matchKeys(before, fresh.layout.keys);
+  if (before !== undefined) issues.push(...unmatchedWarnings(before, matches, keymap));
   const mergedLayout = mergeLayout(layout, fresh.layout, matches, guessed);
   const replaced = new Issues("keymap");
   const mergedKeymap = mergeKeymap(keymap, fresh.keymap, mergedLayout.id, matches, replaced);
@@ -77,6 +79,10 @@ function upgraded(
 /** The id of a Key or Layer as written, if it has one. */
 const idOf = (thing: unknown): string | undefined =>
   isFields(thing) && typeof thing.id === "string" ? thing.id : undefined;
+
+/** A Keymap's Layers as written, or none without a Keymap. */
+const layersOf = (keymap: Fields | undefined): unknown[] =>
+  Array.isArray(keymap?.layers) ? (keymap.layers as unknown[]) : [];
 
 /** A Layout's Keys as written. */
 const keysOf = (layout: Fields | LayoutInput): unknown[] =>
@@ -142,6 +148,66 @@ function matchKeys(
 /** The Half a Key names, if it names one as text. */
 const halfOf = (key: unknown): string | undefined =>
   isFields(key) && typeof key.half === "string" ? key.half : undefined;
+
+/**
+ * A `key-unmatched` warning, under `/previous/layout`, for each previous
+ * Key no fresh Key matches that had something to lose: an id, or a
+ * Binding other than a transparent one on some Layer of the previous
+ * Keymap. A layout option that takes a Key away leaves one, and so does
+ * a Key whose `x`, `y`, size or turn changed since.
+ */
+function unmatchedWarnings(
+  previous: readonly unknown[],
+  matches: KeyMatches,
+  keymap: Fields | undefined,
+): Issue[] {
+  const matched = new Set(matches.flatMap((match) => (match === undefined ? [] : [match.place])));
+  const layers = layersOf(keymap);
+  const issues = new Issues();
+  previous.forEach((key, place) => {
+    if (matched.has(place)) return;
+    const written = idOf(key);
+    const id = written === "" ? undefined : written;
+    // A Layer is named by its id, else by its number in the Keymap as written.
+    const bound = layers.flatMap((layer, at) => {
+      if (!isFields(layer)) return [];
+      const binding = bindingAt(layer.bindings, { place, key });
+      return binding === undefined || binding === null ? [] : [idOf(layer) ?? String(at)];
+    });
+    if (id === undefined && bound.length === 0) return;
+    const bindings =
+      bound.length === 0
+        ? ""
+        : bound.length === 1
+          ? `, with its Binding on Layer ${bound[0]}`
+          : `, with its Bindings on Layers ${listed(bound)}`;
+    issues.warning(
+      "key-unmatched",
+      `/previous/layout/keys/${place}`,
+      `Key ${id ?? place} of the previous Layout${described(key)} matches no Key of the fresh import with the same x, y, size and turn, so it is dropped${bindings}. Move your edits to the fresh Key that replaced it, if one did.`,
+    );
+  });
+  return issues.list;
+}
+
+/**
+ * Where a previous Key was and its size and turn, as ` (at x 13, y 0, 2
+ * key units wide)`, or nothing for a Key without an `x` and `y`. The
+ * message says so because `--out` writes over the file the warning's path
+ * points into.
+ */
+function described(key: unknown): string {
+  if (shapeOf(key) === undefined) return "";
+  // shapeOf has checked that x and y are numbers.
+  const { x, y } = key as Fields & { x: number; y: number };
+  const { w, h, r } = sizeOf(key as Fields);
+  return ` (at x ${x}, y ${y}, ${w} key ${w === 1 ? "unit" : "units"} wide${h === 1 ? "" : ` and ${h} tall`}${r === 0 ? "" : `, turned ${r}°`})`;
+}
+
+/** Some names as a sentence lists them: `a`, `a and b`, `a, b and c`. */
+function listed(names: readonly string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
 
 /**
  * The fresh Layout under the previous Layout's id, each Key with the id of
@@ -231,14 +297,25 @@ const withDefaults = (key: KeyInput): Key => ({
  */
 function shapeOf(key: unknown): string | undefined {
   if (!isFields(key) || typeof key.x !== "number" || typeof key.y !== "number") return undefined;
-  const number = (value: unknown, fallback: number) =>
-    typeof value === "number" ? value : fallback;
-  const w = number(key.w, 1);
-  const h = number(key.h, 1);
-  const turn = [number(key.r, 0), number(key.rx, 0), number(key.ry, 0)];
-  const second = [number(key.x2, 0), number(key.y2, 0), number(key.w2, w), number(key.h2, h)];
+  const { w, h, r } = sizeOf(key);
+  const turn = [r, numberOr(key.rx, 0), numberOr(key.ry, 0)];
+  const second = [
+    numberOr(key.x2, 0),
+    numberOr(key.y2, 0),
+    numberOr(key.w2, w),
+    numberOr(key.h2, h),
+  ];
   return [key.x, key.y, w, h, ...turn, ...second].join(" ");
 }
+
+/** A Key's size and turn as written, each default filled in as validate fills it. */
+function sizeOf(key: Fields): { w: number; h: number; r: number } {
+  return { w: numberOr(key.w, 1), h: numberOr(key.h, 1), r: numberOr(key.r, 0) };
+}
+
+/** A value written as a number, else the fallback. */
+const numberOr = (value: unknown, fallback: number): number =>
+  typeof value === "number" ? value : fallback;
 
 /** The Line a previous Key names, if it names one validate would take. */
 const lineOf = (key: Fields | undefined): number | undefined =>
@@ -274,7 +351,7 @@ function mergeKeymap(
   issues: Issues,
 ): KeymapInput {
   if (previous === undefined) return { ...fresh, layout: layoutId };
-  const previousLayers = (Array.isArray(previous.layers) ? previous.layers : []).filter(isFields);
+  const previousLayers = layersOf(previous).filter(isFields);
   const matched = matchLayers(previousLayers, fresh.layers, matches);
   const ids = new Map(
     fresh.layers.map((layer, place) => [layer.id, idOf(matched[place]) ?? layer.id]),

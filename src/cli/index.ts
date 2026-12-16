@@ -661,7 +661,11 @@ Options:
                          binding-replaced warning. A Half's Lines are kept
                          Key by Key, within the Half; a new Key takes the
                          Line of the row it reads in among them, with a
-                         lines-guessed warning
+                         lines-guessed warning. An earlier Key that no new
+                         Key matches, as when an option takes a Key away, is
+                         dropped with its edits, with a key-unmatched warning
+                         if it had an id or a Binding other than a
+                         transparent one
   --out <dir>            Write <layout-id>.layout.json and
                          <keymap-id>.keymap.json into the folder instead.
                          Files already there with those names are the

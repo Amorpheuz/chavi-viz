@@ -902,6 +902,26 @@ export const badImports: BadImport[] = [
     issues: [["lines-guessed", "/keys/1/line"]],
     imports: true,
   },
+  {
+    name: "a re-import where a layout option takes away a Key the owner named",
+    input: { definition, keymap: saved },
+    options: {
+      ...wide,
+      previous: {
+        layout: {
+          kind: "layout",
+          version: 1,
+          id: "pair",
+          keys: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0, id: "right" },
+          ],
+        },
+      },
+    },
+    issues: [["key-unmatched", "/previous/layout/keys/1"]],
+    imports: true,
+  },
 ];
 
 /**

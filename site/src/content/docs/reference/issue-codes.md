@@ -358,3 +358,11 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 - **Meaning:** A re-import with `previous` found a Key that is new since the last import, in a Half you had numbered. Its `line` is a guess: the Line of the Keys geometry reads it beside.
 - **To fix:** Check the `line` at the path, and correct it if the guess is wrong.
 - **Example:** a re-import that adds a Key to a Half the owner numbered, at `/keys/1/line`.
+
+### `key-unmatched`
+
+- **Severity:** warning.
+- **Reported by:** `importVia`, `importVial`, `merge`.
+- **Meaning:** A re-import with `previous` found a Key of the previous Layout that no fresh Key matches, in any Half, by its `x`, `y`, size and turn, and it had an id or a Binding other than a transparent one. A layout option that takes a Key away does this, and so does a Key that moved or changed size. The Key is dropped, with its id and its Bindings. The path points into the previous Layout, and the message says where the Key was, since `--out` writes over that file.
+- **To fix:** If a fresh Key replaced it, as two Keys one key unit wide replace one two units wide, give that Key the id and edits you want. A Key you moved by hand goes back where the firmware has it: move it again.
+- **Example:** a re-import where a layout option takes away a Key the owner named, at `/previous/layout/keys/1`.
