@@ -376,4 +376,12 @@ export const issueDocs = {
       "A re-import with `previous` found a Key of the previous Layout that no fresh Key matches, in any Half, by its `x`, `y`, size and turn, and it had an id or a Binding other than a transparent one. A layout option that takes a Key away does this, and so does a Key that moved or changed size. The Key is dropped, with its id and its Bindings. The path points into the previous Layout, and the message says where the Key was, since `--out` writes over that file.",
     fix: "If a fresh Key replaced it, as two Keys one key unit wide replace one two units wide, give that Key the id and edits you want. A Key you moved by hand goes back where the firmware has it: move it again.",
   },
+  "key-order-changed": {
+    group: "importer",
+    severity: ["error"],
+    reportedBy: ["importQmk"],
+    meaning:
+      "A QMK re-import with `previous` found that the previous Layout lists the board's Keys in another order than the QMK layout. Keys are matched by `x`, `y`, size and turn across the whole board, whatever their Half, and taking the previous Keys in their order, one matches a fresh Key listed before the one matched just ahead of it. A Layout imported from VIA or Vial often does this, as VIA and QMK give many boards the same id, so `--out` takes the earlier VIA import as the previous one. Carried over by shape, its ids and edits could land on the wrong Keys, so the import stops and nothing is written. The path points at the first previous Key out of order. Keys that match nothing, as a layout option adds or takes away, don't count, so a re-import from QMK over the same QMK layout goes through. A previous Keymap given without its Layout can't be checked.",
+    fix: "Import into an empty folder, or under another `id`, and move your edits across by hand. If the previous Layout did come from QMK, under another of the board's layouts, the same applies.",
+  },
 } as const satisfies Record<IssueCode, IssueDoc>;

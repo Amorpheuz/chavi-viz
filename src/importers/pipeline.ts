@@ -10,6 +10,7 @@ import { buildKeys, type BuiltKey, type PlacementRule } from "./build.ts";
 import { writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
 import { splitHalves } from "./halves.ts";
+import { previousOrderIssues } from "./key-order.ts";
 import type { KeycodeTable, KeyLabel, Labels } from "./keycodes.ts";
 import { mergeWith, type Previous } from "./merge.ts";
 import { prune } from "./prune.ts";
@@ -123,6 +124,13 @@ export interface ImporterRules {
   split?: boolean | undefined;
   /** An earlier import to carry the owner's edits from. */
   previous?: Previous | undefined;
+  /**
+   * Whether an earlier import's Layout must list the board's Keys in the
+   * fresh import's order, as `key-order-changed` checks. QMK's Importer
+   * asks for it: QMK and VIA often give a board the same id, so the
+   * earlier import `--out` finds can be VIA's.
+   */
+  checkOrder?: boolean | undefined;
 }
 
 /**
@@ -180,7 +188,12 @@ export function importBoard(
   );
   const fresh = writeDocuments({ name: board.name, id: board.id, keys, layers }, rules.ids);
   // With no previous import, Merge leaves the documents as written and validates them.
-  const merged = mergeWith(rules.previous ?? {}, fresh, steps);
+  const merged = mergeWith(
+    rules.previous ?? {},
+    fresh,
+    steps,
+    rules.checkOrder === true ? previousOrderIssues : undefined,
+  );
   issues.push(...merged.issues);
   return failed() || !merged.ok
     ? { ok: false, issues }
