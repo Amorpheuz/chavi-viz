@@ -2,7 +2,7 @@
 // have edited, keeping the owner's names wherever the firmware still has
 // what they named.
 import { isFields, type Fields } from "../fields.ts";
-import { Issues, type DocumentKind, type Issue } from "../issues.ts";
+import { Issues, type Issue } from "../issues.ts";
 import { upgrade, type Step } from "../migrate.ts";
 import { geometryRows } from "../reading.ts";
 import type {
@@ -48,8 +48,8 @@ export function mergeWith(
 ): ImportResult {
   const issues: Issue[] = [];
   const failed = () => issues.some(({ severity }) => severity === "error");
-  const layout = upgraded(previous.layout, "layout", history, issues);
-  const keymap = upgraded(previous.keymap, "keymap", history, issues);
+  const layout = upgraded(previous.layout, "/previous/layout", history, issues);
+  const keymap = upgraded(previous.keymap, "/previous/keymap", history, issues);
   if (failed()) return { ok: false, issues };
 
   const guessed = new Issues("layout");
@@ -70,19 +70,85 @@ export function mergeWith(
 }
 
 /**
- * A previous document upgraded to the newest version, or undefined when
- * none was given. Its errors are reported under `/previous/<kind>`.
+ * A fresh import's Keymap on a Layout the owner keeps, through a history
+ * of the caller's as {@link mergeWith} has it. The kept Layout is upgraded
+ * to the newest version and is otherwise the result's Layout unchanged,
+ * and the Keymap names its id. The kept Layout's Keys must be the fresh
+ * import's Keys in the same order, whatever their positions, as
+ * `checkKept` checks first; an error it returns stops the import. So its
+ * k-th Key is paired with the fresh k-th Key, by place, not shape, and an
+ * earlier Keymap's edits carry over through those pairs, as
+ * {@link mergeWith} carries them over through its matches. The Keymap
+ * takes `keymapId`, else the kept Layout's id with `-keymap`, unless the
+ * earlier Keymap's id wins. Issues in the kept Layout, its upgrade's and
+ * Validate's, are reported under `/keepLayout`.
+ */
+export function keepWith(
+  kept: unknown,
+  previousKeymap: unknown,
+  fresh: Fresh,
+  history: readonly Step[],
+  checkKept: (kept: readonly unknown[], fresh: readonly KeyInput[]) => Issue[],
+  keymapId?: string,
+): ImportResult {
+  const issues: Issue[] = [];
+  const failed = () => issues.some(({ severity }) => severity === "error");
+  const layout = upgraded(kept, "/keepLayout", history, issues);
+  const keymap = upgraded(previousKeymap, "/previous/keymap", history, issues);
+  if (failed() || layout === undefined) return { ok: false, issues };
+  if (layout.kind !== "layout") {
+    const wrong = new Issues();
+    wrong.error(
+      "wrong-kind",
+      "/keepLayout/kind",
+      "The kept Layout must be a Layout, not a keymap.",
+    );
+    return { ok: false, issues: [...issues, ...wrong.list] };
+  }
+  // A kept Layout whose Keys aren't a list fails Validate below.
+  const keys = Array.isArray(layout.keys) ? (layout.keys as unknown[]) : undefined;
+  if (keys !== undefined) {
+    issues.push(...checkKept(keys, fresh.layout.keys));
+    if (failed()) return { ok: false, issues };
+  }
+  const id = idOf(layout) ?? fresh.layout.id;
+  const matches = fresh.layout.keys.map((_, place) => ({ place, key: keys?.[place] }));
+  const replaced = new Issues("keymap");
+  const mergedKeymap = mergeKeymap(
+    keymap,
+    { ...fresh.keymap, id: keymapId ?? `${id}-keymap` },
+    id,
+    matches,
+    replaced,
+  );
+  // Upgrade has read the kept Layout's kind, and Validate reads the rest.
+  const keptLayout = layout as unknown as LayoutInput;
+  const validated = validateDocuments(keptLayout, mergedKeymap).map((issue) => {
+    if (issue.document !== "layout") return issue;
+    const { document: _document, ...rest } = issue;
+    return { ...rest, path: `/keepLayout${issue.path}` };
+  });
+  issues.push(...replaced.list, ...validated);
+  return failed()
+    ? { ok: false, issues }
+    : { ok: true, layout: keptLayout, keymap: mergedKeymap, issues };
+}
+
+/**
+ * A document given to an import upgraded to the newest version, or
+ * undefined when none was given. Its errors are reported under `at`, as
+ * `/previous/layout`.
  */
 function upgraded(
   doc: unknown,
-  kind: DocumentKind,
+  at: string,
   history: readonly Step[],
   found: Issue[],
 ): Fields | undefined {
   if (doc === undefined) return undefined;
   const issues = new Issues();
   const result = upgrade(doc, history, issues);
-  found.push(...issues.list.map((issue) => ({ ...issue, path: `/previous/${kind}${issue.path}` })));
+  found.push(...issues.list.map((issue) => ({ ...issue, path: `${at}${issue.path}` })));
   return result?.doc;
 }
 

@@ -1045,6 +1045,8 @@ const info = {
   },
 };
 const qmkKeymap = { keyboard: "pair", layout: "LAYOUT", layers: [["KC_A", "KC_B"]] };
+/** The Pair's Layout as an owner keeps it, its Keys to be given. */
+const keptPair = { kind: "layout", version: 1, id: "pair", name: "Pair" };
 
 export const badQmkImports: BadQmkImport[] = [
   {
@@ -1165,6 +1167,41 @@ export const badQmkImports: BadQmkImport[] = [
       },
     },
     issues: [["key-order-changed", "/previous/layout/keys/1"]],
+  },
+  {
+    name: "a kept Layout with another Key count than the layout",
+    input: { info, keymap: qmkKeymap },
+    options: { keepLayout: { ...keptPair, keys: [{ x: 0, y: 0 }] } },
+    issues: [["kept-layout-count-mismatch", "/keepLayout/keys"]],
+  },
+  {
+    name: "a kept Layout that lists the Keys in another order, as VIA can",
+    input: { info, keymap: qmkKeymap },
+    options: {
+      keepLayout: {
+        ...keptPair,
+        keys: [
+          { x: 1, y: 0 },
+          { x: 0, y: 0 },
+        ],
+      },
+    },
+    issues: [["key-order-changed", "/keepLayout/keys/0"]],
+  },
+  {
+    name: "a kept Layout none of whose Keys sit where the layout's do",
+    input: { info, keymap: qmkKeymap },
+    options: {
+      keepLayout: {
+        ...keptPair,
+        keys: [
+          { x: 0, y: 0.5 },
+          { x: 1, y: 0.5 },
+        ],
+      },
+    },
+    issues: [["kept-layout-unchecked", "/keepLayout/keys"]],
+    imports: true,
   },
   {
     name: "a ZMK editor's keymap.json, its bindings as text",
