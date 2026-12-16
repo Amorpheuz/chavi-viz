@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, test } from "vite-plus/test";
 
+import { importQmk } from "../../src/importers/qmk.ts";
 import { importVial } from "../../src/importers/vial.ts";
 import { importVia } from "../../src/importers/via.ts";
 import {
@@ -663,6 +664,102 @@ describe("chavi import vial", () => {
   });
 });
 
+describe("chavi import qmk", () => {
+  const read = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
+  const info = fixture("qmk/lily58-rev1.json");
+  const saved = fixture("saved/lily58.keymap.json");
+  const stdoutOf = (result: ReturnType<typeof importQmk>) =>
+    result.ok
+      ? `${JSON.stringify({ layout: result.layout, keymap: result.keymap }, null, 2)}\n`
+      : "";
+  const imported = importQmk({ info: read(info), keymap: read(saved) });
+
+  test("writes the Layout and Keymap to stdout, from the info and then the keymap", () => {
+    const { status, stdout } = chavi("import", "qmk", info, saved);
+    expect({ status, stdout }).toEqual({ status: 0, stdout: stdoutOf(imported) });
+  });
+
+  test("an issue in the keymap names the keymap file, with a pointer into it", () => {
+    const short = writeDocument("short.keymap.json", {
+      ...(read(saved) as object),
+      layers: [["KC_A"]],
+    });
+    const [issue] = importQmk({ info: read(info), keymap: read(short) }).issues;
+    expect(issue).toMatchObject({ path: "/keymap/layers/0" });
+    expect(chavi("import", "qmk", info, short)).toEqual({
+      status: 1,
+      stdout: "",
+      stderr: `${short}#/layers/0  error  keymap-count-mismatch  ${issue!.message}\n`,
+    });
+  });
+
+  test("an issue in the info names the info file, through QMK's wrapper", () => {
+    const published = read(info) as { keyboards: Record<string, { layouts: object }> };
+    const lily58 = published.keyboards["lily58/rev1"]!;
+    const { LAYOUT } = lily58.layouts as { LAYOUT: { layout: { matrix?: unknown }[] } };
+    delete LAYOUT.layout[1]!.matrix;
+    const broken = writeDocument("lily58-broken.info.json", published);
+    const [issue] = importQmk({ info: published, keymap: read(saved) }).issues;
+    expect(chavi("import", "qmk", broken, saved)).toEqual({
+      status: 1,
+      stdout: "",
+      stderr: `${broken}#/keyboards/lily58~1rev1/layouts/LAYOUT/layout/1/matrix  error  missing-field  ${issue!.message}\n`,
+    });
+  });
+
+  test("takes the same flags as import via", () => {
+    const labels = writeDocument("qmk-labels.json", { KC_LGUI: "⌘" });
+    const out = mkdtempSync(join(tmpdir(), "chavi-qmk-"));
+    const named = importQmk(
+      { info: read(info), keymap: read(saved) },
+      { labels: { KC_LGUI: "⌘" } },
+    );
+    if (!named.ok) throw new Error("expected the Lily58 to import with labels");
+    expect(chavi("import", "qmk", "--labels", labels, "--out", out, info, saved).status).toBe(0);
+    expect(readdirSync(out).toSorted()).toEqual([
+      "lily58-keymap.keymap.json",
+      "lily58.layout.json",
+    ]);
+    expect(read(join(out, "lily58.layout.json"))).toEqual(named.layout);
+    expect(read(join(out, "lily58-keymap.keymap.json"))).toEqual(named.keymap);
+    expect(JSON.stringify(named.keymap)).toContain('"tap":"⌘"');
+  });
+
+  // The pair board from the packed-package tests, with a keycode no table has.
+  const packed = (name: string) => fileURLToPath(new URL(`../packed/${name}`, import.meta.url));
+  const pairInfo = packed("pair.info.json");
+  const unknownKeymap = {
+    ...(read(packed("pair.qmk.keymap.json")) as object),
+    layers: [["KC_A", "KC_NOPE"]],
+  };
+
+  test("--strict fails on its warnings, and --json prints them with their file", () => {
+    const keymapFile = writeDocument("pair-unknown.keymap.json", unknownKeymap);
+    const [issue] = importQmk({ info: read(pairInfo), keymap: unknownKeymap }).issues;
+    const { status, stdout, stderr } = chavi(
+      "import",
+      "qmk",
+      "--strict",
+      "--json",
+      pairInfo,
+      keymapFile,
+    );
+    expect({ status, stdout, issues: JSON.parse(stderr) as unknown }).toEqual({
+      status: 1,
+      stdout: "",
+      issues: [
+        {
+          file: keymapFile,
+          severity: "warning",
+          code: "unknown-keycode",
+          path: "/layers/0/1",
+          message: issue!.message,
+        },
+      ],
+    });
+  });
+});
+
 describe("chavi import, re-importing over an earlier import", () => {
   const read = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
   const write = (path: string, doc: unknown) => writeFileSync(path, JSON.stringify(doc));
@@ -799,6 +896,55 @@ describe("chavi import, re-importing over an earlier import", () => {
       roles: [{ id: "edge", label: "Edge keys" }],
     });
   });
+
+  test("from QMK, --out re-imports in place", () => {
+    const info = fixture("qmk/lily58-rev1.json");
+    const saved = fixture("saved/lily58.keymap.json");
+    const out = mkdtempSync(join(tmpdir(), "chavi-reimport-"));
+    expect(chavi("import", "qmk", "--out", out, info, saved).status).toBe(0);
+    const layoutFile = join(out, "lily58.layout.json");
+    const keymapFile = join(out, "lily58-keymap.keymap.json");
+    const owners = handEdit(read(layoutFile) as LayoutInput, read(keymapFile) as KeymapInput);
+    write(layoutFile, owners.layout);
+    write(keymapFile, owners.keymap);
+    const keymap = read(saved) as { layers: string[][] };
+    keymap.layers[0]![1] = "KC_EXLM";
+    const changed = writeDocument("lily58-changed.keymap.json", keymap);
+    const again = importQmk({ info: read(info), keymap }, { previous: owners });
+    if (!again.ok) throw new Error("expected the Lily58 to re-import");
+    const { status, stderr } = chavi("import", "qmk", "--out", out, info, changed);
+    expect(status).toBe(0);
+    expect(stderr).toContain("keymap#/layers/0/bindings/1  warning  binding-replaced  ");
+    expect(readdirSync(out).toSorted()).toEqual([
+      "lily58-keymap.keymap.json",
+      "lily58.layout.json",
+    ]);
+    expect(read(layoutFile)).toEqual(again.layout);
+    expect(read(keymapFile)).toEqual(again.keymap);
+    expect(read(keymapFile)).toMatchObject({
+      name: "Daily",
+      roles: [{ id: "edge", label: "Edge keys" }],
+    });
+    expect((read(layoutFile) as LayoutInput).keys[0]).toMatchObject({ id: "k0" });
+  });
+
+  test("from QMK, --previous-layout and --previous-keymap name the files their issues point into", () => {
+    const info = fixture("qmk/lily58-rev1.json");
+    const saved = fixture("saved/lily58.keymap.json");
+    const first = importQmk({ info: read(info), keymap: read(saved) });
+    if (!first.ok) throw new Error("expected the Lily58 to import");
+    const layoutFile = writeDocument("lily58-future.layout.json", { ...first.layout, version: 2 });
+    const { status, stdout, stderr } = chavi(
+      "import",
+      "qmk",
+      "--previous-layout",
+      layoutFile,
+      info,
+      saved,
+    );
+    expect({ status, stdout }).toEqual({ status: 1, stdout: "" });
+    expect(stderr).toMatch(new RegExp(`^${layoutFile}#/version  error  unsupported-version  `));
+  });
 });
 
 describe("when chavi can't run", () => {
@@ -912,7 +1058,8 @@ describe("when chavi can't run", () => {
     expect(chavi("import")).toEqual({
       status: 2,
       stdout: "",
-      stderr: "chavi: import needs a format: via or vial. Run chavi import --help for usage.\n",
+      stderr:
+        "chavi: import needs a format: via, vial or qmk. Run chavi import --help for usage.\n",
     });
   });
 
@@ -920,7 +1067,8 @@ describe("when chavi can't run", () => {
     expect(chavi("import", "kle", "a.json")).toEqual({
       status: 2,
       stdout: "",
-      stderr: 'chavi: import takes via or vial, not "kle". Run chavi import --help for usage.\n',
+      stderr:
+        'chavi: import takes via, vial or qmk, not "kle". Run chavi import --help for usage.\n',
     });
   });
 
@@ -942,6 +1090,63 @@ describe("when chavi can't run", () => {
     });
   });
 
+  const qmkUsage =
+    "chavi: import qmk needs the board's QMK info and a keymap.json, in that order. Run chavi import --help for usage.\n";
+
+  test("import qmk with anything but two files exits 2", () => {
+    for (const files of [[], ["a.json", "b.json", "c.json"]]) {
+      expect(chavi("import", "qmk", ...files)).toEqual({ status: 2, stdout: "", stderr: qmkUsage });
+    }
+  });
+
+  test("import qmk given only the info exits 2 with the usage error", () => {
+    const info = fileURLToPath(new URL("../packed/pair.info.json", import.meta.url));
+    expect(chavi("import", "qmk", info)).toEqual({ status: 2, stdout: "", stderr: qmkUsage });
+  });
+
+  test("import qmk given only a keymap exits 2 and says how to get its board's info", () => {
+    // The wording is what's under test here, so it is written out. Nothing is fetched.
+    const keymapFile = fixture("saved/lily58.keymap.json");
+    expect(chavi("import", "qmk", keymapFile)).toEqual({
+      status: 2,
+      stdout: "",
+      stderr:
+        "chavi: import qmk needs the board's QMK info before its keymap.json. With QMK set up, print it with\n" +
+        "  qmk info -kb lily58/rev1 -f json > info.json\n" +
+        "or download QMK's file for the board:\n" +
+        "  https://keyboards.qmk.fm/v1/keyboards/lily58/rev1/info.json\n" +
+        "The link needs the board's current name, while qmk info follows old names too.\n",
+    });
+  });
+
+  test.each([
+    ["no keyboard", {}],
+    ["an empty keyboard", { keyboard: "" }],
+    ["a keyboard that isn't text", { keyboard: 58 }],
+    ["capitals", { keyboard: "Lily58/rev1" }],
+    ["a dot", { keyboard: "../lily58" }],
+    ["a leading slash", { keyboard: "/lily58" }],
+    ["a space and a semicolon", { keyboard: "lily58; rm -rf ~" }],
+    ["a query", { keyboard: "lily58?x=1" }],
+    ["a second line", { keyboard: "lily58\nrm -rf ~" }],
+    ["a trailing newline", { keyboard: "lily58/rev1\n" }],
+  ])("import qmk given only a keymap with %s exits 2 with the usage error", (_, fields) => {
+    const { keyboard: __, ...rest } = JSON.parse(
+      readFileSync(fixture("saved/lily58.keymap.json"), "utf8"),
+    ) as { keyboard: string };
+    const keymapFile = writeDocument("odd.keymap.json", { ...rest, ...fields });
+    expect(chavi("import", "qmk", keymapFile)).toEqual({ status: 2, stdout: "", stderr: qmkUsage });
+  });
+
+  test("import qmk with --option exits 2, since the keymap names its layout", () => {
+    expect(chavi("import", "qmk", "--option", "ISO Enter", "a.json", "b.json")).toEqual({
+      status: 2,
+      stdout: "",
+      stderr:
+        "chavi: import qmk takes no --option: the keymap.json names its layout. Run chavi import --help for usage.\n",
+    });
+  });
+
   test("a file that can't be read exits 2", () => {
     const path = join(dir, "missing.json");
     const { status, stdout, stderr } = chavi("validate", path);
@@ -954,6 +1159,21 @@ describe("when chavi can't run", () => {
     const path = join(dir, "broken.json");
     writeFileSync(path, "{ kind: layout");
     const { status, stdout, stderr } = chavi("validate", path);
+    expect({ status, stdout }).toEqual({ status: 2, stdout: "" });
+    expect(stderr.startsWith(`chavi: ${path} isn't JSON: `)).toBe(true);
+  });
+
+  test.each([
+    [
+      "a comment",
+      '{\n  // Configurator\n  "layout": "LAYOUT",\n  "layers": [["KC_A", "MO(1)"]]\n}',
+    ],
+    ["a trailing comma", '{ "layout": "LAYOUT", "layers": [["KC_A", "MO(1)"],] }'],
+  ])("a QMK keymap.json with %s exits 2, as any file that isn't JSON", (_, text) => {
+    const info = fileURLToPath(new URL("../packed/pair.info.json", import.meta.url));
+    const path = join(dir, "commented.keymap.json");
+    writeFileSync(path, text);
+    const { status, stdout, stderr } = chavi("import", "qmk", info, path);
     expect({ status, stdout }).toEqual({ status: 2, stdout: "" });
     expect(stderr.startsWith(`chavi: ${path} isn't JSON: `)).toBe(true);
   });
@@ -986,6 +1206,14 @@ describe("chavi --help", () => {
     expect(stdout).toContain("  migrate <file>");
     expect(stdout).toContain("  lines <layout>");
     expect(stdout).toContain("  import via <definition> <saved>");
+    expect(stdout).toContain("  import vial <vial.json> <saved.vil>");
+    expect(stdout).toContain("  import qmk <info> <keymap>");
+  });
+
+  test("chavi import --help shows each format's argument shape", () => {
+    const { stdout } = chavi("import", "--help");
+    expect(stdout).toContain("\n       chavi import vial [options] <vial.json> <saved.vil>\n");
+    expect(stdout).toContain("\n       chavi import qmk [options] <info> <keymap>\n");
   });
 
   test("chavi alone prints the help to stderr and exits 2", () => {

@@ -23,6 +23,7 @@ import {
 import { isFields } from "../fields.ts";
 import { readLabel } from "../importers/bindings.ts";
 import { numberHalf, readLines, type HalfLines, type HalfName } from "../lines.ts";
+import { importQmk } from "../importers/qmk.ts";
 import { importVial } from "../importers/vial.ts";
 import { importVia, type ImportResult, type Labels, type LayoutOptions } from "../importers/via.ts";
 
@@ -371,23 +372,26 @@ function importCommand(args: string[]): number {
     "previous-keymap": { type: "string" },
     out: { type: "string" },
   });
-  const [format, definitionFile, savedFile, ...rest] = positionals;
+  const [format, positionsFile, savedFile, ...rest] = positionals;
   if (format === undefined) {
-    throw new UsageError("import needs a format: via or vial.", "chavi import");
+    throw new UsageError(`import needs a format: ${formatList}.`, "chavi import");
   }
-  if (format !== "via" && format !== "vial") {
+  if (!isFormat(format)) {
     throw new UsageError(
-      `import takes via or vial, not ${JSON.stringify(format)}.`,
+      `import takes ${formatList}, not ${JSON.stringify(format)}.`,
       "chavi import",
     );
   }
-  if (definitionFile === undefined || savedFile === undefined || rest.length > 0) {
-    throw new UsageError(
-      format === "via"
-        ? "import via needs a definition file and a saved keymap, in that order."
-        : "import vial needs a vial.json and a saved .vil, in that order.",
-      "chavi import",
-    );
+  const from: ImportFormat = importFormats[format];
+  if (from.noOption !== undefined && values.option !== undefined) {
+    throw new UsageError(from.noOption, "chavi import");
+  }
+  if (from.loneFile !== undefined && positionsFile !== undefined && savedFile === undefined) {
+    const hint = from.loneFile(read(positionsFile));
+    if (hint !== undefined) throw new UsageError(hint);
+  }
+  if (positionsFile === undefined || savedFile === undefined || rest.length > 0) {
+    throw new UsageError(from.filesNeeded, "chavi import");
   }
   const options: LayoutOptions = {};
   for (const option of values.option ?? []) {
@@ -396,13 +400,15 @@ function importCommand(args: string[]): number {
     else options[option.slice(0, equals)] = option.slice(equals + 1);
   }
   const labels = values.labels === undefined ? undefined : readLabels(values.labels);
-  const importer = format === "via" ? importVia : importVial;
-  const input = { definition: read(definitionFile), keymap: read(savedFile) };
-  const importOptions = {
+  const shared = {
     options,
     ...(labels === undefined ? {} : { labels }),
     split: values.split === true,
   };
+  const positions = read(positionsFile);
+  const saved = read(savedFile);
+  const importer = (previous?: Previous): ImportResult =>
+    from.run(positions, saved, previous === undefined ? shared : { ...shared, previous });
   const previousFiles: DocumentFiles = {
     ...(values["previous-layout"] === undefined ? {} : { layout: values["previous-layout"] }),
     ...(values["previous-keymap"] === undefined ? {} : { keymap: values["previous-keymap"] }),
@@ -410,8 +416,7 @@ function importCommand(args: string[]): number {
   // With --out, the files a fresh import would write that are already
   // there are the previous import, unless one was named, so running the
   // same command again re-imports in place.
-  const alreadyInOut =
-    values.out === undefined ? {} : alreadyThere(values.out, importer(input, importOptions));
+  const alreadyInOut = values.out === undefined ? {} : alreadyThere(values.out, importer());
   for (const kind of documentKinds) {
     const file = alreadyInOut[kind];
     if (previousFiles[kind] === undefined && file !== undefined) previousFiles[kind] = file;
@@ -419,14 +424,11 @@ function importCommand(args: string[]): number {
   const previous = Object.fromEntries(
     Object.entries(previousFiles).map(([kind, file]) => [kind, read(file)]),
   );
-  const result = importer(
-    input,
-    Object.keys(previous).length === 0 ? importOptions : { ...importOptions, previous },
-  );
+  const result = importer(Object.keys(previous).length === 0 ? undefined : previous);
   // An issue about an input file points into that file; one about a
   // document written is named by its kind.
   const files = {
-    "/definition": definitionFile,
+    [from.positionsPath]: positionsFile,
     "/keymap": savedFile,
     ...(previousFiles.layout === undefined ? {} : { "/previous/layout": previousFiles.layout }),
     ...(previousFiles.keymap === undefined ? {} : { "/previous/keymap": previousFiles.keymap }),
@@ -458,6 +460,110 @@ function importCommand(args: string[]): number {
   }
   return 0;
 }
+
+/**
+ * A QMK keyboard name as QMK's own schema allows it, a folder path under
+ * qmk_firmware's keyboards folder (the "keyboard" pattern in its
+ * data/schemas/definitions.jsonschema). Only such a name is put in a
+ * command or a link, so neither can carry a space, a dot or a query.
+ */
+const qmkKeyboard = /^[0-9a-z][0-9a-z_/]*$/;
+
+/**
+ * The board a QMK keymap.json names, when the document is one and the name
+ * is one QMK allows; otherwise undefined.
+ */
+function keymapBoard(doc: unknown): string | undefined {
+  if (!isFields(doc) || !("layers" in doc)) return undefined;
+  const { keyboard } = doc;
+  return typeof keyboard === "string" && qmkKeyboard.test(keyboard) ? keyboard : undefined;
+}
+
+/**
+ * How to get the info for a keymap.json given alone. chavi fetches
+ * nothing, so it says where the file is.
+ */
+const infoNeeded = (keyboard: string): string =>
+  `import qmk needs the board's QMK info before its keymap.json. With QMK set up, print it with
+  qmk info -kb ${keyboard} -f json > info.json
+or download QMK's file for the board:
+  https://keyboards.qmk.fm/v1/keyboards/${keyboard}/info.json
+The link needs the board's current name, while qmk info follows old names too.`;
+
+/** An earlier import, as the previous-file options and --out read it. */
+interface Previous {
+  layout?: unknown;
+  keymap?: unknown;
+}
+
+/** What the import command hands every format's Importer. */
+interface ImportRunOptions {
+  /** The --option values, for the formats that take them. */
+  options: LayoutOptions;
+  labels?: Labels;
+  split: boolean;
+  previous?: Previous;
+}
+
+/** One format chavi import reads: what it takes and how it runs. */
+interface ImportFormat {
+  /** Its name in prose, as the help names it. */
+  name: string;
+  /** The usage error when its two files aren't given. */
+  filesNeeded: string;
+  /** The usage error for --option, when the format takes none. */
+  noOption?: string;
+  /** Where its first file's issues point: their path's prefix. */
+  positionsPath: string;
+  /**
+   * Given only one file, what to say about it instead of the usage error,
+   * or undefined to say the usage error.
+   */
+  loneFile?: (doc: unknown) => string | undefined;
+  /** Imports the two files, positions first, as read. */
+  run: (positions: unknown, saved: unknown, options: ImportRunOptions) => ImportResult;
+}
+
+/** The formats chavi import reads, each by the name its command line gives. */
+const importFormats = {
+  via: {
+    name: "VIA",
+    filesNeeded: "import via needs a definition file and a saved keymap, in that order.",
+    positionsPath: "/definition",
+    run: (definition, keymap, options) => importVia({ definition, keymap }, options),
+  },
+  vial: {
+    name: "Vial",
+    filesNeeded: "import vial needs a vial.json and a saved .vil, in that order.",
+    positionsPath: "/definition",
+    run: (definition, keymap, options) => importVial({ definition, keymap }, options),
+  },
+  qmk: {
+    name: "QMK",
+    filesNeeded: "import qmk needs the board's QMK info and a keymap.json, in that order.",
+    noOption: "import qmk takes no --option: the keymap.json names its layout.",
+    positionsPath: "/info",
+    loneFile: (doc) => {
+      const keyboard = keymapBoard(doc);
+      return keyboard === undefined ? undefined : infoNeeded(keyboard);
+    },
+    // --option is refused above, and importQmk reads no layout options.
+    run: (info, keymap, options) => importQmk({ info, keymap }, options),
+  },
+} satisfies Record<string, ImportFormat>;
+
+type FormatName = keyof typeof importFormats;
+
+const formatNames = Object.keys(importFormats) as FormatName[];
+
+const isFormat = (name: string): name is FormatName => Object.hasOwn(importFormats, name);
+
+/** Words as a list in prose, as in "a, b or c". */
+const inProse = (words: readonly string[], last: "and" | "or"): string =>
+  words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${last} ${words.at(-1)}`;
+
+/** The formats as their command line gives them: "via, vial or qmk". */
+const formatList = inProse(formatNames, "or");
 
 const documentKinds: readonly DocumentKind[] = ["layout", "keymap"];
 
@@ -505,7 +611,10 @@ const reportingHelp = `  --json                 Print the issues to stderr as on
 const help = `Usage: chavi <command> [options]
 
 Validates, renders and migrates Layouts and Keymaps, numbers a Half's Lines,
-and imports VIA and Vial boards.
+and imports ${inProse(
+  formatNames.map((format) => importFormats[format].name),
+  "and",
+)} boards.
 
 Commands:
   validate <file>...           Validate Layout and Keymap files
@@ -520,6 +629,8 @@ Commands:
   import vial <vial.json> <saved.vil>
                                Import a Vial board's definition and a keymap
                                saved from Vial as a Layout and a Keymap
+  import qmk <info> <keymap>   Import a QMK board's info and a keymap.json as
+                               a Layout and a Keymap
 
 Run chavi <command> --help for a command's options.
 
@@ -613,18 +724,25 @@ ${exitStatus}`,
   import: {
     help: `Usage: chavi import via [options] <definition> <saved>
        chavi import vial [options] <vial.json> <saved.vil>
+       chavi import qmk [options] <info> <keymap>
 
 Imports a board from its VIA definition and a keymap saved from VIA's Save +
-Load pane (a .layout.json), or from its Vial definition and a keymap saved
-from Vial's File menu (a .vil), as a chavi-viz Layout and Keymap, and writes
-them to stdout as { "layout": …, "keymap": … }. Nothing is written when an
-error, or with --strict a warning, stops it. Each issue names the file it
-points into, or the document written ("layout" or "keymap").
+Load pane (a .layout.json), from its Vial definition and a keymap saved
+from Vial's File menu (a .vil), or from its QMK info and a keymap.json, as a
+chavi-viz Layout and Keymap, and writes them to stdout as
+{ "layout": …, "keymap": … }. Nothing is written when an error, or with
+--strict a warning, stops it. Each issue names the file it points into, or
+the document written ("layout" or "keymap").
 
 A Vial board's vial.json is built into its firmware. If you don't have it,
 scripts/extract-vial-definition.py in chavi-viz's repository recovers it
 from a firmware file:
 https://github.com/Amorpheuz/chavi-viz/tree/main/scripts
+
+A QMK board's info is what qmk info -kb <keyboard> -f json prints, or QMK's
+file at https://keyboards.qmk.fm/v1/keyboards/<keyboard>/info.json. Given
+only a keymap.json, chavi import qmk prints both for the board it names.
+chavi fetches nothing.
 
 Options:
   --option <name[=choice]>
@@ -635,7 +753,8 @@ Options:
                          --option "ISO Enter" --option "Bottom Row=6.25U".
                          Repeat it for each. VIA doesn't save them, so any
                          left out takes its first choice; Vial does, so any
-                         left out keeps the choice the .vil saved
+                         left out keeps the choice the .vil saved. QMK takes
+                         none, since the keymap.json names its layout
   --labels <file>        A JSON file of your own Labels by keycode, as the
                          saved keymap spells it, read before chavi-viz's:
                          { "KC_LGUI": "⌘", "MACRO(0)": "Sign off" }, or with
