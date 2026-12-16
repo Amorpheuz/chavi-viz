@@ -98,16 +98,16 @@ interface PreviousKey {
 type KeyMatches = readonly (PreviousKey | undefined)[];
 
 /**
- * Which previous Key each fresh Key is: one with the same
+ * Which previous Key each fresh Key matches: one with the same
  * {@link shapeOf}, wherever it sits in the order, Keys of one shape taken
- * in order. A layout option that adds or takes away a Key shifts the
- * place of every Key after it, so place alone would match the wrong Keys.
- * A previous Key of the fresh Key's own Half is matched first, then one
- * of another Half, so a board split since, or put back in one piece,
- * keeps its ids. Shape is safe only between imports from one source,
- * whose Keys come from the same definition. Without a previous Layout,
- * each fresh Key is the Key at its own place, as the previous Keymap's
- * Bindings are then taken to be written on the fresh Layout.
+ * in order. A layout option that adds or takes away a Key shifts the place
+ * of every Key after it, so place alone would match the wrong Keys. A
+ * previous Key of the fresh Key's own Half is matched first, then one of
+ * another Half, so a board split since, or put back in one piece, keeps
+ * its ids. Shape is safe only between imports from one source, whose Keys
+ * come from the same definition. Without a previous Layout, each fresh
+ * Key matches the Key at its own place, as the previous Keymap's Bindings
+ * are then taken to be written on the fresh Layout.
  */
 function matchKeys(
   previous: readonly unknown[] | undefined,
@@ -119,9 +119,9 @@ function matchKeys(
   const pass = (by: (key: unknown) => string | undefined) => {
     const unmatched = new Map<string, PreviousKey[]>();
     previous.forEach((key, place) => {
-      const shape = by(key);
-      if (shape === undefined || taken.has(place)) return;
-      unmatched.set(shape, [...(unmatched.get(shape) ?? []), { place, key }]);
+      const wanted = by(key);
+      if (wanted === undefined || taken.has(place)) return;
+      unmatched.set(wanted, [...(unmatched.get(wanted) ?? []), { place, key }]);
     });
     fresh.forEach((key, k) => {
       if (matches[k] !== undefined) return;
@@ -166,15 +166,15 @@ function mergeLayout(
 }
 
 /**
- * The fresh Keys with the previous Layout's Lines, Half by Half. Each fresh
- * Key takes the Line of the previous Key it matches, if that Key was of
- * the same Half. A fresh Key without such a match, in a Half where matched Keys have Lines, takes the Line
- * of the row geometry reads it in among the matched Keys: the Line most of
- * them in that row have, the lowest on a tie, or, in a row of its own, the
- * nearest row's, the upper on a tie. Each such Key gets a `lines-guessed`
- * warning. A Half the previous Layout gave no Lines, or none that matched,
- * keeps the fresh import's, so an author's numbering always wins over the
- * Importer's.
+ * The fresh Keys with the previous Layout's Lines, Half by Half. Each
+ * fresh Key takes the Line of the previous Key it matches, if that Key
+ * was of the same Half. A fresh Key without such a match, in a Half where
+ * matched Keys have Lines, takes the Line of the row geometry reads it in
+ * among the matched Keys: the Line most of them in that row have, the
+ * lowest on a tie, or, in a row of its own, the nearest row's, the upper
+ * on a tie. Each such Key gets a `lines-guessed` warning. A Half the
+ * previous Layout gave no Lines, or none that matched, keeps the fresh
+ * import's, so an author's numbering always wins over the Importer's.
  */
 function carryLines(matches: KeyMatches, fresh: KeyInput[], issues: Issues): KeyInput[] {
   const keys = [...fresh];

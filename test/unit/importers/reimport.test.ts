@@ -357,7 +357,7 @@ describe("re-import the Kohaku from VIA with a layout option turned on", () => {
   const shape = ({ id: _id, ...key }: KeyInput) => JSON.stringify(key);
   const before = new Map(previous.layout.keys.map((key) => [shape(key), key.id]));
 
-  test("keeps each Key's id where its place, size and turn are unchanged, and the new Keys have none", () => {
+  test("keeps each Key's id where its x, y, size and turn are unchanged, and the new Keys have none", () => {
     expect(found(result)).toEqual([]);
     const kept = result.layout.keys.filter((key) => before.has(shape(key)));
     expect(kept).toHaveLength(first.layout.keys.length - 1);
@@ -417,14 +417,14 @@ describe("re-import the Lily58 from VIA split, after importing it in one piece",
   if (!split.ok) throw new Error("expected the Lily58 to import split");
   const result = importVia({ definition: lily58, keymap }, { split: true, previous });
   if (!result.ok) throw new Error(`re-import failed: ${JSON.stringify(result.issues)}`);
-  const at = ({ x, y }: KeyInput) => `${x} ${y}`;
-  const ids = new Map(previous.layout.keys.map((key) => [at(key), key.id]));
+  const position = ({ x, y }: KeyInput) => `${x} ${y}`;
+  const ids = new Map(previous.layout.keys.map((key) => [position(key), key.id]));
 
   test("keeps every Key's id and the owner's Label, each on its Key in its new Half", () => {
     // Only what importing it split raises anyway.
     expect(found(result)).toEqual(found(split));
     expect(result.layout.keys.map((key) => key.id)).toEqual(
-      split.layout.keys.map((key) => ids.get(at(key))),
+      split.layout.keys.map((key) => ids.get(position(key))),
     );
     const place = result.layout.keys.findIndex(({ id }) => id === "k0");
     expect((result.keymap.layers[0]!.bindings as BindingInput[])[place]).toEqual(label);
