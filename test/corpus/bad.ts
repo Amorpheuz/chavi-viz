@@ -1096,6 +1096,50 @@ export const badQmkImports: BadQmkImport[] = [
     ],
     imports: true,
   },
+  {
+    name: "a published file of several boards, none of them the one the keymap names",
+    input: { info: { keyboards: { "pair/a": info, "pair/b": info } }, keymap: qmkKeymap },
+    issues: [["unknown-keyboard", "/keymap/keyboard"]],
+  },
+  {
+    name: "a keymap for another board than the published file's",
+    input: { info: { keyboards: { "pair/a": info } }, keymap: qmkKeymap },
+    issues: [["keymap-board-mismatch", "/keymap/keyboard"]],
+    imports: true,
+  },
+  {
+    name: "a keymap for another board than the info's keyboard_folder",
+    input: { info: { ...info, keyboard_folder: "pair/a" }, keymap: qmkKeymap },
+    issues: [["keymap-board-mismatch", "/keymap/keyboard"]],
+    imports: true,
+  },
+  {
+    name: "an encoder that sends something",
+    input: { info, keymap: { ...qmkKeymap, encoders: [[{ ccw: "KC_VOLD", cw: "KC_VOLU" }]] } },
+    issues: [["encoders-ignored", "/keymap/encoders"]],
+    imports: true,
+  },
+  {
+    name: "a ZMK editor's keymap.json, its bindings as text",
+    input: { info, keymap: { ...qmkKeymap, layers: [["&kp A", "&kp B"]] } },
+    issues: [["invalid-value", "/keymap/layers/0/0"]],
+  },
+  {
+    name: "a ZMK editor's keymap.json, its bindings as objects",
+    input: {
+      info,
+      keymap: {
+        ...qmkKeymap,
+        layers: [
+          [
+            { value: "&kp", params: [{ value: "A", params: [] }] },
+            { value: "&kp", params: [{ value: "B", params: [] }] },
+          ],
+        ],
+      },
+    },
+    issues: [["invalid-value", "/keymap/layers/0/0"]],
+  },
 ];
 
 /** Every known-bad case, documents first, each with the issues it produces. */

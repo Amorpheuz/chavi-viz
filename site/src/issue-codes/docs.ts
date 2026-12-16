@@ -44,7 +44,7 @@ export const issueDocs = {
     severity: ["error"],
     reportedBy: ["validate", "render", "importVia", "importVial", "importQmk"],
     meaning:
-      "A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number, 0 or more.",
+      "A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number, 0 or more. An Importer raises it too for a file of another firmware, such as a ZMK editor's keymap.json given to `importQmk`, at the first binding that shows it.",
     fix: "Change the value to one the field allows. The message says which.",
   },
   "unknown-kind": {
@@ -83,7 +83,7 @@ export const issueDocs = {
     severity: ["error"],
     reportedBy: ["validate", "render", "importVia", "importVial", "importQmk"],
     meaning:
-      "A list that needs at least one item is empty: a Layout with no `keys`, a Keymap with no `layers`, or a saved keymap with no Layers.",
+      "A list that needs at least one item is empty: a Layout with no `keys`, a Keymap with no `layers`, a saved keymap with no Layers, a QMK layout with no Keys, or a QMK published file with no boards.",
     fix: "Add the missing items.",
   },
   "duplicate-id": {
@@ -225,6 +225,14 @@ export const issueDocs = {
       "The QMK keymap's `layout` names a layout the info does not have, either by that name or through its `layout_aliases`. The message lists the layouts the info has. The import stops.",
     fix: "Check that the keymap was made for this board, and set its `layout` to one the message lists.",
   },
+  "unknown-keyboard": {
+    group: "importer",
+    severity: ["error"],
+    reportedBy: ["importQmk"],
+    meaning:
+      "The info is a QMK published file holding several boards, and none of them is the one the keymap's `keyboard` names, or the keymap names none. The board may have been renamed: QMK still takes some boards by an old name, such as `lily58` for `lily58/rev1`, and names are compared exactly. The message lists the boards the file holds. The import stops.",
+    fix: "Pass the info of the one board the keymap is for, or set the keymap's `keyboard` to one the message lists.",
+  },
   "layout-options-defaulted": {
     group: "importer",
     severity: ["warning"],
@@ -260,10 +268,10 @@ export const issueDocs = {
   "keymap-board-mismatch": {
     group: "importer",
     severity: ["warning"],
-    reportedBy: ["importVia"],
+    reportedBy: ["importVia", "importQmk"],
     meaning:
-      "The VIA keymap was saved from a board with other USB ids than the definition's. The import goes ahead.",
-    fix: "Check that the two files belong together. Nothing to fix if they do.",
+      "The two files name different boards. For VIA, the keymap was saved from a board with other USB ids than the definition's. For QMK, the keymap's `keyboard` is not the board's folder that the info gives: its name in QMK's published file, or its `keyboard_folder`. What `qmk info` prints gives neither, and then nothing is compared; `keyboard_name` never is. QMK still takes some boards by an old name, which the files can't tell from a wrong one. The import goes ahead.",
+    fix: "Check that the two files belong together. Nothing to fix if they do, as when the board was renamed.",
   },
   "split-rows-overlap": {
     group: "importer",
@@ -323,8 +331,9 @@ export const issueDocs = {
   "encoders-ignored": {
     group: "importer",
     severity: ["warning"],
-    reportedBy: ["importVial"],
-    meaning: "The saved keymap sets encoders, which chavi-viz does not show.",
+    reportedBy: ["importVial", "importQmk"],
+    meaning:
+      "The saved keymap sets encoders, which chavi-viz does not show: an encoder slot sends a keycode, neither transparent nor none. Vial saves them in `encoder_layout`, and a QMK keymap.json in `encoders`.",
     fix: "Nothing to fix. Encoders are left out.",
   },
   "binding-replaced": {

@@ -29,6 +29,7 @@ export const issueCodes = [
   "invalid-kle-row",
   "unknown-layout-option",
   "unknown-layout",
+  "unknown-keyboard",
   "layout-options-defaulted",
   "board-name-defaulted",
   "keymap-matrix-mismatch",

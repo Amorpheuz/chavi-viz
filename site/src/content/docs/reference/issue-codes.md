@@ -55,7 +55,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 
 - **Severity:** error.
 - **Reported by:** `validate`, `render`, `importVia`, `importVial`, `importQmk`.
-- **Meaning:** A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number, 0 or more.
+- **Meaning:** A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number, 0 or more. An Importer raises it too for a file of another firmware, such as a ZMK editor's keymap.json given to `importQmk`, at the first binding that shows it.
 - **To fix:** Change the value to one the field allows. The message says which.
 - **Example:** a fractional version, at `/version`.
 
@@ -79,7 +79,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 
 - **Severity:** error.
 - **Reported by:** `validate`, `render`, `importVia`, `importVial`, `importQmk`.
-- **Meaning:** A list that needs at least one item is empty: a Layout with no `keys`, a Keymap with no `layers`, or a saved keymap with no Layers.
+- **Meaning:** A list that needs at least one item is empty: a Layout with no `keys`, a Keymap with no `layers`, a saved keymap with no Layers, a QMK layout with no Keys, or a QMK published file with no boards.
 - **To fix:** Add the missing items.
 - **Example:** an empty Layout, at `/keys`.
 
@@ -255,6 +255,14 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 - **To fix:** Check that the keymap was made for this board, and set its `layout` to one the message lists.
 - **Example:** a layout the info lacks, at `/keymap/layout`.
 
+### `unknown-keyboard`
+
+- **Severity:** error.
+- **Reported by:** `importQmk`.
+- **Meaning:** The info is a QMK published file holding several boards, and none of them is the one the keymap's `keyboard` names, or the keymap names none. The board may have been renamed: QMK still takes some boards by an old name, such as `lily58` for `lily58/rev1`, and names are compared exactly. The message lists the boards the file holds. The import stops.
+- **To fix:** Pass the info of the one board the keymap is for, or set the keymap's `keyboard` to one the message lists.
+- **Example:** a published file of several boards, none of them the one the keymap names, at `/keymap/keyboard`.
+
 ### `layout-options-defaulted`
 
 - **Severity:** warning.
@@ -290,9 +298,9 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 ### `keymap-board-mismatch`
 
 - **Severity:** warning.
-- **Reported by:** `importVia`.
-- **Meaning:** The VIA keymap was saved from a board with other USB ids than the definition's. The import goes ahead.
-- **To fix:** Check that the two files belong together. Nothing to fix if they do.
+- **Reported by:** `importVia`, `importQmk`.
+- **Meaning:** The two files name different boards. For VIA, the keymap was saved from a board with other USB ids than the definition's. For QMK, the keymap's `keyboard` is not the board's folder that the info gives: its name in QMK's published file, or its `keyboard_folder`. What `qmk info` prints gives neither, and then nothing is compared; `keyboard_name` never is. QMK still takes some boards by an old name, which the files can't tell from a wrong one. The import goes ahead.
+- **To fix:** Check that the two files belong together. Nothing to fix if they do, as when the board was renamed.
 - **Example:** a keymap saved from another board, at `/keymap/vendorProductId`.
 
 ### `split-rows-overlap`
@@ -354,8 +362,8 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 ### `encoders-ignored`
 
 - **Severity:** warning.
-- **Reported by:** `importVial`.
-- **Meaning:** The saved keymap sets encoders, which chavi-viz does not show.
+- **Reported by:** `importVial`, `importQmk`.
+- **Meaning:** The saved keymap sets encoders, which chavi-viz does not show: an encoder slot sends a keycode, neither transparent nor none. Vial saves them in `encoder_layout`, and a QMK keymap.json in `encoders`.
 - **To fix:** Nothing to fix. Encoders are left out.
 - **Example:** an encoder, at `/keymap/encoder_layout`.
 

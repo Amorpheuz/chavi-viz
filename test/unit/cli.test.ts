@@ -693,6 +693,20 @@ describe("chavi import qmk", () => {
     });
   });
 
+  test("a ZMK keymap beside an info is an issue naming the keymap file at its first binding", () => {
+    const zmk = writeDocument("zmk-pair.keymap.json", {
+      keyboard: "lily58/rev1",
+      layout: "LAYOUT",
+      layers: [["&kp ESC"]],
+    });
+    const [issue] = importQmk({ info: read(info), keymap: read(zmk) }).issues;
+    expect(chavi("import", "qmk", info, zmk)).toEqual({
+      status: 1,
+      stdout: "",
+      stderr: `${zmk}#/layers/0/0  error  invalid-value  ${issue!.message}\n`,
+    });
+  });
+
   test("an issue in the info names the info file, through QMK's wrapper", () => {
     const published = read(info) as { keyboards: Record<string, { layouts: object }> };
     const lily58 = published.keyboards["lily58/rev1"]!;
@@ -1137,6 +1151,26 @@ describe("when chavi can't run", () => {
     const keymapFile = writeDocument("odd.keymap.json", { ...rest, ...fields });
     expect(chavi("import", "qmk", keymapFile)).toEqual({ status: 2, stdout: "", stderr: qmkUsage });
   });
+
+  test.each([
+    ["text", ["&kp Q", "&kp W"], '"&kp Q"'],
+    ["objects", [{ value: "&kp", params: [{ value: "Q", params: [] }] }], '"&kp"'],
+  ])(
+    "import qmk given only a ZMK keymap of bindings as %s exits 2 and says it is ZMK's",
+    (_, layer, shown) => {
+      // A board name QMK allows, so only the ZMK check keeps the info hint away.
+      const keymapFile = writeDocument("zmk.keymap.json", {
+        keyboard: "corne",
+        layout: "LAYOUT",
+        layers: [layer],
+      });
+      expect(chavi("import", "qmk", keymapFile)).toEqual({
+        status: 2,
+        stdout: "",
+        stderr: `chavi: import qmk takes a QMK keymap.json, and this one is ZMK's: ${shown} is a ZMK binding. chavi-viz imports QMK keymaps, not ZMK ones.\n`,
+      });
+    },
+  );
 
   test("import qmk with --option exits 2, since the keymap names its layout", () => {
     expect(chavi("import", "qmk", "--option", "ISO Enter", "a.json", "b.json")).toEqual({

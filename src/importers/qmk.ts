@@ -3,7 +3,7 @@
 // Layer's keycodes out by matrix position, and the shared stages do the rest.
 import { isFields, type Fields } from "../fields.ts";
 import { count, Issues, pointerToken } from "../issues.ts";
-import type { SourceCode, SourceLayer } from "./bindings.ts";
+import { sends, type SourceCode, type SourceLayer } from "./bindings.ts";
 import type { Matrix } from "./geometry.ts";
 import { outlineBox, type BuiltKey } from "./build.ts";
 import { keycodes, type KeycodeTable, type KeyLabel, type Labels } from "./keycodes.ts";
@@ -13,6 +13,7 @@ import {
   type ImportResult,
   type PlacedBoard,
 } from "./pipeline.ts";
+import { zmkBinding, zmkReason } from "./zmk.ts";
 
 export type { ImportIds } from "./documents.ts";
 export type { KeyLabel, Labels } from "./keycodes.ts";
@@ -68,10 +69,24 @@ function readQmk(input: QmkInput, issues: Issues): PlacedBoard | undefined {
     issues.error("invalid-type", "", "Pass the two files as { info, keymap }.");
     return undefined;
   }
-  const board = unwrap(input.info, issues);
+  // A ZMK editor's keymap.json would otherwise read as a board of
+  // unknown keycodes, so it is told apart before anything else.
+  const zmk = zmkBinding(input.keymap);
+  if (zmk !== undefined) {
+    issues.error(
+      "invalid-value",
+      `/keymap${zmk.path}`,
+      `This keymap.json is ZMK's, not QMK's: ${zmkReason(zmk.binding)}`,
+    );
+    return undefined;
+  }
+  const keyboard = keyboardOf(input.keymap);
+  const board = unwrap(input.info, keyboard, issues);
   const keymap = readKeymap(input.keymap, issues);
   if (board === undefined || keymap === undefined) return undefined;
-  const { info, at } = board;
+  const { info, at, folder } = board;
+  checkBoard(folder, keyboard, issues);
+  warnEncoders(keymap.fields.encoders, issues);
   const name = boardName(info, at, keymap.fields, issues);
   const layout = findLayout(info, at, keymap.layout, issues);
   if (layout === undefined) return undefined;
@@ -106,34 +121,105 @@ function declaredKeycodes(declared: unknown): KeycodeTable {
 }
 
 /**
- * The board an info describes, and a JSON Pointer to it: the info itself,
- * as `qmk info` prints it, or the one board in QMK's published file, which
- * wraps it as `{ keyboards: { "<name>": … } }`. Undefined when there is
- * no one board.
+ * The board a keymap.json names in its `keyboard`, as QMK's folder name,
+ * when it names one: blank text names none, as for the board's name.
  */
-function unwrap(info: unknown, issues: Issues): { info: Fields; at: string } | undefined {
+const keyboardOf = (keymap: unknown): string | undefined =>
+  isFields(keymap) && typeof keymap.keyboard === "string" && keymap.keyboard.trim() !== ""
+    ? keymap.keyboard
+    : undefined;
+
+/**
+ * The board an info describes, and a JSON Pointer to it: the info itself,
+ * as `qmk info` prints it, or a board in QMK's published file, which wraps
+ * boards as `{ keyboards: { "<name>": … } }`. A file of one board gives
+ * that board, and one of several the board the keymap names. With it comes
+ * the board's QMK folder, when the info says it: the name in the wrapper,
+ * else its `keyboard_folder`, which `qmk info` leaves out. Undefined when
+ * there is no such board.
+ */
+function unwrap(
+  info: unknown,
+  named: string | undefined,
+  issues: Issues,
+): { info: Fields; at: string; folder: string | undefined } | undefined {
   if (!isFields(info)) {
     issues.error("invalid-type", "/info", "A board's QMK info must be an object.");
     return undefined;
   }
   const { keyboards } = info;
-  if (!isFields(keyboards)) return { info, at: "/info" };
-  const boards = Object.entries(keyboards);
-  if (boards.length !== 1) {
+  if (!isFields(keyboards)) {
+    const folder = typeof info.keyboard_folder === "string" ? info.keyboard_folder : undefined;
+    return { info, at: "/info", folder };
+  }
+  const names = Object.keys(keyboards);
+  if (names.length === 0) {
+    issues.error("empty-list", "/info/keyboards", "QMK's published info file holds no boards.");
+    return undefined;
+  }
+  const name =
+    names.length === 1
+      ? names[0]!
+      : named !== undefined && Object.hasOwn(keyboards, named)
+        ? named
+        : undefined;
+  if (name === undefined) {
+    const held = names.map((board) => JSON.stringify(board)).join(", ");
     issues.error(
-      "invalid-value",
-      "/info/keyboards",
-      `QMK's published info file holds ${count(boards.length, "board")}; pass the file of the one board the keymap is for.`,
+      "unknown-keyboard",
+      "/keymap/keyboard",
+      named === undefined
+        ? `The keymap names no "keyboard", and QMK's published info file holds ${held}; name the board the keymap is for.`
+        : `QMK's published info file has no board ${JSON.stringify(named)}; it holds ${held}. The board may have been renamed, as QMK still takes some boards by their old names: name it as the file does.`,
     );
     return undefined;
   }
-  const [[name, board]] = boards as [[string, unknown]];
+  const board = keyboards[name];
   const at = `/info/keyboards/${pointerToken(name)}`;
   if (!isFields(board)) {
     issues.error("invalid-type", at, "A board in QMK's published info file must be an object.");
     return undefined;
   }
-  return { info: board, at };
+  return { info: board, at, folder: name };
+}
+
+/**
+ * Warns when the keymap names another board than the info's folder. Neither
+ * file gives QMK's list of old names, so an old name can't be told from a
+ * wrong one; `keyboard_name` is a name for people, and isn't compared.
+ */
+function checkBoard(
+  folder: string | undefined,
+  keyboard: string | undefined,
+  issues: Issues,
+): void {
+  if (folder === undefined || keyboard === undefined || folder === keyboard) return;
+  issues.warning(
+    "keymap-board-mismatch",
+    "/keymap/keyboard",
+    `The keymap is for ${JSON.stringify(keyboard)}, but the info is for ${JSON.stringify(folder)}; check that the two files go together. The board may have been renamed, as QMK still takes some boards by their old names.`,
+  );
+}
+
+/**
+ * Warns once when a keymap.json's `encoders` send something, which
+ * chavi-viz doesn't show. QMK's keymap schema lists them per Layer, each
+ * encoder `{ ccw, cw }`; a slot that is transparent or none sends nothing.
+ */
+function warnEncoders(encoders: unknown, issues: Issues): void {
+  const layers = Array.isArray(encoders) ? encoders : [];
+  const encoded = layers.some(
+    (layer) =>
+      Array.isArray(layer) &&
+      layer.some((encoder) => isFields(encoder) && (sends(encoder.ccw) || sends(encoder.cw))),
+  );
+  if (encoded) {
+    issues.warning(
+      "encoders-ignored",
+      "/keymap/encoders",
+      "The keymap sets encoders, which chavi-viz doesn't show.",
+    );
+  }
 }
 
 /** A keymap.json's fields, the layout it names and its Layers, or undefined when it can't be read. */
