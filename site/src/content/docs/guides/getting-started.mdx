@@ -13,9 +13,9 @@ npm install chavi-viz
 
 ## Get a Layout and a Keymap
 
-A board needs two files: a Layout and a Keymap. Import them from the files VIA or Vial saves, or write them by hand.
+A board needs two files: a Layout and a Keymap. Import them from the files VIA, Vial or QMK gives you, or write them by hand.
 
-### From VIA or Vial
+### From VIA, Vial or QMK
 
 [Importers](/reference/importers/#where-the-files-come-from) says where to find each file. For VIA, you need the board's definition JSON and the keymap you save from VIA's Save + Load pane. VIA calls that file a layout and names it `.layout.json`, but it holds your keymap, not a chavi Layout. For example, for an MNK65:
 
@@ -27,6 +27,12 @@ For Vial, you need the board's `vial.json` and the `.vil` you save from Vial's F
 
 ```sh
 npx chavi-viz import vial --out keymaps vial.json saved.vil
+```
+
+For QMK, you need the board's info, which you download from QMK's site, and your `keymap.json`, such as the one QMK Configurator downloads. Given only the keymap, the command prints the link for its board's info. For example, for a Lily58:
+
+```sh
+npx chavi-viz import qmk --out keymaps info.json keymap.json
 ```
 
 The MNK65 import above printed one warning, because VIA does not save which layout options are fitted:
@@ -42,9 +48,11 @@ keymaps/mnk65.layout.json
 keymaps/mnk65-keymap.keymap.json
 ```
 
-Add `--option <name[=choice]>` to name a layout option the board has. Add `--split` for a split board: the first half of its matrix rows becomes the left Half, and the rest the right.
+Add `--option <name[=choice]>` to name a layout option the board has (VIA and Vial only: a QMK keymap names its layout). Add `--split` for a split board: the first half of its matrix rows becomes the left Half, and the rest the right. A QMK board whose info declares it split, as the Lily58's does, is split without it.
 
 Run the same command again later and your hand edits to those files stay. The importer lays the fresh import over the files already in `keymaps/`. See [Re-importing](/reference/importers/#re-importing) and the [CLI reference](/reference/cli/#import).
+
+Where Keys sit is not kept: every re-import takes each Key's position from the firmware's files again. This matters most for QMK, which lists nearly every turned Key flat, so a board's turned thumb Keys come in flat. If you turn them by hand, import each new keymap with `--keep-layout` naming your Layout, as [Keep a corrected Layout](/reference/cli/#keep-a-corrected-layout) shows. [What a QMK import loses](/reference/importers/#what-a-qmk-import-loses) lists the rest.
 
 ### By hand
 

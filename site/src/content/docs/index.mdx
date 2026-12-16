@@ -21,13 +21,13 @@ Use it to put your keymap on a web page: a blog post, a keyboard's documentation
 - A **Layout** says where the Keys are. A **Keymap** says what each Key does on each Layer. They are two JSON files, described in the [format reference](/reference/format/).
 - [`render`](/reference/api/#render) turns the two files into a string of HTML. You put the string in a React component, a Vue component, a Svelte component, an Astro page or a static file.
 - `base.css` lays the board out. The optional Ink theme, `theme.css`, styles it. See the [CSS reference](/reference/css/).
-- Importers write both files from what VIA or Vial saves, and a re-import keeps your hand edits. See [Importers](/reference/importers/).
+- Importers write both files from what VIA or Vial saves, or from a QMK keymap and its board's info, and a re-import keeps your hand edits. See [Importers](/reference/importers/).
 
 ## What it does not do
 
 - It is not an editor. It shows a keymap and does not change one.
 - It does not change or flash firmware.
-- It does not talk to your keyboard. The Importers read the files VIA or Vial saves.
+- It does not talk to your keyboard. The Importers read the files you give them: what VIA or Vial saves, or a QMK keymap and its board's info. They fetch nothing.
 
 ## Where next
 
@@ -40,7 +40,7 @@ Use it to put your keymap on a web page: a blog post, a keyboard's documentation
   <LinkCard title="Example" description="A split board, rendered." href="/example/" />
   <LinkCard
     title="Playground"
-    description="Your VIA, Vial or chavi files, in the browser."
+    description="Your VIA, Vial, QMK or chavi files, in the browser."
     href="/playground/"
   />
   <LinkCard

@@ -14,6 +14,7 @@ chavi-viz has no runtime dependencies, is ESM only, and ships its own types. It 
 | `chavi-viz`                       | `validate`, `check`, `render`, `migrate`, `readLines`, `numberHalf`, `ChaviError` and the types below. |
 | `chavi-viz/importers/via`         | `importVia`. See [Importers](/reference/importers/).                                                   |
 | `chavi-viz/importers/vial`        | `importVial`.                                                                                          |
+| `chavi-viz/importers/qmk`         | `importQmk`. See [`importQmk`](/reference/importers/#importqmk) for its options.                       |
 | `chavi-viz/importers/shared`      | `relabel` and `merge`.                                                                                 |
 | `chavi-viz/base.css`              | The structural CSS. See [CSS](/reference/css/).                                                        |
 | `chavi-viz/theme.css`             | The optional theme.                                                                                    |
@@ -294,5 +295,6 @@ class ChaviError extends Error {
 Thrown by `render`. `issues` holds every issue found in both documents, warnings included. `message` lists the errors, one per line, as `document#path code: message`.
 
 <Aside>
-  The Importers have their own entry points and never throw. See [Importers](/reference/importers/).
+  The Importers, `importVia`, `importVial` and `importQmk`, have their own entry points and never
+  throw. See [Importers](/reference/importers/).
 </Aside>

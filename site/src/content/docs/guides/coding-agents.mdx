@@ -49,7 +49,7 @@ Look the code up at https://chavi.amorpheuz.dev/reference/issue-codes/. Each cod
 
 ### Importers return issues
 
-`importVia` (from `chavi-viz/importers/via`) and `importVial` (from `chavi-viz/importers/vial`) never throw. A file they cannot read comes back as an error. Always read `issues`.
+`importVia` (from `chavi-viz/importers/via`), `importVial` (from `chavi-viz/importers/vial`) and `importQmk` (from `chavi-viz/importers/qmk`) never throw. A file they cannot read comes back as an error. Always read `issues`. `importQmk` takes `{ info, keymap }`: the board's QMK info and a `keymap.json`. A `keymap.json` written by `qmk c2json` can name Layers, as in `MO(_NAV)`; replace each name with its Layer's number, counting from 0, before importing. See https://chavi.amorpheuz.dev/reference/importers/#importqmk.
 
 ```js
 import { importVia } from "chavi-viz/importers/via";
@@ -61,7 +61,7 @@ if (!result.ok) {
 // result.ok: result.layout and result.keymap, and result.issues holds warnings
 ```
 
-An issue about an input file has a `path` that starts with that file's name in the input, such as `/keymap/layers/2/14`. One about a document the Importer wrote has a `document` of `"layout"` or `"keymap"`. Fix warnings such as `unknown-keycode` and `layout-options-defaulted` by passing options (`options`, `labels`) or by editing the written files, then validate.
+An issue about an input file has a `path` that starts with that file's name in the input, such as `/keymap/layers/2/14`. One about a document the Importer wrote has a `document` of `"layout"` or `"keymap"`. Fix warnings such as `unknown-keycode` and `layout-options-defaulted` by passing options (`options`, `labels`; a QMK import takes no `options`) or by editing the written files, then validate.
 
 ### Re-import over the earlier files, never from scratch
 
@@ -87,6 +87,14 @@ This keeps the Layout's `id`, each Key's `id`, each Half's Lines, the Keymap's `
 `merge` from `chavi-viz/importers/shared` does the same for documents you already have: `merge({ layout, keymap }, fresh)`, where `fresh` is a successful Importer result.
 
 Do not delete the written files and import again.
+
+Key positions are not kept: they come from the firmware again. QMK lists nearly every turned Key flat, so people turn a QMK board's Keys by hand, and a plain re-import puts them back flat and drops their edits with `key-unmatched`. Once a QMK board's Layout has been corrected, add `--keep-layout <layout file>` to each import (`keepLayout` in the API). The Layout is kept as it is and its file is not rewritten; only the Keymap is imported, with the earlier Keymap's edits. In a kept Layout, change only positions: never add, remove or reorder Keys.
+
+```sh
+chavi import qmk --out boards --keep-layout boards/lily58.layout.json info.json keymap.json
+```
+
+See https://chavi.amorpheuz.dev/reference/cli/#keep-a-corrected-layout.
 
 ### Reading order
 
