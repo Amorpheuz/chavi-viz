@@ -207,6 +207,15 @@ test("chavi import vial writes the Layout and Keymap to stdout", () => {
   });
 });
 
+test("chavi import qmk writes the Layout and Keymap to stdout", () => {
+  const { layout, keymap } = importQmk({ info, keymap: qmkKeymap });
+  assert.deepEqual(chavi("import", "qmk", here("pair.info.json"), here("pair.qmk.keymap.json")), {
+    status: 0,
+    stdout: `${JSON.stringify({ layout, keymap }, null, 2)}\n`,
+    stderr: "",
+  });
+});
+
 // What a script or CI job runs: the link npm made, through its shebang.
 test("npm links the bin as chavi", () => {
   const { status, stdout } = spawnSync(join(root, "..", ".bin", "chavi"), ["--help"], {
