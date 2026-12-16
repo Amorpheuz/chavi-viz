@@ -186,7 +186,7 @@ Elsewhere the fresh Binding wins:
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`binding-replaced`](/reference/issue-codes/#binding-replaced) | The firmware's code at a Key changed, or a Binding with no `code` differs from the fresh one. Without a `code`, an edit can't be told apart from a firmware change, so keep `code` when you edit a Binding. |
 | [`lines-guessed`](/reference/issue-codes/#lines-guessed)       | A fresh Key matched no previous Key, in a Half whose matched Keys have Lines. It takes the Line of the row geometry reads it in among them.                                                                 |
-| [`key-unmatched`](/reference/issue-codes/#key-unmatched)       | A previous Key with an id or Bindings matched no fresh Key, as when a layout option takes a Key away or a Key moved. It is dropped, with its id and Bindings.                                               |
+| [`key-unmatched`](/reference/issue-codes/#key-unmatched)       | A previous Key with an id or a Binding other than a transparent one matched no fresh Key, as when a layout option takes a Key away or a Key moved. It is dropped, with its id and Bindings.                 |
 
 A `previous` whose version cannot be read is an error under `/previous/layout` or `/previous/keymap`.
 

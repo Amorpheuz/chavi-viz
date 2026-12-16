@@ -33,15 +33,16 @@ export type { ImportResult } from "./pipeline.ts";
  * placed through the previous Layout. Each matched Key of the same Half
  * takes its Line too. A fresh Key with no such match, in a Half whose
  * matched Keys have Lines, takes the Line of the row geometry reads it in
- * among them, with a `lines-guessed` warning. A previous Key with an id
- * or Bindings that no fresh Key matches is dropped, with a
- * `key-unmatched` warning under `/previous/layout`. The fresh import's
- * own Lines are used only for a Half that had none, so the author's
- * numbering always wins. The result is validated as an import's is, and a
- * previous document whose version can't be read is an error under
- * `/previous/layout` or `/previous/keymap`. A `previous` of any content
- * is safe, but `previous` and `fresh` must themselves be objects, and
- * `fresh` an Importer's own documents; otherwise it throws a `TypeError`.
+ * among them, with a `lines-guessed` warning. A previous Key that no
+ * fresh Key matches is dropped, with a `key-unmatched` warning if it had
+ * an id or a Binding other than a transparent one under
+ * `/previous/layout`. The fresh import's own Lines are used only for a
+ * Half that had none, so the author's numbering always wins. The result
+ * is validated as an import's is, and a previous document whose version
+ * can't be read is an error under `/previous/layout` or
+ * `/previous/keymap`. A `previous` of any content is safe, but `previous`
+ * and `fresh` must themselves be objects, and `fresh` an Importer's own
+ * documents; otherwise it throws a `TypeError`.
  */
 export function merge(previous: Previous, fresh: Fresh): ImportResult {
   return mergeWith(previous, fresh, steps);

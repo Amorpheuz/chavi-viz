@@ -104,16 +104,16 @@ interface PreviousKey {
 type KeyMatches = readonly (PreviousKey | undefined)[];
 
 /**
- * Which previous Key each fresh Key is: one with the same
+ * Which previous Key each fresh Key matches: one with the same
  * {@link shapeOf}, wherever it sits in the order, Keys of one shape taken
- * in order. A layout option that adds or takes away a Key shifts the
- * place of every Key after it, so place alone would match the wrong Keys.
- * A previous Key of the fresh Key's own Half is matched first, then one
- * of another Half, so a board split since, or put back in one piece,
- * keeps its ids. Shape is safe only between imports from one source,
- * whose Keys come from the same definition. Without a previous Layout,
- * each fresh Key is the Key at its own place, as the previous Keymap's
- * Bindings are then taken to be written on the fresh Layout.
+ * in order. A layout option that adds or takes away a Key shifts the place
+ * of every Key after it, so place alone would match the wrong Keys. A
+ * previous Key of the fresh Key's own Half is matched first, then one of
+ * another Half, so a board split since, or put back in one piece, keeps
+ * its ids. Shape is safe only between imports from one source, whose Keys
+ * come from the same definition. Without a previous Layout, each fresh
+ * Key matches the Key at its own place, as the previous Keymap's Bindings
+ * are then taken to be written on the fresh Layout.
  */
 function matchKeys(
   previous: readonly unknown[] | undefined,
@@ -125,9 +125,9 @@ function matchKeys(
   const pass = (by: (key: unknown) => string | undefined) => {
     const unmatched = new Map<string, PreviousKey[]>();
     previous.forEach((key, place) => {
-      const shape = by(key);
-      if (shape === undefined || taken.has(place)) return;
-      unmatched.set(shape, [...(unmatched.get(shape) ?? []), { place, key }]);
+      const wanted = by(key);
+      if (wanted === undefined || taken.has(place)) return;
+      unmatched.set(wanted, [...(unmatched.get(wanted) ?? []), { place, key }]);
     });
     fresh.forEach((key, k) => {
       if (matches[k] !== undefined) return;
@@ -162,13 +162,14 @@ function unmatchedWarnings(
   keymap: Fields | undefined,
 ): Issue[] {
   const matched = new Set(matches.flatMap((match) => (match === undefined ? [] : [match.place])));
+  const layers = layersOf(keymap);
   const issues = new Issues();
   previous.forEach((key, place) => {
     if (matched.has(place)) return;
     const written = idOf(key);
     const id = written === "" ? undefined : written;
     // A Layer is named by its id, else by its number in the Keymap as written.
-    const bound = layersOf(keymap).flatMap((layer, at) => {
+    const bound = layers.flatMap((layer, at) => {
       if (!isFields(layer)) return [];
       const binding = bindingAt(layer.bindings, { place, key });
       return binding === undefined || binding === null ? [] : [idOf(layer) ?? String(at)];
@@ -198,13 +199,9 @@ function unmatchedWarnings(
 function described(key: unknown): string {
   if (shapeOf(key) === undefined) return "";
   // shapeOf has checked that x and y are numbers.
-  const { x, y, w, h, r } = key as Fields & { x: number; y: number };
-  const number = (value: unknown, fallback: number) =>
-    typeof value === "number" ? value : fallback;
-  const wide = number(w, 1);
-  const tall = number(h, 1);
-  const turn = number(r, 0);
-  return ` (at x ${x}, y ${y}, ${wide} key ${wide === 1 ? "unit" : "units"} wide${tall === 1 ? "" : ` and ${tall} tall`}${turn === 0 ? "" : `, turned ${turn}°`})`;
+  const { x, y } = key as Fields & { x: number; y: number };
+  const { w, h, r } = sizeOf(key as Fields);
+  return ` (at x ${x}, y ${y}, ${w} key ${w === 1 ? "unit" : "units"} wide${h === 1 ? "" : ` and ${h} tall`}${r === 0 ? "" : `, turned ${r}°`})`;
 }
 
 /** Some names as a sentence lists them: `a`, `a and b`, `a, b and c`. */
@@ -235,15 +232,15 @@ function mergeLayout(
 }
 
 /**
- * The fresh Keys with the previous Layout's Lines, Half by Half. Each fresh
- * Key takes the Line of the previous Key it matches, if that Key was of
- * the same Half. A fresh Key without such a match, in a Half where matched Keys have Lines, takes the Line
- * of the row geometry reads it in among the matched Keys: the Line most of
- * them in that row have, the lowest on a tie, or, in a row of its own, the
- * nearest row's, the upper on a tie. Each such Key gets a `lines-guessed`
- * warning. A Half the previous Layout gave no Lines, or none that matched,
- * keeps the fresh import's, so an author's numbering always wins over the
- * Importer's.
+ * The fresh Keys with the previous Layout's Lines, Half by Half. Each
+ * fresh Key takes the Line of the previous Key it matches, if that Key
+ * was of the same Half. A fresh Key without such a match, in a Half where
+ * matched Keys have Lines, takes the Line of the row geometry reads it in
+ * among the matched Keys: the Line most of them in that row have, the
+ * lowest on a tie, or, in a row of its own, the nearest row's, the upper
+ * on a tie. Each such Key gets a `lines-guessed` warning. A Half the
+ * previous Layout gave no Lines, or none that matched, keeps the fresh
+ * import's, so an author's numbering always wins over the Importer's.
  */
 function carryLines(matches: KeyMatches, fresh: KeyInput[], issues: Issues): KeyInput[] {
   const keys = [...fresh];
@@ -300,14 +297,25 @@ const withDefaults = (key: KeyInput): Key => ({
  */
 function shapeOf(key: unknown): string | undefined {
   if (!isFields(key) || typeof key.x !== "number" || typeof key.y !== "number") return undefined;
-  const number = (value: unknown, fallback: number) =>
-    typeof value === "number" ? value : fallback;
-  const w = number(key.w, 1);
-  const h = number(key.h, 1);
-  const turn = [number(key.r, 0), number(key.rx, 0), number(key.ry, 0)];
-  const second = [number(key.x2, 0), number(key.y2, 0), number(key.w2, w), number(key.h2, h)];
+  const { w, h, r } = sizeOf(key);
+  const turn = [r, numberOr(key.rx, 0), numberOr(key.ry, 0)];
+  const second = [
+    numberOr(key.x2, 0),
+    numberOr(key.y2, 0),
+    numberOr(key.w2, w),
+    numberOr(key.h2, h),
+  ];
   return [key.x, key.y, w, h, ...turn, ...second].join(" ");
 }
+
+/** A Key's size and turn as written, each default filled in as validate fills it. */
+function sizeOf(key: Fields): { w: number; h: number; r: number } {
+  return { w: numberOr(key.w, 1), h: numberOr(key.h, 1), r: numberOr(key.r, 0) };
+}
+
+/** A value written as a number, else the fallback. */
+const numberOr = (value: unknown, fallback: number): number =>
+  typeof value === "number" ? value : fallback;
 
 /** The Line a previous Key names, if it names one validate would take. */
 const lineOf = (key: Fields | undefined): number | undefined =>

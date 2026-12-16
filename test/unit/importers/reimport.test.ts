@@ -356,11 +356,11 @@ describe("re-import the Kohaku from VIA with a layout option turned on", () => {
   if (!result.ok) throw new Error(`re-import failed: ${JSON.stringify(result.issues)}`);
   const shape = ({ id: _id, ...key }: KeyInput) => JSON.stringify(key);
   const before = new Map(previous.layout.keys.map((key) => [shape(key), key.id]));
-  /** The warning for the 2U Backspace, which two 1U Keys replace. */
-  const unmatched = [["warning", "key-unmatched", undefined, "/previous/layout/keys/13"]];
+  /** The warning for the Backspace two key units wide, which two Keys replace. */
+  const backspaceWarning = [["warning", "key-unmatched", undefined, "/previous/layout/keys/13"]];
 
-  test("keeps each Key's id where its place, size and turn are unchanged, and the new Keys have none", () => {
-    expect(found(result)).toEqual(unmatched);
+  test("keeps each Key's id where its x, y, size and turn are unchanged, and the new Keys have none", () => {
+    expect(found(result)).toEqual(backspaceWarning);
     const kept = result.layout.keys.filter((key) => before.has(shape(key)));
     expect(kept).toHaveLength(first.layout.keys.length - 1);
     for (const key of kept) expect(key.id).toBe(before.get(shape(key)));
@@ -392,7 +392,7 @@ describe("re-import the Kohaku from VIA with a layout option turned on", () => {
       { options: { "Split Backspace": true }, previous: { ...previous, keymap: keyed } },
     );
     if (!again.ok) throw new Error(`re-import failed: ${JSON.stringify(again.issues)}`);
-    expect(found(again)).toEqual(unmatched);
+    expect(found(again)).toEqual(backspaceWarning);
     expect(again.keymap).toEqual(result.keymap);
   });
 });
@@ -419,14 +419,14 @@ describe("re-import the Lily58 from VIA split, after importing it in one piece",
   if (!split.ok) throw new Error("expected the Lily58 to import split");
   const result = importVia({ definition: lily58, keymap }, { split: true, previous });
   if (!result.ok) throw new Error(`re-import failed: ${JSON.stringify(result.issues)}`);
-  const at = ({ x, y }: KeyInput) => `${x} ${y}`;
-  const ids = new Map(previous.layout.keys.map((key) => [at(key), key.id]));
+  const position = ({ x, y }: KeyInput) => `${x} ${y}`;
+  const ids = new Map(previous.layout.keys.map((key) => [position(key), key.id]));
 
   test("keeps every Key's id and the owner's Label, each on its Key in its new Half", () => {
     // Only what importing it split raises anyway.
     expect(found(result)).toEqual(found(split));
     expect(result.layout.keys.map((key) => key.id)).toEqual(
-      split.layout.keys.map((key) => ids.get(at(key))),
+      split.layout.keys.map((key) => ids.get(position(key))),
     );
     const place = result.layout.keys.findIndex(({ id }) => id === "k0");
     expect((result.keymap.layers[0]!.bindings as BindingInput[])[place]).toEqual(label);
