@@ -219,7 +219,7 @@ function findLayout(
       .map((known) => JSON.stringify(known))
       .join(", ");
     issues.error(
-      "invalid-value",
+      "unknown-layout",
       "/keymap/layout",
       `The info has no layout ${JSON.stringify(named)}${known === "" ? "" : `; it has ${known}`}.`,
     );
@@ -329,8 +329,10 @@ const isIndex = (value: unknown): value is number =>
 
 /**
  * Each Layer's keycodes by matrix row and column, each keeping the path it
- * came from: a keymap.json lists them in the layout's Key order. Undefined
- * when a Layer holds more or fewer keycodes than the layout has Keys.
+ * came from: a keymap.json lists them in the layout's Key order. A Layer
+ * saved as `[]`, as Configurator saves an unused one, is all transparent and
+ * keeps its place, so the Layers after it keep their numbers. Undefined
+ * when any other Layer holds more or fewer keycodes than the layout has Keys.
  */
 function layOut(
   layers: readonly unknown[][],
@@ -340,9 +342,10 @@ function layOut(
   let readable = true;
   const laid = layers.map((layer, place) => {
     const at = `/keymap/layers/${place}`;
-    if (layer.length !== keys.length) {
+    const unused = layer.length === 0;
+    if (!unused && layer.length !== keys.length) {
       issues.error(
-        "invalid-value",
+        "keymap-count-mismatch",
         at,
         `The Layer holds ${count(layer.length, "keycode")}, but the layout has ${count(keys.length, "Key")}.`,
       );
@@ -350,7 +353,9 @@ function layOut(
     }
     const codes: SourceCode[][] = [];
     keys.forEach(({ row, col }, k) => {
-      (codes[row] ??= [])[col] = { code: layer[k], path: `${at}/${k}` };
+      (codes[row] ??= [])[col] = unused
+        ? { code: "KC_TRNS", path: at }
+        : { code: layer[k], path: `${at}/${k}` };
     });
     return { codes };
   });

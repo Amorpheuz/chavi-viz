@@ -2,13 +2,20 @@ import { expect, test } from "vite-plus/test";
 
 import { ChaviError, render, validate, type Issue } from "../../src/index.ts";
 import type { KeymapInput, LayoutInput } from "../../src/index.ts";
+import { importQmk } from "../../src/importers/qmk.ts";
 import { importVial } from "../../src/importers/vial.ts";
 import { importVia } from "../../src/importers/via.ts";
 import { issueCodes, type IssueCode } from "../../src/issues.ts";
 import { validateWith } from "../../src/validate.ts";
 import { issueDocs } from "../../site/src/issue-codes/docs.ts";
 import { issueCodesPage, pageOrder } from "../../site/src/issue-codes/markdown.ts";
-import { badDocuments, badImports, badPairs, badVialImports } from "../corpus/bad.ts";
+import {
+  badDocuments,
+  badImports,
+  badPairs,
+  badQmkImports,
+  badVialImports,
+} from "../corpus/bad.ts";
 
 // The committed page, as Vite reads it: no node:fs, so the test stays runtime-neutral.
 import committedPage from "../../site/src/content/docs/reference/issue-codes.md?raw";
@@ -34,6 +41,7 @@ function seenSeverities(): Map<IssueCode, Set<Issue["severity"]>> {
   }
   for (const { input, options } of badImports) note(importVia(input, options).issues);
   for (const { input, options } of badVialImports) note(importVial(input, options).issues);
+  for (const { input, options } of badQmkImports) note(importQmk(input, options).issues);
   return seen;
 }
 

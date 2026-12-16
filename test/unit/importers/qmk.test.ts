@@ -264,6 +264,39 @@ describe("the layout and the name", () => {
   });
 });
 
+describe("Layers Configurator saved as []", () => {
+  const pair = [
+    { matrix: [0, 0], x: 0, y: 0 },
+    { matrix: [0, 1], x: 1, y: 0 },
+  ];
+
+  test("keep their place, so the Layers after them keep their numbers", () => {
+    const result = importAndRender(
+      infoOf(pair),
+      keymapOf(["KC_A", "MO(2)"], [], ["KC_B", "KC_TRNS"]),
+    );
+    expect(found(result)).toEqual([]);
+    expect(result.keymap.layers.map(({ id }) => id)).toEqual(["layer-0", "layer-2"]);
+    expect(taps(result.keymap.layers[0]!.bindings as unknown[])).toEqual(["A", "hold layer-2"]);
+    expect(taps(result.keymap.layers[1]!.bindings as unknown[])).toEqual(["B", null]);
+  });
+
+  test("are all transparent, and stay when a Key turns them on", () => {
+    const result = importAndRender(infoOf(pair), keymapOf(["KC_A", "MO(1)"], []));
+    expect(found(result)).toEqual([]);
+    expect(result.keymap.layers[1]).toEqual({ id: "layer-1", bindings: [null, null] });
+  });
+
+  test("do nothing on every Key when the base Layer is one, as transparent does there", () => {
+    const result = importAndRender(infoOf(pair), keymapOf([]));
+    expect(found(result)).toEqual([]);
+    expect(result.keymap.layers[0]).toEqual({
+      id: "layer-0",
+      bindings: [{ none: true }, { none: true }],
+    });
+  });
+});
+
 describe("issues", () => {
   const pair = [
     { matrix: [0, 0], x: 0, y: 0 },
@@ -311,13 +344,16 @@ describe("issues", () => {
   test("a layout the info doesn't have, naming those it has", () => {
     const keymap = { ...keymapOf(["KC_A", "KC_B"]), layout: "LAYOUT_split_3x5_2" };
     const result = importQmk({ info: infoOf(pair), keymap });
-    expect(found(result)).toEqual([["error", "invalid-value", "/keymap/layout"]]);
+    expect(found(result)).toEqual([["error", "unknown-layout", "/keymap/layout"]]);
     expect(result.issues[0]!.message).toContain('"LAYOUT"');
   });
 
   test("a Layer with more or fewer keycodes than the layout has Keys", () => {
-    expect(errors(infoOf(pair), keymapOf(["KC_A", "KC_B"], ["KC_A"]))).toEqual([
-      ["error", "invalid-value", "/keymap/layers/1"],
+    const result = importQmk({ info: infoOf(pair), keymap: keymapOf(["KC_A", "KC_B"], ["KC_A"]) });
+    expect(found(result)).toEqual([["error", "keymap-count-mismatch", "/keymap/layers/1"]]);
+    expect(result.issues[0]!.message).toContain("1 keycode, but the layout has 2 Keys");
+    expect(errors(infoOf(pair), keymapOf(["KC_A", "KC_B"], ["KC_A", "KC_B", "KC_C"]))).toEqual([
+      ["error", "keymap-count-mismatch", "/keymap/layers/1"],
     ]);
   });
 
@@ -431,7 +467,7 @@ describe("issues", () => {
   test("a layout too long to spread into one call still comes back as issues", () => {
     const keys = Array.from({ length: 200_000 }, (_, k) => ({ matrix: [k, 0], x: 0, y: k }));
     expect(errors(infoOf(keys), keymapOf(["KC_A"]))).toEqual([
-      ["error", "invalid-value", "/keymap/layers/0"],
+      ["error", "keymap-count-mismatch", "/keymap/layers/0"],
     ]);
   });
 });
