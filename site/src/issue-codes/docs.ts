@@ -28,7 +28,7 @@ export const issueDocs = {
     severity: ["error"],
     reportedBy: ["validate", "render", "importVia", "importVial", "importQmk"],
     meaning:
-      "A required field is absent. A Key needs `x` and `y`; a rotated Key needs `rx` and `ry`; a Keymap needs `layout` and `layers`. A Layout with Keys on Halves needs `half` on every Key, and a Half with some Lines needs `line` on every Key of it.",
+      "A required field is absent. A Key needs `x` and `y`; a rotated Key needs `rx` and `ry`; a Keymap needs `layout` and `layers`. A Layout with Keys on Halves needs `half` on every Key, and a Half with some Lines needs `line` on every Key of it. An Importer raises it too when a file it reads lacks a field it needs, such as a QMK Key's `matrix` or a keymap.json's `layers`.",
     fix: "Add the field at the path the issue gives.",
   },
   "invalid-type": {
@@ -217,6 +217,14 @@ export const issueDocs = {
       "A layout option you passed, or one the Vial keymap saved, does not match the definition: no such option, no such choice, or a choice number past the last. The import stops.",
     fix: "Use an option and choice the definition lists; the message names them.",
   },
+  "unknown-layout": {
+    group: "importer",
+    severity: ["error"],
+    reportedBy: ["importQmk"],
+    meaning:
+      "The QMK keymap's `layout` names a layout the info does not have, either by that name or through its `layout_aliases`. The message lists the layouts the info has. The import stops.",
+    fix: "Check that the keymap was made for this board, and set its `layout` to one the message lists.",
+  },
   "layout-options-defaulted": {
     group: "importer",
     severity: ["warning"],
@@ -240,6 +248,14 @@ export const issueDocs = {
     meaning:
       "A saved Layer holds a different number of keycodes from the definition's matrix, which needs rows times columns. The import stops.",
     fix: "Check the saved keymap was made for this definition.",
+  },
+  "keymap-count-mismatch": {
+    group: "importer",
+    severity: ["error"],
+    reportedBy: ["importQmk"],
+    meaning:
+      "A Layer of the QMK keymap holds a different number of keycodes from the Keys of its layout. A Layer saved as `[]`, as QMK Configurator saves an unused one, is not counted: it is read as all transparent. The import stops.",
+    fix: "Check that the keymap was made for this board and its `layout`, and give the Layer one keycode per Key.",
   },
   "keymap-board-mismatch": {
     group: "importer",

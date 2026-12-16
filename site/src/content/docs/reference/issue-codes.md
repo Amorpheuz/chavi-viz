@@ -39,7 +39,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 
 - **Severity:** error.
 - **Reported by:** `validate`, `render`, `importVia`, `importVial`, `importQmk`.
-- **Meaning:** A required field is absent. A Key needs `x` and `y`; a rotated Key needs `rx` and `ry`; a Keymap needs `layout` and `layers`. A Layout with Keys on Halves needs `half` on every Key, and a Half with some Lines needs `line` on every Key of it.
+- **Meaning:** A required field is absent. A Key needs `x` and `y`; a rotated Key needs `rx` and `ry`; a Keymap needs `layout` and `layers`. A Layout with Keys on Halves needs `half` on every Key, and a Half with some Lines needs `line` on every Key of it. An Importer raises it too when a file it reads lacks a field it needs, such as a QMK Key's `matrix` or a keymap.json's `layers`.
 - **To fix:** Add the field at the path the issue gives.
 - **Example:** no kind, at `/kind`.
 
@@ -247,6 +247,14 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 - **To fix:** Use an option and choice the definition lists; the message names them.
 - **Example:** a layout option the definition lacks, at `/definition/layouts/labels`.
 
+### `unknown-layout`
+
+- **Severity:** error.
+- **Reported by:** `importQmk`.
+- **Meaning:** The QMK keymap's `layout` names a layout the info does not have, either by that name or through its `layout_aliases`. The message lists the layouts the info has. The import stops.
+- **To fix:** Check that the keymap was made for this board, and set its `layout` to one the message lists.
+- **Example:** a layout the info lacks, at `/keymap/layout`.
+
 ### `layout-options-defaulted`
 
 - **Severity:** warning.
@@ -270,6 +278,14 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 - **Meaning:** A saved Layer holds a different number of keycodes from the definition's matrix, which needs rows times columns. The import stops.
 - **To fix:** Check the saved keymap was made for this definition.
 - **Example:** a Layer that doesn't fit the matrix, at `/keymap/layers/0`.
+
+### `keymap-count-mismatch`
+
+- **Severity:** error.
+- **Reported by:** `importQmk`.
+- **Meaning:** A Layer of the QMK keymap holds a different number of keycodes from the Keys of its layout. A Layer saved as `[]`, as QMK Configurator saves an unused one, is not counted: it is read as all transparent. The import stops.
+- **To fix:** Check that the keymap was made for this board and its `layout`, and give the Layer one keycode per Key.
+- **Example:** a Layer of a different length from the layout, at `/keymap/layers/1`.
 
 ### `keymap-board-mismatch`
 

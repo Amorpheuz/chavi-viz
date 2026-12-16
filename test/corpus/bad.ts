@@ -3,6 +3,7 @@
 // produce every stable code. The schema agreement tests run over the same
 // documents.
 
+import type { QmkInput, QmkOptions } from "../../src/importers/qmk.ts";
 import type { VialInput, VialOptions } from "../../src/importers/vial.ts";
 import type { ViaInput, ViaOptions } from "../../src/importers/via.ts";
 import type { DocumentKind, IssueCode } from "../../src/index.ts";
@@ -1019,8 +1020,65 @@ export const badVialImports: BadVialImport[] = [
   },
 ];
 
+/**
+ * A QMK info and keymap.json that import with issues, written as
+ * {@link BadImport} is.
+ */
+export interface BadQmkImport {
+  name: string;
+  input: QmkInput;
+  options?: QmkOptions;
+  issues: [code: IssueCode, path: string][];
+  /** True when every issue is a warning, so the board still imports. */
+  imports?: true;
+}
+
+const info = {
+  keyboard_name: "Pair",
+  layouts: {
+    LAYOUT: {
+      layout: [
+        { matrix: [0, 0], x: 0, y: 0 },
+        { matrix: [0, 1], x: 1, y: 0 },
+      ],
+    },
+  },
+};
+const qmkKeymap = { keyboard: "pair", layout: "LAYOUT", layers: [["KC_A", "KC_B"]] };
+
+export const badQmkImports: BadQmkImport[] = [
+  {
+    name: "a layout the info lacks",
+    input: { info, keymap: { ...qmkKeymap, layout: "LAYOUT_split" } },
+    issues: [["unknown-layout", "/keymap/layout"]],
+  },
+  {
+    name: "a Layer of a different length from the layout",
+    input: { info, keymap: { ...qmkKeymap, layers: [["KC_A", "KC_B"], ["KC_A"]] } },
+    issues: [["keymap-count-mismatch", "/keymap/layers/1"]],
+  },
+  {
+    name: "a keymap.json without Layers, as beside a keymap.c",
+    input: { info, keymap: { ...qmkKeymap, layers: undefined } },
+    issues: [["missing-field", "/keymap/layers"]],
+  },
+  {
+    name: "a keymap.json without its layout",
+    input: { info, keymap: { ...qmkKeymap, layout: undefined } },
+    issues: [["missing-field", "/keymap/layout"]],
+  },
+  {
+    name: "a Key without its matrix position",
+    input: {
+      info: { ...info, layouts: { LAYOUT: { layout: [{ x: 0, y: 0 }] } } },
+      keymap: qmkKeymap,
+    },
+    issues: [["missing-field", "/info/layouts/LAYOUT/layout/0/matrix"]],
+  },
+];
+
 /** Every known-bad case, documents first, each with the issues it produces. */
 export const badCases: readonly {
   name: string;
   issues: readonly (readonly [IssueCode, string])[];
-}[] = [...badDocuments, ...badPairs, ...badImports, ...badVialImports];
+}[] = [...badDocuments, ...badPairs, ...badImports, ...badVialImports, ...badQmkImports];
