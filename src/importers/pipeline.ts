@@ -62,9 +62,11 @@ export interface ImporterOptions {
    * wins, with a `binding-replaced` warning where the two differ. A Half's
    * Lines carry over Key by Key, through the same matches; a new Key takes
    * the Line of the row geometry reads it in among the matched Keys, with a
-   * `lines-guessed` warning. A Half that had no Lines takes the fresh
-   * import's. `merge` in `chavi-viz/importers/shared` does the same to
-   * documents already imported.
+   * `lines-guessed` warning. A previous Key with an id or Bindings that no
+   * fresh Key matches is dropped, with a `key-unmatched` warning. A Half
+   * that had no Lines takes the fresh import's. `merge` in
+   * `chavi-viz/importers/shared` does the same to documents already
+   * imported.
    */
   previous?: Previous;
 }

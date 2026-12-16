@@ -354,9 +354,11 @@ describe("re-import the Kohaku from VIA with a layout option turned on", () => {
   if (!result.ok) throw new Error(`re-import failed: ${JSON.stringify(result.issues)}`);
   const shape = ({ id: _id, ...key }: KeyInput) => JSON.stringify(key);
   const before = new Map(previous.layout.keys.map((key) => [shape(key), key.id]));
+  /** The warning for the 2U Backspace, which two 1U Keys replace. */
+  const unmatched = [["warning", "key-unmatched", undefined, "/previous/layout/keys/13"]];
 
   test("keeps each Key's id where its place, size and turn are unchanged, and the new Keys have none", () => {
-    expect(found(result)).toEqual([]);
+    expect(found(result)).toEqual(unmatched);
     const kept = result.layout.keys.filter((key) => before.has(shape(key)));
     expect(kept).toHaveLength(first.layout.keys.length - 1);
     for (const key of kept) expect(key.id).toBe(before.get(shape(key)));
@@ -388,7 +390,7 @@ describe("re-import the Kohaku from VIA with a layout option turned on", () => {
       { options: { "Split Backspace": true }, previous: { ...previous, keymap: keyed } },
     );
     if (!again.ok) throw new Error(`re-import failed: ${JSON.stringify(again.issues)}`);
-    expect(found(again)).toEqual([]);
+    expect(found(again)).toEqual(unmatched);
     expect(again.keymap).toEqual(result.keymap);
   });
 });
@@ -453,6 +455,48 @@ describe("a fresh Key matches the previous Key", () => {
       { tap: "Alpha", code: "KC_A" },
       { tap: "Bravo", code: "KC_B" },
     ]);
+  });
+
+  test("or none, and a previous Key that had something to lose warns, with key-unmatched", () => {
+    const fn = { tap: "B", hold: { layer: "fn" }, code: "LT(1,KC_B)" } as const;
+    // The owner moved l0 a quarter unit by hand. The Key at x 5 had no id and was transparent.
+    const previous = {
+      layout: {
+        kind: "layout",
+        version: 1,
+        id: "pair",
+        name: "Pair",
+        keys: [{ ...key(0, "left", "l0"), x: 0.25 }, key(1, "left", "l1"), key(5, "right")],
+      } satisfies LayoutInput,
+      keymap: {
+        ...keymap({}),
+        layers: [
+          { id: "base", bindings: { l0: { tap: "Alpha", code: "KC_A" }, l1: fn } },
+          { id: "fn", bindings: { l0: { tap: "One", code: "KC_1" } } },
+        ],
+      },
+    };
+    const fresh = {
+      layout: { ...previous.layout, keys: [key(0, "left"), key(1, "left")] },
+      keymap: {
+        ...keymap([]),
+        layers: [
+          { id: "base", bindings: [{ tap: "A", code: "KC_A" }, fn] },
+          { id: "fn", bindings: [{ tap: "1", code: "KC_1" }, null] },
+        ],
+      },
+    };
+    const result = merge(previous, fresh);
+    if (!result.ok) throw new Error(`merge failed: ${JSON.stringify(result.issues)}`);
+    expect(found(result)).toEqual([
+      ["warning", "key-unmatched", undefined, "/previous/layout/keys/0"],
+    ]);
+    expect(result.issues[0]!.message).toContain("Key l0 ");
+    expect(result.issues[0]!.message).toContain("Bindings on Layers base and fn");
+    expect(result.layout.keys.map(({ id }) => id)).toEqual([undefined, "l1"]);
+    expect(result.keymap.layers.map(({ bindings }) => bindings)).toEqual(
+      fresh.keymap.layers.map(({ bindings }) => bindings),
+    );
   });
 });
 

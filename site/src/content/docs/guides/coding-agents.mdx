@@ -82,7 +82,7 @@ chavi import via board.json saved.layout.json --out boards
 
 `board.json` is the VIA definition; `saved.layout.json` is the keymap saved from VIA, which VIA calls a layout.
 
-This keeps the Layout's `id`, each Key's `id`, each Half's Lines, the Keymap's `id`, `name` and Roles, each Layer's `id` and `name`, and each Binding whose firmware code has not changed. Where the firmware changed a code, the new Binding wins and you get a `binding-replaced` warning. A Key that is new gets a guessed Line and a `lines-guessed` warning: check it. The Layout's `name` is not kept.
+This keeps the Layout's `id`, each Key's `id`, each Half's Lines, the Keymap's `id`, `name` and Roles, each Layer's `id` and `name`, and each Binding whose firmware code has not changed. Where the firmware changed a code, the new Binding wins and you get a `binding-replaced` warning. A Key that is new gets a guessed Line and a `lines-guessed` warning: check it. A Key that is gone, or that moved, gets a `key-unmatched` warning, and its edits are dropped. The Layout's `name` is not kept.
 
 `merge` from `chavi-viz/importers/shared` does the same for documents you already have: `merge({ layout, keymap }, fresh)`, where `fresh` is a successful Importer result.
 

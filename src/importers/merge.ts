@@ -53,6 +53,7 @@ export function mergeWith(
     layout === undefined
       ? fresh.layout.keys.map((key, place) => ({ place, key }))
       : matchKeys(keysOf(layout), fresh.layout.keys);
+  if (layout !== undefined) issues.push(...unmatched(keysOf(layout), matches, keymap));
   const mergedLayout = mergeLayout(layout, fresh.layout, matches, guessed);
   const replaced = new Issues("keymap");
   const mergedKeymap = mergeKeymap(keymap, fresh.keymap, mergedLayout.id, matches, replaced);
@@ -114,6 +115,52 @@ function matchKeys(previous: readonly unknown[], fresh: readonly KeyInput[]): Ke
     if (at !== undefined) unmatched.set(at, [...(unmatched.get(at) ?? []), { place, key }]);
   });
   return fresh.map((key) => unmatched.get(shapeInHalf(key)!)?.shift());
+}
+
+/**
+ * A `key-unmatched` warning, under `/previous/layout`, for each previous
+ * Key no fresh Key matches that had something to lose: an id, or a
+ * Binding other than a transparent one on some Layer of the previous
+ * Keymap. A layout option that takes a Key away leaves one, and so does
+ * a Key whose place, size or turn changed since.
+ */
+function unmatched(
+  previous: readonly unknown[],
+  matches: KeyMatches,
+  keymap: Fields | undefined,
+): Issue[] {
+  const matched = new Set(matches.flatMap((match) => (match === undefined ? [] : [match.place])));
+  const layers = (Array.isArray(keymap?.layers) ? keymap.layers : []).filter(isFields);
+  const issues = new Issues();
+  previous.forEach((key, place) => {
+    if (matched.has(place)) return;
+    const id = idOf(key);
+    const bound = layers.flatMap((layer, at) => {
+      const binding = bindingAt(layer.bindings, { place, key });
+      return binding === undefined || binding === null ? [] : [idOf(layer) ?? String(at)];
+    });
+    if (id === undefined && bound.length === 0) return;
+    // Written into the message too, since --out writes over the file the path points into.
+    const where =
+      shapeOf(key) === undefined ? "" : `, at x ${(key as Fields).x}, y ${(key as Fields).y},`;
+    const bindings =
+      bound.length === 0
+        ? ""
+        : bound.length === 1
+          ? `, with its Binding on Layer ${bound[0]}`
+          : `, with its Bindings on Layers ${listed(bound)}`;
+    issues.warning(
+      "key-unmatched",
+      `/previous/layout/keys/${place}`,
+      `Key ${id ?? place} of the previous Layout${where} matches no Key of the fresh import by place, size and turn, so it is dropped${bindings}. Move your edits to the Key that took its place, if one did.`,
+    );
+  });
+  return issues.list;
+}
+
+/** Some names as a sentence lists them: `a`, `a and b`, `a, b and c`. */
+function listed(names: readonly string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 /**
