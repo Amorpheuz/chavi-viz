@@ -25,6 +25,7 @@ import { readLabel } from "../importers/bindings.ts";
 import { numberHalf, readLines, type HalfLines, type HalfName } from "../lines.ts";
 import { importQmk } from "../importers/qmk.ts";
 import { importVial } from "../importers/vial.ts";
+import { zmkBinding, zmkReason } from "../importers/zmk.ts";
 import { importVia, type ImportResult, type Labels, type LayoutOptions } from "../importers/via.ts";
 
 type HeadingLevel = NonNullable<RenderOptions["headingLevel"]>;
@@ -517,7 +518,8 @@ interface ImportFormat {
   positionsPath: string;
   /**
    * Given only one file, what to say about it instead of the usage error,
-   * or undefined to say the usage error.
+   * or undefined to say the usage error: how to get the file that's
+   * missing, or that the one given is another firmware's.
    */
   loneFile?: (doc: unknown) => string | undefined;
   /** Imports the two files, positions first, as read. */
@@ -544,6 +546,10 @@ const importFormats = {
     noOption: "import qmk takes no --option: the keymap.json names its layout.",
     positionsPath: "/info",
     loneFile: (doc) => {
+      const zmk = zmkBinding(doc);
+      if (zmk !== undefined) {
+        return `import qmk takes a QMK keymap.json, and this one is ZMK's: ${zmkReason(zmk.binding)}`;
+      }
       const keyboard = keymapBoard(doc);
       return keyboard === undefined ? undefined : infoNeeded(keyboard);
     },
