@@ -371,12 +371,12 @@ See [`split-rows-overlap`](/reference/issue-codes/#split-rows-overlap).
 
 ### Re-import in place
 
-Importing again after you have edited the Layout or Keymap should not lose your edits. Pass the earlier files as `--previous-layout` and `--previous-keymap`. What carries over:
+Importing again after you have edited the Layout or Keymap should not lose your edits. Pass the earlier files as `--previous-layout` and `--previous-keymap`. Each fresh Key is matched to a Key of the earlier Layout by `x`, `y`, size and turn, so a layout option that adds or takes away a Key moves no others, and nor does turning `--split` on or off. What carries over:
 
 - The ids you gave the Layout, its Keys and the Keymap.
 - The Keymap's name and Roles, and each Layer's id and name.
 - Each Binding whose keycode the saved keymap still has. Where the keycode changed, the fresh Binding wins, with a [`binding-replaced`](/reference/issue-codes/#binding-replaced) warning.
-- A Half's Lines, kept Key by Key and matched by place, size and turn. A new Key takes the Line of the row it reads in among them, with a [`lines-guessed`](/reference/issue-codes/#lines-guessed) warning.
+- A Half's Lines, kept Key by Key within the Half. A new Key takes the Line of the row it reads in among them, with a [`lines-guessed`](/reference/issue-codes/#lines-guessed) warning.
 
 With `--out`, you do not need to name them. Files in the folder with the same ids a fresh import would write (`<layout-id>.layout.json`, `<keymap-id>.keymap.json`) are used as `previous`, unless you name one with `--previous-layout` or `--previous-keymap`. The file used as `previous` is written back where it was read, even if you have since changed the id inside it, so the next run finds it again. Running the same command again re-imports in place:
 

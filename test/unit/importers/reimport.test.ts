@@ -9,7 +9,10 @@ import { merge } from "../../../src/importers/shared.ts";
 import { importVia } from "../../../src/importers/via.ts";
 import hiroSaved from "../../fixtures/saved/mnk65.layout.json" with { type: "json" };
 import hiro from "../../fixtures/via/mnk65.json" with { type: "json" };
+import kohakuSaved from "../../fixtures/saved/kohaku_solder_rgb.layout.json" with { type: "json" };
+import kohaku from "../../fixtures/via/kohaku_solder_rgb.json" with { type: "json" };
 import kyria from "../../fixtures/via/kyria.json" with { type: "json" };
+import lily58 from "../../fixtures/via/lily58.json" with { type: "json" };
 import lunakey from "../../fixtures/via/lunakey-mini.json" with { type: "json" };
 import lumberjack from "../../fixtures/vial/lumberjack.json" with { type: "json" };
 import lumberjackSavedText from "../../fixtures/saved/lumberjack.vil?raw";
@@ -322,6 +325,179 @@ describe("re-import Hiro (MNK65) from VIA", () => {
       tap: "Ctrl",
       code: "KC_RCTL",
     });
+  });
+});
+
+describe("re-import the Kohaku from VIA with a layout option turned on", () => {
+  const first = importVia({ definition: kohaku, keymap: kohakuSaved });
+  if (!first.ok) throw new Error("expected the Kohaku to import");
+  // The owner names every Key and writes their own Label on the Key below Tab.
+  const escape = (first.keymap.layers[0]!.bindings as BindingInput[]).findIndex(
+    (binding) => (binding as { code?: string } | null)?.code === "MT(MOD_LCTL,KC_ESC)",
+  );
+  const label = { tap: "Escape", hold: "Control", code: "MT(MOD_LCTL,KC_ESC)" };
+  const previous = {
+    layout: { ...first.layout, keys: first.layout.keys.map((key, k) => ({ ...key, id: `k${k}` })) },
+    keymap: {
+      ...first.keymap,
+      layers: first.keymap.layers.map((layer, place) =>
+        place === 0
+          ? { ...layer, bindings: (layer.bindings as BindingInput[]).with(escape, label) }
+          : layer,
+      ),
+    },
+  };
+  // Split Backspace puts two 1U Keys in place of the 2U one, so every Key
+  // after them moves up a place.
+  const result = importVia(
+    { definition: kohaku, keymap: kohakuSaved },
+    { options: { "Split Backspace": true }, previous },
+  );
+  if (!result.ok) throw new Error(`re-import failed: ${JSON.stringify(result.issues)}`);
+  const shape = ({ id: _id, ...key }: KeyInput) => JSON.stringify(key);
+  const before = new Map(previous.layout.keys.map((key) => [shape(key), key.id]));
+
+  test("keeps each Key's id where its x, y, size and turn are unchanged, and the new Keys have none", () => {
+    expect(found(result)).toEqual([]);
+    const kept = result.layout.keys.filter((key) => before.has(shape(key)));
+    expect(kept).toHaveLength(first.layout.keys.length - 1);
+    for (const key of kept) expect(key.id).toBe(before.get(shape(key)));
+    expect(result.layout.keys.filter((key) => !before.has(shape(key))).map(({ id }) => id)).toEqual(
+      [undefined, undefined],
+    );
+  });
+
+  test("and the owner's Label stays on the same Key, at its new place", () => {
+    const place = result.layout.keys.findIndex(({ id }) => id === `k${escape}`);
+    expect(place).toBe(escape + 1);
+    expect((result.keymap.layers[0]!.bindings as BindingInput[])[place]).toEqual(label);
+  });
+
+  test("and so does a Label in Bindings keyed by Key id", () => {
+    const keyed = {
+      ...previous.keymap,
+      layers: previous.keymap.layers.map((layer) => ({
+        ...layer,
+        bindings: Object.fromEntries(
+          (layer.bindings as BindingInput[]).flatMap((binding, k) =>
+            binding === null ? [] : [[`k${k}`, binding]],
+          ),
+        ),
+      })),
+    };
+    const again = importVia(
+      { definition: kohaku, keymap: kohakuSaved },
+      { options: { "Split Backspace": true }, previous: { ...previous, keymap: keyed } },
+    );
+    if (!again.ok) throw new Error(`re-import failed: ${JSON.stringify(again.issues)}`);
+    expect(found(again)).toEqual([]);
+    expect(again.keymap).toEqual(result.keymap);
+  });
+});
+
+describe("re-import the Lily58 from VIA split, after importing it in one piece", () => {
+  const keymap = {
+    layers: [Array.from({ length: lily58.matrix.rows * lily58.matrix.cols }, () => "KC_A")],
+  };
+  const first = importVia({ definition: lily58, keymap });
+  if (!first.ok) throw new Error("expected the Lily58 to import");
+  // The owner names every Key and writes a Label on the first.
+  const label = { tap: "Alpha", name: "The first Key", code: "KC_A" };
+  const previous = {
+    layout: { ...first.layout, keys: first.layout.keys.map((key, k) => ({ ...key, id: `k${k}` })) },
+    keymap: {
+      ...first.keymap,
+      layers: first.keymap.layers.map((layer) => ({
+        ...layer,
+        bindings: (layer.bindings as BindingInput[]).with(0, label),
+      })),
+    },
+  };
+  const split = importVia({ definition: lily58, keymap }, { split: true });
+  if (!split.ok) throw new Error("expected the Lily58 to import split");
+  const result = importVia({ definition: lily58, keymap }, { split: true, previous });
+  if (!result.ok) throw new Error(`re-import failed: ${JSON.stringify(result.issues)}`);
+  const position = ({ x, y }: KeyInput) => `${x} ${y}`;
+  const ids = new Map(previous.layout.keys.map((key) => [position(key), key.id]));
+
+  test("keeps every Key's id and the owner's Label, each on its Key in its new Half", () => {
+    // Only what importing it split raises anyway.
+    expect(found(result)).toEqual(found(split));
+    expect(result.layout.keys.map((key) => key.id)).toEqual(
+      split.layout.keys.map((key) => ids.get(position(key))),
+    );
+    const place = result.layout.keys.findIndex(({ id }) => id === "k0");
+    expect((result.keymap.layers[0]!.bindings as BindingInput[])[place]).toEqual(label);
+  });
+
+  test("and takes each Half's Lines from the fresh import, a Line belonging to its Half", () => {
+    expect(result.layout.keys.map(({ line }) => line)).toEqual(
+      split.layout.keys.map(({ line }) => line),
+    );
+  });
+});
+
+describe("a fresh Key matches the previous Key", () => {
+  /** A one-row Key of a Half, with an id if it has one. */
+  const key = (x: number, half: "left" | "right", id?: string): KeyInput => ({
+    x,
+    y: 0,
+    half,
+    ...(id === undefined ? {} : { id }),
+  });
+  /** A Keymap of one Layer on the Layout `pair`. */
+  const keymap = (bindings: KeymapInput["layers"][number]["bindings"]): KeymapInput => ({
+    kind: "keymap",
+    version: 1,
+    id: "pair-keymap",
+    name: "Pair",
+    layout: "pair",
+    layers: [{ id: "base", bindings }],
+  });
+
+  test("of its Half with the same shape, wherever either sits in the order", () => {
+    // Both Halves have Keys at x 0 and 1. The fresh import lists the right
+    // Half first and adds a Key to it.
+    const previous = {
+      layout: {
+        kind: "layout",
+        version: 1,
+        id: "pair",
+        name: "Pair",
+        keys: [
+          key(0, "left", "l0"),
+          key(1, "left", "l1"),
+          key(0, "right", "r0"),
+          key(1, "right", "r1"),
+        ],
+      } satisfies LayoutInput,
+      keymap: keymap({
+        l0: { tap: "Alpha", code: "KC_A" },
+        l1: { tap: "Bravo", code: "KC_B" },
+        r0: { tap: "Charlie", code: "KC_C" },
+        r1: { tap: "Delta", code: "KC_D" },
+      }),
+    };
+    const fresh = {
+      layout: {
+        ...previous.layout,
+        keys: [key(0, "right"), key(1, "right"), key(2, "right"), key(0, "left"), key(1, "left")],
+      },
+      keymap: keymap(
+        ["C", "D", "E", "A", "B"].map((letter) => ({ tap: letter, code: `KC_${letter}` })),
+      ),
+    };
+    const result = merge(previous, fresh);
+    if (!result.ok) throw new Error(`merge failed: ${JSON.stringify(result.issues)}`);
+    expect(found(result)).toEqual([]);
+    expect(result.layout.keys.map(({ id }) => id)).toEqual(["r0", "r1", undefined, "l0", "l1"]);
+    expect(result.keymap.layers[0]!.bindings).toEqual([
+      { tap: "Charlie", code: "KC_C" },
+      { tap: "Delta", code: "KC_D" },
+      { tap: "E", code: "KC_E" },
+      { tap: "Alpha", code: "KC_A" },
+      { tap: "Bravo", code: "KC_B" },
+    ]);
   });
 });
 
