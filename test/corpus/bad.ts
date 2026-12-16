@@ -1075,6 +1075,27 @@ export const badQmkImports: BadQmkImport[] = [
     },
     issues: [["missing-field", "/info/layouts/LAYOUT/layout/0/matrix"]],
   },
+  {
+    name: "a key that sets and saves the default Layer",
+    input: { info, keymap: { ...qmkKeymap, layers: [["KC_A", "PDF(0)"]] } },
+    issues: [["default-layer-unsupported", "/keymap/layers/0/1"]],
+    imports: true,
+  },
+  {
+    name: "a Layer named as in a keymap.c, which the file doesn't number",
+    input: { info, keymap: { ...qmkKeymap, layers: [["KC_A", "MO(_NAV)"]] } },
+    issues: [["unknown-keycode", "/keymap/layers/0/1"]],
+    imports: true,
+  },
+  {
+    name: "audio and MIDI codes, which chavi-viz gives no Labels",
+    input: { info, keymap: { ...qmkKeymap, layers: [["AU_TOGG", "MI_C"]] } },
+    issues: [
+      ["unknown-keycode", "/keymap/layers/0/0"],
+      ["unknown-keycode", "/keymap/layers/0/1"],
+    ],
+    imports: true,
+  },
 ];
 
 /** Every known-bad case, documents first, each with the issues it produces. */

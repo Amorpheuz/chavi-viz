@@ -472,6 +472,170 @@ describe("issues", () => {
   });
 });
 
+describe("QMK's own keycodes", () => {
+  /** A board of as many Keys in one row as codes, imported with them on its one Layer. */
+  const row = (codes: unknown[], options?: QmkOptions, more: Record<string, unknown> = {}) =>
+    importAndRender(
+      infoOf(codes.map((_, k) => ({ matrix: [0, k], x: k, y: 0 }))),
+      { ...keymapOf(codes), ...more },
+      options,
+    );
+  const bindings = (result: ReturnType<typeof row>) => result.keymap.layers[0]!.bindings;
+
+  test("macros, QK_MACRO_n and MC_n, read Mn and can be renamed with labels", () => {
+    const result = row(["QK_MACRO_0", "MC_12", "QK_MACRO_3", "MC_4"], {
+      labels: { QK_MACRO_3: "Sign off", MC_4: "Paste plain" },
+    });
+    expect(found(result)).toEqual([]);
+    expect(bindings(result)).toEqual([
+      { tap: "M0", code: "QK_MACRO_0" },
+      { tap: "M12", code: "MC_12" },
+      { tap: "Sign off", code: "QK_MACRO_3" },
+      { tap: "Paste plain", code: "MC_4" },
+    ]);
+  });
+
+  test("macros past QMK's 32, or written with leading zeros, show as written", () => {
+    const result = row(["QK_MACRO_31", "MC_31", "QK_MACRO_32", "MC_99", "MC_007", "QK_MACRO_01"]);
+    expect(taps(bindings(result) as unknown[])).toEqual([
+      "M31",
+      "M31",
+      "QK_MACRO_32",
+      "MC_99",
+      "MC_007",
+      "QK_MACRO_01",
+    ]);
+    expect(found(result)).toEqual(
+      [2, 3, 4, 5].map((k) => ["warning", "unknown-keycode", `/keymap/layers/0/${k}`]),
+    );
+  });
+
+  test("ANY(x), as Configurator wraps a code it has no button for, reads as x", () => {
+    const result = row(["ANY(KC_A)", "ANY(LCTL(KC_C))", "ANY(LSFT_T(KC_SPC))", "ANY(KC_TRNS)"]);
+    expect(found(result)).toEqual([]);
+    expect(bindings(result)).toEqual([
+      { tap: "A", code: "ANY(KC_A)" },
+      { tap: "Ctrl+C", code: "ANY(LCTL(KC_C))" },
+      { tap: "Space", hold: "Shift", code: "ANY(LSFT_T(KC_SPC))" },
+      { none: true },
+    ]);
+  });
+
+  test("ANY(x) takes labels by x or by the whole text", () => {
+    const result = row(["ANY(KC_LGUI)", "ANY(LGUI(KC_C))", "ANY(KC_B)", "ANY(QK_SECRET)"], {
+      labels: { KC_LGUI: "⌘", "ANY(KC_B)": "Beta", QK_SECRET: "Shh" },
+    });
+    expect(found(result)).toEqual([]);
+    expect(taps(bindings(result) as unknown[])).toEqual(["⌘", "⌘+C", "Beta", "Shh"]);
+  });
+
+  test("ANY(x) raises what x raises, shown as written when x can't be read", () => {
+    const result = row(["ANY(DF(1))", "ANY(QK_UNHEARD_OF)", "ANY()", "ANY(KC_A, KC_B)"]);
+    expect(found(result)).toEqual([
+      ["warning", "default-layer-unsupported", "/keymap/layers/0/0"],
+      ["warning", "unknown-keycode", "/keymap/layers/0/1"],
+      ["warning", "unknown-keycode", "/keymap/layers/0/2"],
+      ["warning", "unknown-keycode", "/keymap/layers/0/3"],
+    ]);
+    expect(bindings(result)).toEqual([
+      { tap: "DF 1", code: "ANY(DF(1))" },
+      { tap: "ANY(QK_UNHEARD_OF)", code: "ANY(QK_UNHEARD_OF)" },
+      { tap: "ANY()", code: "ANY()" },
+      { tap: "ANY(KC_A, KC_B)", code: "ANY(KC_A, KC_B)" },
+    ]);
+  });
+
+  test("ANY(x) that can't be read is named in its warning as the Key shows it", () => {
+    const result = importQmk(
+      { info: infoOf([{ matrix: [0, 0], x: 0, y: 0 }]), keymap: keymapOf(["ANY(((KC_A)))"]) },
+      {},
+    );
+    expect(result.issues.map(({ message }) => message)).toEqual([
+      'chavi-viz can\'t name the keycode "ANY(((KC_A)))", so the Key shows it as written.',
+    ]);
+  });
+
+  test("ANY(x) reads up to 8 wrappers deep; deeper shows as written, read quickly", () => {
+    const nest = (depth: number) => "ANY(".repeat(depth) + "KC_A" + ")".repeat(depth);
+    const result = row([nest(8), nest(9)]);
+    expect(taps(bindings(result) as unknown[])).toEqual(["A", nest(9)]);
+    expect(found(result)).toEqual([["warning", "unknown-keycode", "/keymap/layers/0/1"]]);
+
+    // About 1 MB: read in a time that grows with its length, not its square.
+    const started = performance.now();
+    const deep = importQmk(
+      { info: infoOf([{ matrix: [0, 0], x: 0, y: 0 }]), keymap: keymapOf([nest(200_000)]) },
+      {},
+    );
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(found(deep)).toEqual([["warning", "unknown-keycode", "/keymap/layers/0/0"]]);
+  });
+
+  describe("a code declared in the keymap's keycodes", () => {
+    // QMK's keymap schema: each entry needs its `key`; `label` and `aliases` are optional.
+    const keycodes = [
+      { key: "QK_SAFE", label: "Safe", aliases: ["SAFE"] },
+      { key: "QK_PLAIN" },
+      { key: "QK_TWO", aliases: ["TWO", "DOS"] },
+    ];
+
+    test("shows its label, else its key, also under its aliases", () => {
+      const codes = ["QK_SAFE", "SAFE", "QK_PLAIN", "QK_TWO", "TWO", "DOS", "ANY(SAFE)"];
+      const result = row(codes, {}, { keycodes });
+      expect(found(result)).toEqual([]);
+      expect(bindings(result)).toEqual([
+        { tap: "Safe", code: "QK_SAFE" },
+        { tap: "Safe", code: "SAFE" },
+        { tap: "QK_PLAIN", code: "QK_PLAIN" },
+        { tap: "QK_TWO", code: "QK_TWO" },
+        { tap: "QK_TWO", code: "TWO" },
+        { tap: "QK_TWO", code: "DOS" },
+        { tap: "Safe", code: "ANY(SAFE)" },
+      ]);
+    });
+
+    test("is renamed by labels, as any code is", () => {
+      const result = row(["QK_SAFE", "SAFE"], { labels: { SAFE: "S" } }, { keycodes });
+      expect(taps(bindings(result) as unknown[])).toEqual(["Safe", "S"]);
+    });
+
+    test("is skipped when its entry can't be read, leaving the code unknown", () => {
+      const result = row(
+        ["QK_A", "QK_B", "QK_C"],
+        {},
+        {
+          keycodes: [5, { label: "No key" }, { key: "QK_C", label: 7, aliases: "C" }],
+        },
+      );
+      expect(found(result)).toEqual([
+        ["warning", "unknown-keycode", "/keymap/layers/0/0"],
+        ["warning", "unknown-keycode", "/keymap/layers/0/1"],
+      ]);
+      expect(taps(bindings(result) as unknown[])).toEqual(["QK_A", "QK_B", "QK_C"]);
+    });
+  });
+});
+
+// chavi-viz gives audio, music and MIDI codes no Labels, so each shows as written.
+describe("lossy case: Audio, music and MIDI codes", () => {
+  const codes = [
+    ["AU_TOGG", "QK_AUDIO_ON", "AU_PREV"],
+    ["CK_TOGG", "CK_UP", "QK_AUDIO_CLICKY_RESET"],
+    ["MU_TOGG", "MU_NEXT", "QK_MUSIC_ON"],
+    ["MI_C", "MI_Cs1", "MI_Bb5"],
+    ["MI_OCTU", "MI_TRN6", "MI_VL10"],
+    ["MI_CH16", "MI_SUST", "QK_MIDI_PITCH_BEND_UP"],
+  ];
+
+  test.each(codes)("%s, %s and %s show as written", (...three) => {
+    const result = importAndRender(trio, keymapOf(three));
+    expect(found(result)).toEqual(
+      three.map((_, k) => ["warning", "unknown-keycode", `/keymap/layers/0/${k}`]),
+    );
+    expect(result.keymap.layers[0]!.bindings).toEqual(three.map((code) => ({ tap: code, code })));
+  });
+});
+
 describe("the options every Importer takes", () => {
   test("split, which splits by matrix row in either shape of the info", () => {
     for (const info of [lily58Published, qmkInfo(lily58Published)]) {

@@ -231,6 +231,40 @@ describe("lossy case: DF(n)", () => {
   });
 });
 
+describe("lossy case: PDF(n)", () => {
+  test("reads PDF n, as chavi-viz can't show a default Layer being saved", () => {
+    expect(one("PDF(2)")).toEqual({
+      binding: { tap: "PDF 2", code: "PDF(2)" },
+      issues: warned("default-layer-unsupported"),
+    });
+  });
+});
+
+describe("lossy case: A Layer by C name", () => {
+  // A keymap.c names its Layers, and `qmk c2json` keeps those names, but
+  // nothing in the file says which Layer a name means.
+  test.each([["MO(_NAV)"], ["LT(_RAISE, KC_SPC)"], ["TG(NAV)"], ["LM(_NAV, MOD_LSFT)"]])(
+    "%s shows as written",
+    (code) => {
+      expect(one(code)).toEqual({
+        binding: { tap: code, code },
+        issues: warned("unknown-keycode"),
+      });
+    },
+  );
+
+  test("its message says to number the Layer", () => {
+    const { issues } = readBindings(
+      [{ row: 0, col: 0 }],
+      [{ codes: [[{ code: "LT(_RAISE, KC_SPC)", path: "/keymap/layers/0/0" }]] }],
+      keycodes,
+    );
+    expect(issues.map(({ message }) => message)).toEqual([
+      "\"LT(_RAISE, KC_SPC)\" names its Layer _RAISE, and the file doesn't say which Layer that is, so the Key shows it as written. Give the Layer's number in its place.",
+    ]);
+  });
+});
+
 describe("lossy case: OSM(mod)", () => {
   test.each([
     ["OSM(MOD_LSFT)", "Shift"],
