@@ -12,6 +12,7 @@ import {
   type ImportResult,
   type PlacedBoard,
 } from "./pipeline.ts";
+import { drawQmkKeys } from "./qmk-geometry.ts";
 import { zmkBinding, zmkReason } from "./zmk.ts";
 
 export type { ImportIds } from "./documents.ts";
@@ -98,7 +99,9 @@ function readQmk(input: QmkInput, issues: Issues): PlacedBoard | undefined {
   if (layout === undefined) return undefined;
   const listed = readKeys(layout.keys, layout.at, issues);
   if (listed === undefined || name === undefined) return undefined;
-  const keys = toOrigin(listed);
+  const drawn = drawQmkKeys(listed);
+  warnOverlaps(drawn, listed, layout.at, issues);
+  const keys = toOrigin(drawn.keys);
   const layers = layOut(keymap.layers, keys, issues);
   if (layers === undefined) return undefined;
   const splitDeclared = isFields(info.split) && info.split.enabled === true;
@@ -365,7 +368,8 @@ function findLayout(
  * The Keys of a layout, placed as QMK lists them, or undefined when one
  * can't be read. Each needs its matrix position, `[row, col]`, which no
  * other Key has, and its `x` and `y`; `w` and `h` are 1, and `r`, `rx`
- * and `ry` 0, when left out.
+ * and `ry` 0, when left out. A Key given `r` with neither `rx` nor `ry` is
+ * unturned.
  */
 function readKeys(listed: unknown[], at: string, issues: Issues): BuiltKey[] | undefined {
   const keys: BuiltKey[] = [];
@@ -441,8 +445,49 @@ function readKey(key: unknown, at: string, issues: Issues): BuiltKey | undefined
   }
   if (!readable) return undefined;
   const [row, col] = matrix as [number, number];
-  const { x = 0, y = 0, w = 1, h = 1, r = 0, rx = 0, ry = 0 } = place;
+  const { x = 0, y = 0, w = 1, h = 1, rx = 0, ry = 0 } = place;
+  // QMK doesn't say what point `r` alone turns about, so such a Key lies flat.
+  const r = place.rx === undefined && place.ry === undefined ? 0 : (place.r ?? 0);
   return { x, y, w, h, x2: 0, y2: 0, w2: w, h2: h, r, rx, ry, row, col, path: at };
+}
+
+/**
+ * Warns once, at the layout's Key list, when QMK lists Keys over each
+ * other, naming each by its place in the layout and its matrix position,
+ * or when the layout was too large to measure every pair or to check every
+ * ISO Enter's space, which leaves ISO Enters plain. The Importer doesn't
+ * guess which Keys are fitted.
+ */
+function warnOverlaps(
+  drawn: { overlapping: readonly number[]; measured: boolean; checked: boolean },
+  keys: readonly BuiltKey[],
+  at: string,
+  issues: Issues,
+): void {
+  const { overlapping, measured, checked } = drawn;
+  const plain = "ISO Enters are left as QMK lists them";
+  const unmeasured = (others: string) =>
+    `The layout has too many Keys to measure every pair, so ${others}, and ${plain}.`;
+  const unchecked = `The layout has too many Keys to check each ISO Enter's space, so ${plain}.`;
+  if (overlapping.length === 0) {
+    if (!measured)
+      issues.warning("keys-overlap", at, unmeasured("some may be drawn over each other"));
+    else if (!checked) issues.warning("keys-overlap", at, unchecked);
+    return;
+  }
+  const named = overlapping.map((k) => `${k} (matrix ${keys[k]!.row},${keys[k]!.col})`);
+  const last = named.pop()!;
+  const listed = named.length === 0 ? last : `${named.join(", ")} and ${last}`;
+  const after = !measured
+    ? ` ${unmeasured("others may overlap too")}`
+    : !checked
+      ? ` ${unchecked}`
+      : "";
+  issues.warning(
+    "keys-overlap",
+    at,
+    `The layout draws Keys over each other: ${listed}, counting from 0 in its order. Each is imported as listed, as the info doesn't say which are fitted.${after}`,
+  );
 }
 
 /** A whole number from 0. */
@@ -484,7 +529,10 @@ function layOut(
   return readable ? laid : undefined;
 }
 
-/** The Keys moved so that the top-left corner of the board's outline, once turned, is at the origin. */
+/**
+ * The Keys moved so that the top-left corner of the board's outline, once
+ * turned and with each ISO Enter's second rectangle, is at the origin.
+ */
 function toOrigin(keys: readonly BuiltKey[]): BuiltKey[] {
   const boxes = keys.map(outlineBox);
   // A loop, not Math.min(...): spreading a long layout into one call overflows the stack.

@@ -1123,6 +1123,25 @@ export const badQmkImports: BadQmkImport[] = [
     imports: true,
   },
   {
+    name: "a layout of two Keys drawn half over each other",
+    input: {
+      info: {
+        ...info,
+        layouts: {
+          LAYOUT: {
+            layout: [
+              { matrix: [0, 0], x: 0, y: 0 },
+              { matrix: [0, 1], x: 0.5, y: 0 },
+            ],
+          },
+        },
+      },
+      keymap: qmkKeymap,
+    },
+    issues: [["keys-overlap", "/info/layouts/LAYOUT/layout"]],
+    imports: true,
+  },
+  {
     name: "an encoder that sends something",
     input: { info, keymap: { ...qmkKeymap, encoders: [[{ ccw: "KC_VOLD", cw: "KC_VOLU" }]] } },
     issues: [["encoders-ignored", "/keymap/encoders"]],

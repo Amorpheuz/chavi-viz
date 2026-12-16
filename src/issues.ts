@@ -37,6 +37,7 @@ export const issueCodes = [
   "keymap-board-mismatch",
   "split-rows-overlap",
   "split-ignored",
+  "keys-overlap",
   "unknown-keycode",
   "layer-mod-dropped",
   "default-layer-unsupported",
