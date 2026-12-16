@@ -6,6 +6,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { importQmk, type QmkOptions } from "../../../src/importers/qmk.ts";
 import { check, render, validate } from "../../../src/index.ts";
 import type { TapHoldBinding } from "../../../src/types.ts";
+import eavePublished from "../../fixtures/qmk/swagkeys-eave.json" with { type: "json" };
 import lily58Published from "../../fixtures/qmk/lily58-rev1.json" with { type: "json" };
 import lily58Keymap from "../../fixtures/saved/lily58.keymap.json" with { type: "json" };
 
@@ -371,6 +372,127 @@ describe("a board's geometry", () => {
     ]);
   });
 
+  test("draws a Key turned without a point to turn about unturned", () => {
+    // QMK doesn't say what point an `r` alone turns about, so the Key lies flat.
+    const info = infoOf([
+      { matrix: [0, 0], x: 0, y: 0 },
+      { matrix: [0, 1], x: 1, y: 0, r: 15 },
+    ]);
+    const result = importAndRender(info, keymapOf(["KC_A", "KC_B"]));
+    expect(result.layout.keys).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ]);
+    expect(result.issues).toEqual([]);
+  });
+
+  describe("an ISO Enter, which QMK lists as a plain tall rectangle", () => {
+    // `]` above-left of the Enter, `#` below-left, as on an ISO board.
+    const iso = (bracket: { x: number; w?: number }) =>
+      infoOf([
+        { matrix: [0, 0], y: 0, ...bracket },
+        { matrix: [0, 1], x: 1.25, y: 0, w: 1.25, h: 2 },
+        { matrix: [1, 0], x: 0.25, y: 1 },
+      ]);
+    const keymap = keymapOf(["KC_RBRC", "KC_ENT", "KC_NUHS"]);
+
+    test("gets its second rectangle, 0.25u further left over its upper half, where that space is free", () => {
+      const result = importAndRender(iso({ x: 0 }), keymap);
+      expect(result.layout.keys).toEqual([
+        { x: 0, y: 0 },
+        { x: 1.25, y: 0, w: 1.25, h: 2, x2: -0.25, y2: 0, w2: 1.5, h2: 1 },
+        { x: 0.25, y: 1 },
+      ]);
+      expect(result.issues).toEqual([]);
+    });
+
+    test("stays a plain rectangle where another Key fills that space", () => {
+      // A 1.25u `]` reaches the Enter, so the space is the `]`'s.
+      const result = importAndRender(iso({ x: 0, w: 1.25 }), keymap);
+      expect(result.layout.keys).toEqual([
+        { x: 0, y: 0, w: 1.25 },
+        { x: 1.25, y: 0, w: 1.25, h: 2 },
+        { x: 0.25, y: 1 },
+      ]);
+      expect(result.issues).toEqual([]);
+    });
+
+    test("is completed over a Key that reaches into that space by 0.1 square units or less", () => {
+      // A `]` 0.05u too wide shares 0.05 square units: a slip, as for overlaps.
+      const result = importAndRender(iso({ x: 0, w: 1.05 }), keymap);
+      expect(result.layout.keys[1]).toEqual({
+        x: 1.25,
+        y: 0,
+        w: 1.25,
+        h: 2,
+        x2: -0.25,
+        y2: 0,
+        w2: 1.5,
+        h2: 1,
+      });
+    });
+
+    test("sets the board's origin from its outline once completed", () => {
+      // The Enter is the leftmost Key, and its second rectangle reaches 0.25u further left.
+      const info = infoOf([
+        { matrix: [0, 0], x: 0, y: 0, w: 1.25, h: 2 },
+        { matrix: [1, 0], x: 1.25, y: 1 },
+      ]);
+      const result = importAndRender(info, keymapOf(["KC_ENT", "KC_A"]));
+      expect(result.layout.keys).toEqual([
+        { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, y2: 0, w2: 1.5, h2: 1 },
+        { x: 1.5, y: 1 },
+      ]);
+    });
+
+    test("isn't added to a turned Key, or to a Key of another size", () => {
+      const info = infoOf([
+        { matrix: [0, 0], x: 1, y: 0, w: 1.25, h: 2, r: 10, rx: 1, ry: 0 },
+        { matrix: [0, 1], x: 3, y: 0, w: 1, h: 2 },
+        { matrix: [0, 2], x: 5, y: 0, w: 1.5, h: 2 },
+      ]);
+      const result = importAndRender(info, keymapOf(["KC_ENT", "KC_PPLS", "KC_A"]));
+      expect(result.layout.keys.some((key) => "x2" in key)).toBe(false);
+    });
+  });
+
+  test("places a numpad's tall Keys", () => {
+    // The bottom two rows of a numpad: `+` and Enter 2u tall, `0` 2u wide.
+    const info = infoOf([
+      { matrix: [0, 0], x: 0, y: 0 },
+      { matrix: [0, 1], x: 1, y: 0 },
+      { matrix: [0, 2], x: 2, y: 0 },
+      { matrix: [0, 3], x: 3, y: 0, h: 2 },
+      { matrix: [1, 0], x: 0, y: 1 },
+      { matrix: [1, 1], x: 1, y: 1 },
+      { matrix: [1, 2], x: 2, y: 1 },
+      { matrix: [2, 0], x: 0, y: 2 },
+      { matrix: [2, 1], x: 1, y: 2 },
+      { matrix: [2, 2], x: 2, y: 2 },
+      { matrix: [2, 3], x: 3, y: 2, h: 2 },
+      { matrix: [3, 0], x: 0, y: 3, w: 2 },
+      { matrix: [3, 2], x: 2, y: 3 },
+    ]);
+    const codes = ["7", "8", "9", "PLS", "4", "5", "6", "1", "2", "3", "ENT", "0", "DOT"];
+    const result = importAndRender(info, keymapOf(codes.map((code) => `KC_P${code}`)));
+    expect(result.layout.keys).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+      { x: 3, y: 0, h: 2 },
+      { x: 0, y: 1 },
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 0, y: 2 },
+      { x: 1, y: 2 },
+      { x: 2, y: 2 },
+      { x: 3, y: 2, h: 2 },
+      { x: 0, y: 3, w: 2 },
+      { x: 2, y: 3 },
+    ]);
+    expect(result.issues).toEqual([]);
+  });
+
   test("keeps each Key's width and height", () => {
     const info = infoOf([
       { matrix: [0, 0], x: 0, y: 0, w: 1.5 },
@@ -381,6 +503,179 @@ describe("a board's geometry", () => {
       { x: 0, y: 0, w: 1.5 },
       { x: 1.5, y: 0, h: 2 },
     ]);
+  });
+});
+
+describe("Keys drawn over each other", () => {
+  /** The `keys-overlap` issues alone, as severity, code and path. */
+  const overlapsIn = (result: Parameters<typeof found>[0]) =>
+    found(result).filter(([, code]) => code === "keys-overlap");
+
+  test("the Eave's are imported as listed, with one warning at the layout's Key list naming them", () => {
+    // Its LAYOUT_65_ansi lists a 2u Backspace and, over it, a split one
+    // of two 1u Keys, the left one half a unit right of where it fits.
+    const keymap = {
+      keyboard: "swagkeys/eave",
+      layout: "LAYOUT_65_ansi",
+      layers: [Array.from({ length: 69 }, () => "KC_A")],
+    };
+    const result = importAndRender(eavePublished, keymap);
+    const overlaps = result.issues.filter(({ code }) => code === "keys-overlap");
+    expect(overlapsIn(result)).toEqual([
+      ["warning", "keys-overlap", "/info/keyboards/swagkeys~1eave/layouts/LAYOUT_65_ansi/layout"],
+    ]);
+    expect(overlaps[0]?.message).toBe(
+      "The layout draws Keys over each other: 13 (matrix 0,13), 14 (matrix 0,14) and 15 (matrix 0,15), counting from 0 in its order. Each is imported as listed, as the info doesn't say which are fitted.",
+    );
+    expect(result.layout.keys).toHaveLength(69);
+    expect(result.layout.keys.slice(13, 16)).toEqual([
+      { x: 13.5, y: 0 },
+      { x: 13, y: 0, w: 2 },
+      { x: 14, y: 0 },
+    ]);
+  });
+
+  test("names two Keys alone, in an info of the shape `qmk info` prints", () => {
+    const info = infoOf([
+      { matrix: [0, 0], x: 0, y: 0, w: 2 },
+      { matrix: [0, 1], x: 1, y: 0 },
+      { matrix: [0, 2], x: 2, y: 0 },
+    ]);
+    const result = importAndRender(info, keymapOf(["KC_A", "KC_B", "KC_C"]));
+    expect(overlapsIn(result)).toEqual([
+      ["warning", "keys-overlap", "/info/layouts/LAYOUT/layout"],
+    ]);
+    expect(result.issues.find(({ code }) => code === "keys-overlap")?.message).toMatch(
+      /^The layout draws Keys over each other: 0 \(matrix 0,0\) and 1 \(matrix 0,1\), counting/,
+    );
+  });
+
+  test("doesn't count Keys sharing 0.1 square units or less, or a turned Key", () => {
+    const info = infoOf([
+      { matrix: [0, 0], x: 0, y: 0 },
+      // A tenth of a unit over the Key before it: a slip.
+      { matrix: [0, 1], x: 0.9, y: 0 },
+      // Turned about its own corner, over the Key before it as listed.
+      { matrix: [0, 2], x: 0.9, y: 0, r: 10, rx: 0.9, ry: 0 },
+    ]);
+    const result = importAndRender(info, keymapOf(["KC_A", "KC_B", "KC_C"]));
+    expect(overlapsIn(result)).toEqual([]);
+  });
+
+  test("counts a Key turned without a point, as it is drawn unturned", () => {
+    const info = infoOf([
+      { matrix: [0, 0], x: 0, y: 0 },
+      { matrix: [0, 1], x: 0.5, y: 0, r: 10 },
+    ]);
+    const result = importAndRender(info, keymapOf(["KC_A", "KC_B"]));
+    expect(overlapsIn(result)).toEqual([
+      ["warning", "keys-overlap", "/info/layouts/LAYOUT/layout"],
+    ]);
+  });
+
+  test("measures an ISO Enter as QMK lists it, before its second rectangle", () => {
+    // The `]` fills the space the Enter's second rectangle would take, and
+    // shares nothing with the Enter as listed.
+    const info = infoOf([
+      { matrix: [0, 0], x: 0, y: 0, w: 1.25 },
+      { matrix: [0, 1], x: 1.25, y: 0, w: 1.25, h: 2 },
+    ]);
+    const result = importAndRender(info, keymapOf(["KC_RBRC", "KC_ENT"]));
+    expect(overlapsIn(result)).toEqual([]);
+  });
+
+  describe("on a layout too large to measure every pair", () => {
+    const tooMany =
+      "The layout has too many Keys to measure every pair, so some may be drawn over each other, and ISO Enters are left as QMK lists them.";
+
+    // Each of these would hang past its timeout if every one of their 1.25
+    // billion pairs were measured; the budget takes about half a second.
+    describe("of 50,000 Keys, stops measuring", { timeout: 20_000 }, () => {
+      // A one-keycode Layer stops the import at keymap-count-mismatch, after
+      // the Keys are measured.
+      const measure = (place: (k: number) => object) => {
+        const layout = Array.from({ length: 50_000 }, (_, k) => ({ matrix: [0, k], ...place(k) }));
+        const result = importQmk({ info: infoOf(layout), keymap: keymapOf(["KC_A"]) });
+        return result.issues
+          .filter(({ code }) => code === "keys-overlap")
+          .map(({ message }) => message);
+      };
+
+      test("in one column, none over another, and says so", () => {
+        expect(measure((k) => ({ x: 0, y: k }))).toEqual([tooMany]);
+      });
+
+      test("all in one place, naming those found", () => {
+        const [message] = measure(() => ({ x: 0, y: 0 }));
+        expect(message).toMatch(/^The layout draws Keys over each other: 0 \(matrix 0,0\), 1 /);
+        expect(message).toMatch(
+          /so others may overlap too, and ISO Enters are left as QMK lists them\.$/,
+        );
+      });
+
+      test("all ISO Enters, in one place", () => {
+        const [message] = measure(() => ({ x: 0.25, y: 0, w: 1.25, h: 2 }));
+        expect(message).toMatch(
+          /too many Keys to measure every pair, so others may overlap too, and ISO Enters are left as QMK lists them\.$/,
+        );
+      });
+
+      test("ISO Enters and the Keys filling their space, in turn", () => {
+        expect(
+          measure((k) =>
+            k % 2 === 0 ? { x: k, y: 0, w: 1.25, h: 2 } : { x: k - 1.25, y: 0, w: 0.25 },
+          ),
+        ).toEqual([tooMany]);
+      });
+    });
+
+    describe("of 6,000 Keys, where checking ISO Enters' space spends what's left", () => {
+      // 6,000 Keys make 18 million pairs; 400 ISO Enters, each checked
+      // against every Key, take it past 20 million. 100 don't.
+      // With `overlapping`, the last Key sits half over the one before it.
+      const board = (enters: number, overlapping = false) =>
+        Array.from({ length: 6_000 }, (_, k) =>
+          k < enters
+            ? { matrix: [0, k], x: 2 * k + 0.25, y: 0, w: 1.25, h: 2 }
+            : {
+                matrix: [1 + Math.floor(k / 100), k % 100],
+                x: overlapping && k === 5_999 ? 98.5 : k % 100,
+                y: 3 + Math.floor(k / 100),
+              },
+        );
+      const unchecked =
+        "The layout has too many Keys to check each ISO Enter's space, so ISO Enters are left as QMK lists them.";
+      const imported = (layout: unknown[]) => {
+        const result = importQmk({
+          info: infoOf(layout),
+          keymap: keymapOf(layout.map(() => "KC_A")),
+        });
+        if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 3)));
+        return {
+          completed: result.layout.keys.filter((key) => key.x2 !== undefined).length,
+          overlaps: result.issues
+            .filter(({ code }) => code === "keys-overlap")
+            .map(({ message }) => message),
+        };
+      };
+
+      test("leaves every ISO Enter plain, and says only that", () => {
+        expect(imported(board(400))).toEqual({ completed: 0, overlaps: [unchecked] });
+      });
+
+      test("names the Keys found over each other, every pair measured, and leaves ISO Enters plain", () => {
+        expect(imported(board(400, true))).toEqual({
+          completed: 0,
+          overlaps: [
+            `The layout draws Keys over each other: 5998 (matrix 60,98) and 5999 (matrix 60,99), counting from 0 in its order. Each is imported as listed, as the info doesn't say which are fitted. ${unchecked}`,
+          ],
+        });
+      });
+
+      test("completes them all within the budget", () => {
+        expect(imported(board(100))).toEqual({ completed: 100, overlaps: [] });
+      });
+    });
   });
 });
 
@@ -757,6 +1052,7 @@ describe("issues", () => {
   test("a layout too long to spread into one call still comes back as issues", () => {
     const keys = Array.from({ length: 200_000 }, (_, k) => ({ matrix: [k, 0], x: 0, y: k }));
     expect(errors(infoOf(keys), keymapOf(["KC_A"]))).toEqual([
+      ["warning", "keys-overlap", "/info/layouts/LAYOUT/layout"],
       ["error", "keymap-count-mismatch", "/keymap/layers/0"],
     ]);
   });
