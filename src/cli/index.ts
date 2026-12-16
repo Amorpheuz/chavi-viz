@@ -371,6 +371,7 @@ function importCommand(args: string[]): number {
     split: { type: "boolean" },
     "previous-layout": { type: "string" },
     "previous-keymap": { type: "string" },
+    "keep-layout": { type: "string" },
     out: { type: "string" },
   });
   const [format, positionsFile, savedFile, ...rest] = positionals;
@@ -384,8 +385,24 @@ function importCommand(args: string[]): number {
     );
   }
   const from: ImportFormat = importFormats[format];
-  if (from.noOption !== undefined && values.option !== undefined) {
-    throw new UsageError(from.noOption, "chavi import");
+  for (const flag of formatFlags) {
+    const refusal = from.refuses?.[flag];
+    if (refusal !== undefined && values[flag] !== undefined) {
+      throw new UsageError(refusal, "chavi import");
+    }
+  }
+  const keptFile = values["keep-layout"];
+  if (keptFile !== undefined && values["previous-layout"] !== undefined) {
+    throw new UsageError(
+      "--keep-layout takes the place of --previous-layout: the kept Layout is the Layout.",
+      "chavi import",
+    );
+  }
+  if (keptFile !== undefined && values.split === true) {
+    throw new UsageError(
+      "--keep-layout takes no --split: the kept Layout keeps its own Halves.",
+      "chavi import",
+    );
   }
   if (from.loneFile !== undefined && positionsFile !== undefined && savedFile === undefined) {
     const hint = from.loneFile(read(positionsFile));
@@ -407,6 +424,7 @@ function importCommand(args: string[]): number {
     // Left out unless asked for: QMK splits a board its info declares
     // split unless told false, and there is no flag to say that.
     ...(values.split === true ? { split: true } : {}),
+    ...(keptFile === undefined ? {} : { keepLayout: read(keptFile) }),
   };
   const positions = read(positionsFile);
   const saved = read(savedFile);
@@ -416,11 +434,15 @@ function importCommand(args: string[]): number {
     ...(values["previous-layout"] === undefined ? {} : { layout: values["previous-layout"] }),
     ...(values["previous-keymap"] === undefined ? {} : { keymap: values["previous-keymap"] }),
   };
+  // A kept Layout is the Layout, so with --out only the Keymap file is
+  // taken as previous and written; the kept file is never rewritten, even
+  // when it is the folder's Layout file.
+  const kinds = keptFile === undefined ? documentKinds : (["keymap"] as const);
   // With --out, the files a fresh import would write that are already
   // there are the previous import, unless one was named, so running the
   // same command again re-imports in place.
   const alreadyInOut = values.out === undefined ? {} : alreadyThere(values.out, importer());
-  for (const kind of documentKinds) {
+  for (const kind of kinds) {
     const file = alreadyInOut[kind];
     if (previousFiles[kind] === undefined && file !== undefined) previousFiles[kind] = file;
   }
@@ -433,6 +455,7 @@ function importCommand(args: string[]): number {
   const files = {
     [from.positionsPath]: positionsFile,
     "/keymap": savedFile,
+    ...(keptFile === undefined ? {} : { "/keepLayout": keptFile }),
     ...(previousFiles.layout === undefined ? {} : { "/previous/layout": previousFiles.layout }),
     ...(previousFiles.keymap === undefined ? {} : { "/previous/keymap": previousFiles.keymap }),
   };
@@ -456,7 +479,7 @@ function importCommand(args: string[]): number {
   // if the owner has since changed the id inside it.
   const out = values.out;
   const written = { layout, keymap };
-  for (const kind of documentKinds) {
+  for (const kind of kinds) {
     const readBack = previousFiles[kind] === alreadyInOut[kind] ? alreadyInOut[kind] : undefined;
     const file = readBack ?? join(out, `${written[kind].id}.${kind}.json`);
     writeFileSync(file, `${JSON.stringify(written[kind], null, 2)}\n`);
@@ -507,7 +530,19 @@ interface ImportRunOptions {
   /** Left out unless --split is given, so QMK can split a board its info declares split. */
   split?: boolean;
   previous?: Previous;
+  /** The --keep-layout file's document, for the formats that take one. */
+  keepLayout?: unknown;
 }
+
+/** The import options only some formats take. */
+const formatFlags = ["option", "keep-layout"] as const;
+
+/**
+ * The usage error for --keep-layout on VIA or Vial, which take none: QMK
+ * lists nearly every turned Key flat, and a VIA or Vial definition doesn't.
+ */
+const noKeepLayout = (format: string, name: string): string =>
+  `import ${format} takes no --keep-layout: ${name} turns Keys itself, so a re-import keeps your edits with --out or --previous-layout.`;
 
 /** One format chavi import reads: what it takes and how it runs. */
 interface ImportFormat {
@@ -515,8 +550,8 @@ interface ImportFormat {
   name: string;
   /** The usage error when its two files aren't given. */
   filesNeeded: string;
-  /** The usage error for --option, when the format takes none. */
-  noOption?: string;
+  /** The {@link formatFlags} it doesn't take, each with its usage error. */
+  refuses?: Partial<Record<(typeof formatFlags)[number], string>>;
   /** Where its first file's issues point: their path's prefix. */
   positionsPath: string;
   /**
@@ -534,19 +569,21 @@ const importFormats = {
   via: {
     name: "VIA",
     filesNeeded: "import via needs a definition file and a saved keymap, in that order.",
+    refuses: { "keep-layout": noKeepLayout("via", "VIA") },
     positionsPath: "/definition",
     run: (definition, keymap, options) => importVia({ definition, keymap }, options),
   },
   vial: {
     name: "Vial",
     filesNeeded: "import vial needs a vial.json and a saved .vil, in that order.",
+    refuses: { "keep-layout": noKeepLayout("vial", "Vial") },
     positionsPath: "/definition",
     run: (definition, keymap, options) => importVial({ definition, keymap }, options),
   },
   qmk: {
     name: "QMK",
     filesNeeded: "import qmk needs the board's QMK info and a keymap.json, in that order.",
-    noOption: "import qmk takes no --option: the keymap.json names its layout.",
+    refuses: { option: "import qmk takes no --option: the keymap.json names its layout." },
     positionsPath: "/info",
     loneFile: (doc) => {
       const zmk = zmkBinding(doc);
@@ -797,13 +834,25 @@ Options:
                          dropped with its edits, with a key-unmatched warning
                          if it had an id or a Binding other than a
                          transparent one
+  --keep-layout <file>   QMK only: a Layout you've corrected by hand, as
+                         by turning Keys QMK lists flat, to import onto
+                         instead of the one the info gives. It comes out
+                         unchanged but for an upgrade to the newest format
+                         version, its file left alone, and the Keymap
+                         names it and gives its Bindings in its Key order.
+                         Its Keys must be the layout's, in its LAYOUT
+                         order, so change only their positions. An earlier
+                         Keymap's edits are kept Key by Key in that order.
+                         Not with --previous-layout or --split
   --out <dir>            Write <layout-id>.layout.json and
                          <keymap-id>.keymap.json into the folder instead.
                          Files already there with those names are the
                          earlier import, unless --previous-layout or
                          --previous-keymap names one, and are written back
                          in place, so running the same command again
-                         re-imports without losing your edits
+                         re-imports without losing your edits. With
+                         --keep-layout, only the Keymap file is read and
+                         written
 ${reportingHelp}
 
 ${exitStatus}`,

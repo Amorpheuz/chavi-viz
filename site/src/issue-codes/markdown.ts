@@ -17,7 +17,7 @@ export const sections: { group: Group; title: string; intro: string }[] = [
     group: "join",
     title: "Layout and Keymap join errors",
     intro:
-      "Each document is valid alone, but the two do not go together. `check` and `render` raise these. Their paths point into the Keymap, except `wrong-kind`, which points into the document of the wrong kind.",
+      "Each document is valid alone, but the two do not go together. `check` and `render` raise these, and `importQmk` raises `wrong-kind` for a `keepLayout` that is a Keymap. Their paths point into the Keymap, except `wrong-kind`, which points into the document of the wrong kind.",
   },
   {
     group: "warning",

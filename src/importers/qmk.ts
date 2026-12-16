@@ -46,6 +46,25 @@ export interface QmkOptions extends ImporterOptions {
    * piece with a `split-ignored` warning. `false` keeps any board one piece.
    */
   split?: boolean;
+  /**
+   * A Layout to keep in place of the one the info gives, in any format
+   * version, as an owner keeps one whose Keys they turned or moved by hand,
+   * since QMK lists nearly every turned Key flat. It is upgraded to the
+   * newest version and is otherwise the result's Layout unchanged: its id,
+   * Keys, positions, Halves and Lines. The Keymap is imported fresh, names
+   * its id, and gives its k-th Key the keymap's k-th keycode, as a QMK
+   * import lists its Keys in the layout's `LAYOUT` order. So it must list
+   * the layout's Keys in that order: a different Key count is a
+   * `kept-layout-count-mismatch` error, and Keys whose `x`, `y`, size and
+   * turn match this layout's but out of order, as in a VIA import, are a
+   * `key-order-changed` error. Where fewer than half its Keys match one of
+   * this layout's, the order can't be checked, with a
+   * `kept-layout-unchecked` warning. `previous.keymap`'s edits carry over
+   * Key by Key in that order, so an edit on a turned Key is kept. With it,
+   * `previous.layout`, `split` and `id.layout` are ignored; `id.keymap`
+   * still names the Keymap. Its issues have paths starting `/keepLayout`.
+   */
+  keepLayout?: unknown;
 }
 
 /**
@@ -56,12 +75,14 @@ export interface QmkOptions extends ImporterOptions {
  * `layer-0`, `layer-1`, …. With `previous`, its Layout must list the Keys
  * it shares with this one by shape in this layout's order, as an earlier
  * QMK import does and a VIA import often doesn't; otherwise the import
- * stops with `key-order-changed`. It never throws; see {@link ImportResult}.
+ * stops with `key-order-changed`. With `keepLayout`, the result's Layout
+ * is that one, checked against this layout's in the same way; see
+ * {@link QmkOptions.keepLayout}. It never throws; see {@link ImportResult}.
  */
 export function importQmk(input: QmkInput, options: QmkOptions = {}): ImportResult {
   // Callers in plain JavaScript can pass anything, and an import never
   // throws, so options that aren't objects are none.
-  const { id, labels, split, previous } = isFields(options) ? options : {};
+  const { id, labels, split, previous, keepLayout } = isFields(options) ? options : {};
   const issues = new Issues();
   const board = readQmk(input, issues);
   return importBoard(board, issues.list, {
@@ -71,6 +92,7 @@ export function importQmk(input: QmkInput, options: QmkOptions = {}): ImportResu
     split: typeof split === "boolean" ? split : undefined,
     previous: isFields(previous) ? previous : undefined,
     checkOrder: true,
+    keepLayout,
   });
 }
 
