@@ -379,12 +379,16 @@ function readCall(code: string): { fn: string; args: string[] } | undefined {
 
 /**
  * A modified key such as `LCTL(LSFT(KC_A))`, as its modifiers and the key
- * joined by `+`, or undefined when either can't be read.
+ * joined by `+`, or undefined when either can't be read. QMK has 8
+ * modifiers, so a key wrapped more than 8 deep isn't read, and no nesting
+ * takes long to read.
  */
 function modified(code: string, lookup: Lookup): KeyLabel | undefined {
   let mask = 0;
   let inner = code;
+  let depth = 0;
   for (let call = readCall(inner); call !== undefined; call = readCall(inner)) {
+    if (++depth > maxModifierDepth) return undefined;
     const bits = modifierKeys[call.fn];
     if (bits === undefined || call.args.length !== 1) return undefined;
     mask |= bits;
@@ -400,6 +404,9 @@ function joined(labels: readonly KeyLabel[]): KeyLabel {
   if (labels.every(({ name }) => name === undefined)) return { label };
   return { label, name: labels.map(({ label, name }) => name ?? label).join("+") };
 }
+
+/** How many modifier wrappers deep a key is read, one per modifier; one deeper shows as written. */
+const maxModifierDepth = 8;
 
 /** How many `ANY(` wrappers deep a code is read; one deeper shows as written. */
 const maxAnyDepth = 8;

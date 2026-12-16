@@ -117,6 +117,21 @@ describe("modified keys read as their modifiers and the key", () => {
     expect(one(code)).toEqual({ binding: { tap, code }, issues: [] });
   });
 
+  test("up to 8 deep; deeper shows as written, and is read quickly however deep", () => {
+    const nest = (depth: number) => "LCTL(".repeat(depth) + "KC_A" + ")".repeat(depth);
+    expect(one(nest(8))).toEqual({ binding: { tap: "Ctrl+A", code: nest(8) }, issues: [] });
+    expect(one(nest(9))).toEqual({
+      binding: { tap: nest(9), code: nest(9) },
+      issues: [["warning", "unknown-keycode", "/keymap/layers/1/0"]],
+    });
+
+    // About 1 MB: read in a time that grows with its length, not its square.
+    const started = performance.now();
+    const { issues } = one(nest(200_000));
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(issues).toEqual([["warning", "unknown-keycode", "/keymap/layers/1/0"]]);
+  });
+
   test("a symbol keeps its spoken name, with the modifiers", () => {
     expect(one("LGUI(KC_UP)").binding).toEqual({
       tap: "GUI+↑",
