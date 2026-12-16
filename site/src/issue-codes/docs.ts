@@ -4,7 +4,14 @@ import type { IssueCode } from "../../../src/issues.ts";
 export type Group = "format" | "join" | "warning" | "importer";
 
 /** A call that reports issues, as the page names it. */
-export type Call = "validate" | "check" | "render" | "importVia" | "importVial" | "merge";
+export type Call =
+  | "validate"
+  | "check"
+  | "render"
+  | "importVia"
+  | "importVial"
+  | "importQmk"
+  | "merge";
 
 export interface IssueDoc {
   group: Group;
@@ -19,7 +26,7 @@ export const issueDocs = {
   "missing-field": {
     group: "format",
     severity: ["error"],
-    reportedBy: ["validate", "render", "importVia", "importVial"],
+    reportedBy: ["validate", "render", "importVia", "importVial", "importQmk"],
     meaning:
       "A required field is absent. A Key needs `x` and `y`; a rotated Key needs `rx` and `ry`; a Keymap needs `layout` and `layers`. A Layout with Keys on Halves needs `half` on every Key, and a Half with some Lines needs `line` on every Key of it.",
     fix: "Add the field at the path the issue gives.",
@@ -27,7 +34,7 @@ export const issueDocs = {
   "invalid-type": {
     group: "format",
     severity: ["error"],
-    reportedBy: ["validate", "render", "importVia", "importVial"],
+    reportedBy: ["validate", "render", "importVia", "importVial", "importQmk"],
     meaning:
       "A field holds the wrong kind of value, such as a string where a number goes, or a Binding that is neither a Label nor an object.",
     fix: "Write the field as the Format reference describes it. The message names the type it expects.",
@@ -35,7 +42,7 @@ export const issueDocs = {
   "invalid-value": {
     group: "format",
     severity: ["error"],
-    reportedBy: ["validate", "render", "importVia", "importVial"],
+    reportedBy: ["validate", "render", "importVia", "importVial", "importQmk"],
     meaning:
       "A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number, 0 or more.",
     fix: "Change the value to one the field allows. The message says which.",
@@ -58,7 +65,7 @@ export const issueDocs = {
   "unsupported-version": {
     group: "format",
     severity: ["error"],
-    reportedBy: ["validate", "render", "importVia", "importVial"],
+    reportedBy: ["validate", "render", "importVia", "importVial", "importQmk"],
     meaning:
       "The document's `version` is newer than this package reads. Checking stops there, because the rest of the document may mean something else.",
     fix: "Update `chavi-viz`.",
@@ -74,7 +81,7 @@ export const issueDocs = {
   "empty-list": {
     group: "format",
     severity: ["error"],
-    reportedBy: ["validate", "render", "importVia", "importVial"],
+    reportedBy: ["validate", "render", "importVia", "importVial", "importQmk"],
     meaning:
       "A list that needs at least one item is empty: a Layout with no `keys`, a Keymap with no `layers`, or a saved keymap with no Layers.",
     fix: "Add the missing items.",
@@ -245,7 +252,7 @@ export const issueDocs = {
   "split-rows-overlap": {
     group: "importer",
     severity: ["error"],
-    reportedBy: ["importVia", "importVial"],
+    reportedBy: ["importVia", "importVial", "importQmk"],
     meaning:
       "You asked for `split`, but the first half of the matrix's rows and the rest do not part the board into a left and a right Half: a Key wired to the left rows reaches right of one wired to the right rows, or all Keys sit on one side, as they always do when the matrix has one row. The import stops.",
     fix: "Import without `split` and set each Key's `half` in the Layout, or check the definition's matrix rows.",
@@ -253,7 +260,7 @@ export const issueDocs = {
   "unknown-keycode": {
     group: "importer",
     severity: ["warning"],
-    reportedBy: ["importVia", "importVial"],
+    reportedBy: ["importVia", "importVial", "importQmk"],
     meaning:
       "A keycode is one chavi-viz cannot name: a name it does not list, a VIA hex value, a custom keycode the definition does not name, a Layer number past the saved keymap's last Layer, or a tap dance the saved keymap does not define. The Key shows the code as written.",
     fix: "Nothing to fix if the code is what you want shown. To show a name, pass it as a Label, with `labels`. If it names a Layer or custom keycode that does not exist, check that the saved keymap and the definition belong together.",
@@ -261,7 +268,7 @@ export const issueDocs = {
   "layer-mod-dropped": {
     group: "importer",
     severity: ["warning"],
-    reportedBy: ["importVia", "importVial"],
+    reportedBy: ["importVia", "importVial", "importQmk"],
     meaning:
       "An `LM(layer, mod)` key holds a Layer with a modifier on. The Key shows the Layer, not the modifier.",
     fix: "Nothing to fix. The modifier is not shown. Add a Label by hand if you want it.",
@@ -269,7 +276,7 @@ export const issueDocs = {
   "default-layer-unsupported": {
     group: "importer",
     severity: ["warning"],
-    reportedBy: ["importVia", "importVial"],
+    reportedBy: ["importVia", "importVial", "importQmk"],
     meaning:
       "A `DF(n)` key sets the default Layer, which chavi-viz cannot show. The Key reads `DF n`.",
     fix: "Nothing to fix. Name the Key by hand if you want something clearer.",
@@ -307,7 +314,7 @@ export const issueDocs = {
   "binding-replaced": {
     group: "importer",
     severity: ["warning"],
-    reportedBy: ["importVia", "importVial", "merge"],
+    reportedBy: ["importVia", "importVial", "importQmk", "merge"],
     meaning:
       "A re-import with `previous` found a Binding whose firmware code changed since you edited it, or one you wrote without a `code`. The fresh Binding replaces the edited one.",
     fix: "Check the Binding at the path and re-apply your edit if you still want it. Give edited Bindings a `code` so a re-import can tell a change in the firmware from your edit.",
@@ -315,7 +322,7 @@ export const issueDocs = {
   "lines-guessed": {
     group: "importer",
     severity: ["warning"],
-    reportedBy: ["importVia", "importVial", "merge"],
+    reportedBy: ["importVia", "importVial", "importQmk", "merge"],
     meaning:
       "A re-import with `previous` found a Key that is new since the last import, in a Half you had numbered. Its `line` is a guess: the Line of the Keys geometry reads it beside.",
     fix: "Check the `line` at the path, and correct it if the guess is wrong.",
@@ -323,7 +330,7 @@ export const issueDocs = {
   "key-unmatched": {
     group: "importer",
     severity: ["warning"],
-    reportedBy: ["importVia", "importVial", "merge"],
+    reportedBy: ["importVia", "importVial", "importQmk", "merge"],
     meaning:
       "A re-import with `previous` found a Key of the previous Layout that no fresh Key matches, in any Half, by its `x`, `y`, size and turn, and it had an id or a Binding other than a transparent one. A layout option that takes a Key away does this, and so does a Key that moved or changed size. The Key is dropped, with its id and its Bindings. The path points into the previous Layout, and the message says where the Key was, since `--out` writes over that file.",
     fix: "If a fresh Key replaced it, as two Keys one key unit wide replace one two units wide, give that Key the id and edits you want. A Key you moved by hand goes back where the firmware has it: move it again.",

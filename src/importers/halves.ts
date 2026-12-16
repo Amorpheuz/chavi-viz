@@ -14,12 +14,14 @@ const slack = 1e-6;
  * left from right: both hold Keys, and every Key's outline on the left rows,
  * once turned, lies wholly left of every one on the right rows; outlines may
  * touch. Otherwise the Keys come back without Halves, and a
- * `split-rows-overlap` error points at the matrix's rows when one side holds
- * no Keys, or at the Key on the left rows that reaches furthest right.
+ * `split-rows-overlap` error points at `rowsPath`, the matrix's row count
+ * in the input, when one side holds no Keys, or at the Key on the left rows
+ * that reaches furthest right.
  */
 export function splitHalves(
   keys: readonly BuiltKey[],
   matrix: Matrix,
+  rowsPath: string,
 ): { keys: BuiltKey[]; issues: Issue[] } {
   const issues = new Issues();
   const onLeft = (key: BuiltKey) => key.row < matrix.rows / 2;
@@ -32,7 +34,7 @@ export function splitHalves(
     // With fewer than two rows there is no second half of them to name.
     issues.error(
       "split-rows-overlap",
-      "/definition/matrix/rows",
+      rowsPath,
       matrix.rows < 2
         ? `The matrix has ${count(matrix.rows, "row")}, so its rows can't part the board into a left and a right Half.`
         : `Every Key is wired to ${left.length === 0 ? "the second" : "the first"} of ${sides}, so they don't part the board into a left and a right Half.`,

@@ -36,7 +36,7 @@ export interface PlacementRule {
 export interface BuiltKey extends KleGeometry {
   row: number;
   col: number;
-  /** A JSON Pointer to the Key's string in the input. */
+  /** A JSON Pointer to where the input lists the Key: its KLE string, or its object in a QMK layout. */
   path: string;
   /** The Half the Key sits on, once the Halves stage has split the board. */
   half?: Half;

@@ -67,7 +67,6 @@ export function importVia(input: ViaInput, options: ViaOptions = {}): ImportResu
     issues,
   );
   return importBoard(board, issues.list, {
-    placement: viaPlacement,
     keycodes,
     ids: isFields(id) ? id : undefined,
     labels: isFields(labels) ? (labels as Labels) : undefined,
@@ -110,7 +109,9 @@ function readVia(
     rows: definition.rows,
     rowsPath: "/definition/layouts/keymap",
     matrix: definition.matrix,
+    matrixRowsPath: "/definition/matrix/rows",
     choices: chosen.choices,
+    placement: viaPlacement,
     layers,
     custom: customKeycodes(definition.fields.customKeycodes),
   };

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "keyboard": "pair",
+  "keymap": "default",
+  "layout": "LAYOUT",
+  "layers": [
+    ["KC_A", "MO(1)"],
+    ["KC_B", "KC_TRNS"]
+  ]
+}
