@@ -135,14 +135,13 @@ function readQmk(input: QmkInput, issues: Issues): PlacedBoard | undefined {
   if (layers === undefined) return undefined;
   const splitDeclared = isFields(info.split) && info.split.enabled === true;
   const { rows, rowsPath } = readRows(info, at, splitDeclared);
-  const declared = declaredKeycodes(keymap.fields.keycodes);
   return {
     name,
     keys,
     matrix: { rows },
     matrixRowsPath: rowsPath,
     layers,
-    declared,
+    declaredKeycodes: declaredKeycodes(keymap.fields.keycodes),
     splitDeclared,
     lines: layoutOrderLines,
   };
