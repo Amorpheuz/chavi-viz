@@ -33,7 +33,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 
 ## Format errors
 
-`validate` raises these when one document is not a valid Layout or Keymap. `render` raises them too, and throws. The Importers raise the same codes for the files they read and for the `previous` documents they are given; there, the path starts `/definition`, `/keymap` or `/previous/layout`.
+`validate` raises these when one document is not a valid Layout or Keymap. `render` raises them too, and throws. The Importers raise the same codes for the files they read and for the `previous` and `keepLayout` documents they are given; there, the path starts `/definition`, `/info`, `/keymap`, `/previous/layout`, `/previous/keymap` or `/keepLayout`.
 
 ### `missing-field`
 
@@ -229,7 +229,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 
 ## Importer issues
 
-`importVia`, `importVial` and `importQmk` raise these while they read a firmware's files. A path that starts `/definition`, `/info` or `/keymap` points into an input file. A path that starts `/layers` or `/keys` points into a document the Importer wrote, and the issue has a `document` field. An error means no documents come back; a warning means they do.
+`importVia`, `importVial` and `importQmk` raise these while they read a firmware's files. A path that starts `/definition`, `/info` or `/keymap` points into an input file, and one that starts `/previous/layout` or `/keepLayout` into a Layout the Importer was given. A path that starts `/layers` or `/keys` points into a document the Importer wrote, and the issue has a `document` field. An error means no documents come back; a warning means they do.
 
 ### `invalid-kle-row`
 
@@ -324,7 +324,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 - **Severity:** warning.
 - **Reported by:** `importQmk`.
 - **Meaning:** The QMK layout lists Keys drawn over each other: two unturned Keys share more than 0.1 square units, as QMK lists them and before an ISO Enter gets its second rectangle. A layout often lists the Keys of options a board can't fit together, such as a 2u Backspace and the two Keys that can take its place. Every Key is imported as listed, since the info does not say which are fitted, and the message names each one by its place in the layout and its matrix position. A Key turned without a point to turn about is drawn unturned, so it counts. On a layout too large to measure every pair of Keys, thousands of them, or to check every ISO Enter's space once they are measured, the message says which, and every ISO Enter is left as QMK lists it, with or without Keys found over each other.
-- **To fix:** Nothing to fix if the board is drawn as you want. Otherwise delete the Keys the board doesn't have from the Layout, with their Bindings from the Keymap, or move them where they belong.
+- **To fix:** Nothing to fix if the board is drawn as you want. Otherwise delete the Keys the board doesn't have from the Layout, with their Bindings from the Keymap, or move them where they belong. A Layout kept with `keepLayout` must list every Key of the layout, so delete Keys only from a Layout you won't keep.
 - **Example:** a layout of two Keys drawn half over each other, at `/info/layouts/LAYOUT/layout`.
 
 ### `unknown-keycode`
@@ -411,7 +411,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 
 - **Severity:** error.
 - **Reported by:** `importQmk`.
-- **Meaning:** A QMK import found that a Layout it was given lists the board's Keys in another order than the QMK layout: the previous Layout of a re-import with `previous`, or a Layout kept with `keepLayout`. Keys are matched by `x`, `y`, size and turn across the whole board, whatever their Half, and taking that Layout's Keys in their order, one matches a fresh Key listed before the one matched just ahead of it. A Layout imported from VIA or Vial often does this. In a re-import, VIA and QMK give many boards the same id, so `--out` takes the earlier VIA import as the previous one, and carried over by shape, its ids and edits could land on the wrong Keys. A kept Layout gives its k-th Key the keymap's k-th keycode, so there the keycodes would land on the wrong Keys. Either way the import stops and nothing is written. The path points at the first Key out of order, under `/previous/layout` or `/keepLayout`. Keys that match nothing, as a layout option adds or takes away or as a Key whose position was corrected, don't count, so a re-import from QMK over the same QMK layout goes through, and so does a QMK import kept with its turned Keys corrected. A previous Keymap given without its Layout can't be checked.
+- **Meaning:** A QMK import found that a Layout it was given lists the board's Keys in another order than the QMK layout: the previous Layout of a re-import with `previous`, or a Layout kept with `keepLayout`. Keys are matched by `x`, `y`, size and turn across the whole board, whatever their Half. For a previous Layout, taking its Keys in their order, one matches a fresh Key listed before the one matched just ahead of it. For a kept Layout, one matches a fresh Key at another place in the list, as when the Layout is shifted by a place. A Layout imported from VIA or Vial often does this. In a re-import, VIA and QMK give many boards the same id, so `--out` takes the earlier VIA import as the previous one, and carried over by shape, its ids and edits could land on the wrong Keys. A kept Layout gives its k-th Key the keymap's k-th keycode, so there the keycodes would land on the wrong Keys. Either way the import stops and nothing is written. The path points at the first Key out of order, under `/previous/layout` or `/keepLayout`. Keys that match nothing, as a layout option adds or takes away or as a Key whose position was corrected, don't count, so a re-import from QMK over the same QMK layout goes through, and so does a QMK import kept with its turned Keys corrected. A Key moved exactly onto another Key's QMK position is taken for one out of order. A previous Keymap given without its Layout can't be checked.
 - **To fix:** In a re-import, import into an empty folder, or under another `id`, and move your edits across by hand. If the previous Layout did come from QMK, under another of the board's layouts, the same applies. For a kept Layout, keep one imported from QMK with the layout the keymap names, and change only its Keys' positions.
 - **Example:** a re-import over an earlier Layout that lists the Keys in another order, as VIA can, at `/previous/layout/keys/1`.
 

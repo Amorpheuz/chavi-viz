@@ -1,6 +1,6 @@
 ---
 title: Playground
-description: Add a keyboard's Layout and Keymap, from VIA, Vial or chavi-viz, and see the board, its issues and the JSON. Nothing leaves your browser.
+description: Add a keyboard's Layout and Keymap, from VIA, Vial, QMK or chavi-viz, and see the board, its issues and the JSON. Nothing leaves your browser.
 tableOfContents: false
 ---
 
@@ -8,10 +8,14 @@ import Playground from "../../components/Playground.astro";
 
 Add a keyboard's Layout and Keymap, and the playground draws the board, lists
 any issues with their codes, and gives you both files as JSON to copy or
-download. It takes the files VIA and Vial save as well as chavi-viz's own:
+download. It takes the files VIA and Vial save, QMK's, and chavi-viz's own:
 
 - **VIA**: the board's VIA definition, and a keymap saved from VIA (a `.layout.json`).
 - **Vial**: the board's `vial.json`, and a keymap saved from Vial (a `.vil`).
+- **QMK**: the board's QMK info, and a `keymap.json`, such as one QMK
+  Configurator downloads. [Importers](/reference/importers/#where-the-files-come-from)
+  says where to get the info. A ZMK editor's `keymap.json` looks like QMK's;
+  the playground says so, and doesn't import it.
 - **chavi-viz**: a Layout and a Keymap, or both in one object as
   [`chavi import`](/reference/cli/) prints them.
 
@@ -27,4 +31,9 @@ there is no link to share: close the page and it is gone.
 VIA doesn't save which layout options are fitted, so a Layout imported from
 VIA takes each option's first choice; one imported from Vial keeps the choices
 its keymap saved. The
-[Importers](/reference/importers/) and the CLI can choose others.
+[Importers](/reference/importers/) and the CLI can choose others. A QMK keymap
+names its layout, so there are no options to choose.
+
+The "Split into left and right Halves" box splits a board by matrix row. A QMK
+board whose info declares it split is split with the box unticked, as
+[`chavi import`](/reference/cli/#import) does.

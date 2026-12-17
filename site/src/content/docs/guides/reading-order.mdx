@@ -94,7 +94,7 @@ npx chavi-viz lines --number right board.layout.json > numbered.json
 
 The first command prints each Line: its Half, where it comes from (`geometry`, or `line N`), and its Keys by `id`, or by `#` and their place in `keys`, counting from 0, when a Key has none. A Key marked `?` is one `reading-order-unsure` names. The second prints the whole Layout, which you correct and save. `--number` takes `left`, `right` or `whole` (a one-piece Layout). To number both Halves, run it again on the result.
 
-The playground does the same. In its "Reading order" view, each Half that geometry reads has a button that numbers it, as `--number` does, and writes the numbered Layout into the box it came from, ready to correct there. A board imported from VIA or Vial is replaced by chavi documents: the numbered Layout in the Layout box and the Keymap that goes with it in the Keymap box, whichever box each file was in.
+The playground does the same. In its "Reading order" view, each Half that geometry reads has a button that numbers it, as `--number` does, and writes the numbered Layout into the box it came from, ready to correct there. A board imported from VIA, Vial or QMK is replaced by chavi documents: the numbered Layout in the Layout box and the Keymap that goes with it in the Keymap box, whichever box each file was in.
 
 ## Example: the Dilemma Max
 
@@ -191,11 +191,13 @@ Number the right Half the same way, or leave it to geometry. The two Halves are 
 
 Some firmware definitions say which matrix row each Key is wired to. An Importer uses that for a Half only when the rows check out as the Half's shape: each row is a run of Keys, no row is a single Key, no row holds Keys one above another, and rows that overlap in width stand at least half a unit apart. Staggered columns are allowed when another row shares the stagger. When the rows check out, the Importer writes `line` for every Key of that Half, numbering the rows by their height from the top, not by matrix row. A tall Key takes the Line of the row nearest it. A Half whose rows don't check out is left to geometry, every Key or none, and gets `reading-order-unsure` if it is a close call, as the Dilemma Max does above.
 
+A QMK board's Lines come from its `LAYOUT` order instead: the order its info lists the Keys in, usually row by row. Each Half, or a one-piece board as a whole, takes its Lines from that order where the order passes a check, and is left to geometry otherwise. Matrix rows are not tried in its place. The Redox's left Half passes, for example, and its right Half is read by geometry. [Lines from `LAYOUT` order](/reference/importers/#lines-from-layout-order) gives the check.
+
 See [Importers](/reference/importers/) for the Importers and their options.
 
 ### Re-importing keeps your Lines
 
-Run the Importer again over its own output, with `--previous-layout` on the command line or `previous` in the API, and the Lines you wrote stay. Each new Key is matched to a Key of the previous Layout in the same Half with the same `x`, `y`, size and turn, wherever it sits in the order, and takes that Key's Line. The same function is available as `merge` in `chavi-viz/importers/shared` for documents you already imported.
+Run the Importer again over its own output, with `--previous-layout` on the command line or `previous` in the API, and the Lines you wrote stay. Each new Key is matched to a Key of the previous Layout in the same Half with the same `x`, `y`, size and turn, wherever it sits in the order, and takes that Key's Line. The same function is available as `merge` in `chavi-viz/importers/shared` for documents you already imported. A QMK Layout kept with `--keep-layout`, or `keepLayout` in the API, comes back as you wrote it, Lines and all. See [Keeping a corrected Layout](/reference/importers/#keeping-a-corrected-layout).
 
 - A Half the previous Layout gave no Lines to takes the fresh import's Lines. Your numbering always wins over the Importer's.
 - A Key that has no match, in a Half where other Keys did, is new since the previous import. It takes the Line most common among the Keys read beside it (the smaller number on a tie). In a row of its own, it takes the nearest row's Line. It gets a [`lines-guessed`](/reference/issue-codes/#lines-guessed) warning at its `line`, and you should check it.

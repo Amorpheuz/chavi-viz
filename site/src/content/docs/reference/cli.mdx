@@ -3,7 +3,7 @@ title: CLI
 description: Validate, render, migrate, number Lines and import from the command line.
 ---
 
-`chavi` validates, renders and migrates Layouts and Keymaps, numbers a Half's Lines, and imports VIA and Vial boards. It uses Node's built-in modules only.
+`chavi` validates, renders and migrates Layouts and Keymaps, numbers a Half's Lines, and imports VIA, Vial and QMK boards. It uses Node's built-in modules only.
 
 ## Install
 
@@ -32,6 +32,7 @@ The package installs one command, `chavi`. `npx chavi-viz` runs it, using your p
 | [`chavi lines <layout>`](#lines)                       | Shows how each Half reads, or writes the Layout with Lines set. |
 | [`chavi import via <definition> <saved>`](#import)     | Imports a VIA board as a Layout and a Keymap.                   |
 | [`chavi import vial <vial.json> <saved.vil>`](#import) | Imports a Vial board as a Layout and a Keymap.                  |
+| [`chavi import qmk <info> <keymap>`](#import)          | Imports a QMK board as a Layout and a Keymap.                   |
 
 `chavi --help`, `chavi help` and `chavi <command> --help` print usage to stdout and exit 0. Running `chavi` alone prints usage to stderr and exits 2.
 
@@ -284,14 +285,16 @@ chavi: twin.layout.json is split, so --number takes left or right, not whole. Ru
 ```sh
 chavi import via [options] <definition> <saved>
 chavi import vial [options] <vial.json> <saved.vil>
+chavi import qmk [options] <info> <keymap>
 ```
 
 Imports a board as a Layout and a Keymap. The arguments, in order:
 
-| Format | First file                                  | Second file                                                                              |
-| ------ | ------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `via`  | The board's VIA definition, a `.json` file. | The keymap saved from VIA's Save + Load pane, which VIA calls a layout (`.layout.json`). |
-| `vial` | The board's `vial.json`.                    | The keymap saved from Vial's File menu, which Vial calls a layout (`.vil`).              |
+| Format | First file                                                                                                                                                    | Second file                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `via`  | The board's VIA definition, a `.json` file.                                                                                                                   | The keymap saved from VIA's Save + Load pane, which VIA calls a layout (`.layout.json`). |
+| `vial` | The board's `vial.json`.                                                                                                                                      | The keymap saved from Vial's File menu, which Vial calls a layout (`.vil`).              |
+| `qmk`  | The board's QMK info, as QMK publishes it at `https://keyboards.qmk.fm/v1/keyboards/<keyboard>/info.json`, or as `qmk info -kb <keyboard> -f json` prints it. | A `keymap.json`, as QMK Configurator downloads it or `qmk c2json` writes it.             |
 
 A Vial board's `vial.json` is built into its firmware. The repository's [`scripts/extract-vial-definition.py`](https://github.com/Amorpheuz/chavi-viz/tree/main/scripts) recovers it from a firmware file. See [Importers](/reference/importers/) for what each format imports and drops.
 
@@ -323,19 +326,44 @@ chavi import via pair.definition.json pair.saved.layout.json
 }
 ```
 
-(Shortened. `chavi` indents every level.) `chavi import vial pair.definition.json pair.vil` gives the same Layout and Keymap for this board.
+(Shortened. `chavi` indents every level.) `chavi import vial pair.definition.json pair.vil` gives the same Layout and Keymap for this board, and so does `chavi import qmk pair.info.json pair.qmk.keymap.json`.
+
+### QMK's two files
+
+`<keyboard>` in the link is the board's name as the keymap's `keyboard` gives it, such as `lily58/rev1`. chavi fetches nothing. Given only a keymap that names its board, `import qmk` exits 2 and says where to get the info. Here `lily58.keymap.json` is a keymap for the Lily58, and `lily58-rev1.json`, used below, is QMK's published file for it:
+
+```sh
+chavi import qmk lily58.keymap.json
+```
+
+```text
+chavi: import qmk needs the board's QMK info before its keymap.json. With QMK set up, print it with
+  qmk info -kb lily58/rev1 -f json > info.json
+or download QMK's file for the board:
+  https://keyboards.qmk.fm/v1/keyboards/lily58/rev1/info.json
+The link needs the board's current name, while qmk info follows old names too.
+```
+
+It prints this only for a `keyboard` made of the characters QMK allows in a board's name: lower-case letters, digits, `_` and `/`, starting with a letter or digit. Otherwise, or given only the info, it prints the usual usage error. A ZMK editor's `keymap.json` looks like QMK's, so one given alone is named for what it is, and exits 2:
+
+```text
+chavi: import qmk takes a QMK keymap.json, and this one is ZMK's: "&kp A" is a ZMK binding. chavi-viz imports QMK keymaps, not ZMK ones.
+```
+
+Given with an info, the same file is an [`invalid-value`](/reference/issue-codes/#invalid-value) error at its first ZMK binding. A `keymap.json` with comments or trailing commas, which QMK allows, isn't JSON, so `chavi` exits 2 on it; take them out first. See [Importers](/reference/importers/#importqmk) for how a QMK board is read and what it loses.
 
 ### Options
 
-| Option                     | Effect                                                                                                                                                |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--option <name[=choice]>` | Fits a layout option by the definition's label. Repeat it for each option. See below.                                                                 |
-| `--labels <file>`          | A JSON file of your own Labels by keycode, read before chavi-viz's.                                                                                   |
-| `--split`                  | Splits the board into Halves by matrix row: the first half of the rows is the left Half. It fails when those rows do not sit wholly left of the rest. |
-| `--previous-layout <file>` | An earlier import of the Layout that you have edited since.                                                                                           |
-| `--previous-keymap <file>` | An earlier import of the Keymap that you have edited since.                                                                                           |
-| `--out <dir>`              | Writes `<layout-id>.layout.json` and `<keymap-id>.keymap.json` into the folder instead of stdout. The folder is created if it is missing.             |
-| `--json`, `--strict`       | See [shared options](#shared-options).                                                                                                                |
+| Option                     | Effect                                                                                                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--option <name[=choice]>` | Fits a layout option by the definition's label. Repeat it for each option. See below. VIA and Vial only: `import qmk` refuses it, since the keymap names its layout.                                                |
+| `--labels <file>`          | A JSON file of your own Labels by keycode, read before chavi-viz's.                                                                                                                                                 |
+| `--split`                  | Splits the board into Halves by matrix row: the first half of the rows is the left Half. It fails when those rows do not sit wholly left of the rest. A QMK board whose info declares it split is split without it. |
+| `--previous-layout <file>` | An earlier import of the Layout that you have edited since.                                                                                                                                                         |
+| `--previous-keymap <file>` | An earlier import of the Keymap that you have edited since.                                                                                                                                                         |
+| `--keep-layout <file>`     | QMK only: a Layout you corrected by hand, to keep in place of the one the info gives. Not with `--previous-layout` or `--split`. See [Keep a corrected Layout](#keep-a-corrected-layout).                           |
+| `--out <dir>`              | Writes `<layout-id>.layout.json` and `<keymap-id>.keymap.json` into the folder instead of stdout. The folder is created if it is missing. With `--keep-layout`, only the Keymap file is written.                    |
+| `--json`, `--strict`       | See [shared options](#shared-options).                                                                                                                                                                              |
 
 **`--option`.** A toggle is `--option "ISO Enter"`, or `name=true` / `name=false` (also `yes`/`no`, `on`/`off`, `1`/`0`; an empty value is false). A list takes a choice: `--option "Bottom Row=6.25U"`. VIA does not save which options are fitted, so any you leave out take their first choice, with a [`layout-options-defaulted`](/reference/issue-codes/#layout-options-defaulted) warning. Vial does save them, so any you leave out keep the choice in the `.vil`.
 
@@ -368,6 +396,8 @@ pair.definition.json#/matrix/rows  error  split-rows-overlap  The matrix has 1 r
 ```
 
 See [`split-rows-overlap`](/reference/issue-codes/#split-rows-overlap).
+
+A QMK board whose info declares it split, in `split.enabled`, is split without `--split`, as its firmware says where its Halves are. If its matrix rows don't part it, it is imported as one piece with a [`split-ignored`](/reference/issue-codes/#split-ignored) warning instead; with `--split`, that is the `split-rows-overlap` error. There is no flag to keep such a board in one piece.
 
 ### Re-import in place
 
@@ -405,7 +435,37 @@ pair.layout.json
 
 No `my-pair.layout.json` appears. The files are rewritten in place, and they keep the ids and Layer name you gave them. To keep the earlier import somewhere else, name it with the `--previous-*` options and write to a new folder.
 
-Issues from an import name the file they point into (the definition, the saved keymap, or a `previous` file), or the document written, `layout` or `keymap`.
+Issues from an import name the file they point into (the definition or info, the saved keymap, a `previous` file or the kept Layout), or the document written, `layout` or `keymap`.
+
+### Keep a corrected Layout
+
+QMK lists nearly every turned Key flat, so you may turn a board's Keys by hand in its imported Layout. A plain re-import takes every Key's position from QMK again. Import the Lily58 into `board`, turn its two tall thumb Keys in `board/lily58.layout.json`, then run the same command again:
+
+```sh
+chavi import qmk --out board lily58-rev1.json lily58.keymap.json
+```
+
+```text
+board/lily58.layout.json#/keys/53  warning  key-unmatched  Key 53 of the previous Layout (at x 6, y 4.25, 1 key unit wide and 1.5 tall, turned 30°) matches no Key of the fresh import with the same x, y, size and turn, so it is dropped, with its Binding on Layer layer-0. Move your edits to the fresh Key that replaced it, if one did.
+```
+
+(One of four warnings.) The Key comes back flat, without its id or edits. To keep your Layout, name it with `--keep-layout` each time you import a new keymap:
+
+```sh
+chavi import qmk --out board --keep-layout board/lily58.layout.json lily58-rev1.json lily58.keymap.json
+```
+
+This prints nothing and exits 0. The Layout comes out as you wrote it, upgraded to the newest format version, and its file is left alone, even when it is in the `--out` folder. Only the Keymap is imported and written: the folder's Keymap file is the previous one, and its edits carry over Key by Key, an edit on a turned Key included.
+
+The keymap gives its keycodes in the layout's `LAYOUT` order, so the kept Layout's first Key takes the first keycode, and so on. Change only the Keys' positions: don't add, take away or reorder Keys. A kept Layout with another Key count stops the import, and nothing is written:
+
+```text
+board/lily58.layout.json#/keys  error  kept-layout-count-mismatch  The kept Layout has 57 Keys, but this layout has 58 Keys. The keymap gives one keycode to each of this layout's Keys in its `LAYOUT` order, so a kept Layout must list the same Keys: keep one imported from QMK with the layout the keymap names, and change only its Keys' positions.
+```
+
+A Layout whose Keys match the layout's at other places, such as one imported from VIA, stops it with [`key-order-changed`](/reference/issue-codes/#key-order-changed). One moved as a whole can be checked only by its count, with a [`kept-layout-unchecked`](/reference/issue-codes/#kept-layout-unchecked) warning. See [Keeping a corrected Layout](/reference/importers/#keeping-a-corrected-layout).
+
+`--keep-layout` with `--previous-layout` or `--split` is a usage error, and so is `--keep-layout` on `import via` or `import vial`.
 
 ## Usage errors
 
@@ -416,6 +476,8 @@ chavi: unknown command "bogus". Run chavi --help for usage.
 chavi: validate needs at least one file. Run chavi validate --help for usage.
 chavi: render needs a Layout file and a Keymap file, in that order. Run chavi render --help for usage.
 chavi: import needs a format: via, vial or qmk. Run chavi import --help for usage.
+chavi: import qmk takes no --option: the keymap.json names its layout. Run chavi import --help for usage.
+chavi: --keep-layout takes no --split: the kept Layout keeps its own Halves. Run chavi import --help for usage.
 chavi: can't read nope.json: ENOENT: no such file or directory, open 'nope.json'.
 chavi: broken.json isn't JSON: Expected property name or '}' in JSON at position 2 (line 2 column 1).
 ```

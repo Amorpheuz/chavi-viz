@@ -37,7 +37,7 @@ const html = render(layout, keymap); // a Layout and a Keymap, as parsed JSON
 Or from the command line: `npx chavi-viz render board.layout.json board.keymap.json > board.html`.
 
 New to it? [Getting started](https://chavi.amorpheuz.dev/guides/getting-started/) goes from a
-VIA or Vial file to a board on your page. Importers, the formats, the CLI and recipes for React,
+VIA, Vial or QMK file to a board on your page. Importers, the formats, the CLI and recipes for React,
 Vue, Svelte and plain HTML are in the docs: <https://chavi.amorpheuz.dev>.
 
 Working with a coding agent? Paste

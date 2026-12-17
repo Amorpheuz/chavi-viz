@@ -11,7 +11,7 @@ export const sections: { group: Group; title: string; intro: string }[] = [
     group: "format",
     title: "Format errors",
     intro:
-      "`validate` raises these when one document is not a valid Layout or Keymap. `render` raises them too, and throws. The Importers raise the same codes for the files they read and for the `previous` documents they are given; there, the path starts `/definition`, `/keymap` or `/previous/layout`.",
+      "`validate` raises these when one document is not a valid Layout or Keymap. `render` raises them too, and throws. The Importers raise the same codes for the files they read and for the `previous` and `keepLayout` documents they are given; there, the path starts `/definition`, `/info`, `/keymap`, `/previous/layout`, `/previous/keymap` or `/keepLayout`.",
   },
   {
     group: "join",
@@ -29,7 +29,7 @@ export const sections: { group: Group; title: string; intro: string }[] = [
     group: "importer",
     title: "Importer issues",
     intro:
-      "`importVia`, `importVial` and `importQmk` raise these while they read a firmware's files. A path that starts `/definition`, `/info` or `/keymap` points into an input file. A path that starts `/layers` or `/keys` points into a document the Importer wrote, and the issue has a `document` field. An error means no documents come back; a warning means they do.",
+      "`importVia`, `importVial` and `importQmk` raise these while they read a firmware's files. A path that starts `/definition`, `/info` or `/keymap` points into an input file, and one that starts `/previous/layout` or `/keepLayout` into a Layout the Importer was given. A path that starts `/layers` or `/keys` points into a document the Importer wrote, and the issue has a `document` field. An error means no documents come back; a warning means they do.",
   },
 ];
 

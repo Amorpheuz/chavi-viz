@@ -1,22 +1,24 @@
 ---
 title: Importers
-description: importVia, importVial, relabel and merge.
+description: importVia, importVial, importQmk, relabel and merge.
 ---
 
 import { Aside } from "@astrojs/starlight/components";
 
-An Importer turns a firmware's files into a Layout and a Keymap. There are two: `importVia` for VIA and `importVial` for Vial. They take two parsed JSON files, so they use no file system and run in any runtime. From the command line, use [`chavi import`](/reference/cli/).
+An Importer turns a firmware's files into a Layout and a Keymap. There are three: `importVia` for VIA, `importVial` for Vial and `importQmk` for QMK. Each takes two parsed JSON files, so they use no file system and run in any runtime. From the command line, use [`chavi import`](/reference/cli/).
 
 | Import                       | Holds                                                                                                                                       |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `chavi-viz/importers/via`    | `importVia`, and the types `ViaInput`, `ViaOptions`, `ImporterOptions`, `ImportResult`, `ImportIds`, `LayoutOptions`, `Labels`, `KeyLabel`. |
 | `chavi-viz/importers/vial`   | `importVial`, and the types `VialInput`, `VialOptions`, plus the same shared types.                                                         |
+| `chavi-viz/importers/qmk`    | `importQmk`, and the types `QmkInput`, `QmkOptions`, plus the same shared types but `LayoutOptions`.                                        |
 | `chavi-viz/importers/shared` | `relabel`, `merge`, and the types `Previous`, `Fresh`, `ImportResult`, `Labels`, `KeyLabel`.                                                |
 
 ## Where the files come from
 
 - **VIA.** The definition is the board's VIA definition JSON, such as one from the `the-via/keyboards` repository. The saved keymap is a `.layout.json` from VIA's Save + Load pane.
 - **Vial.** The definition is the board's `vial.json`, built into its firmware. The saved keymap is a `.vil`, from Vial's File menu (where it is called a layout).
+- **QMK.** The keymap is a `keymap.json`: the file QMK Configurator downloads, one kept in a repository beside your firmware, or one `qmk c2json` writes from a `keymap.c`. A `keymap.json` beside a `keymap.c` that holds only settings has no Layers; run `qmk c2json` on the `keymap.c` for one that has. QMK allows comments and trailing commas in a `keymap.json`, but chavi-viz reads JSON only, so take them out first. The info is QMK's description of the board, which places its Keys. Download it from `https://keyboards.qmk.fm/v1/keyboards/<keyboard>/info.json`, where `<keyboard>` is the keymap's `keyboard`, such as `lily58/rev1`; this needs nothing installed. The link needs the board's current name. With QMK set up (the `qmk` command and a checkout of `qmk_firmware`), `qmk info -kb <keyboard> -f json > info.json` writes the same board's info, and it follows old names too. chavi-viz fetches nothing itself; given only the keymap, [`chavi import qmk`](/reference/cli/#import) prints both for its board.
 
 ## `importVia` and `importVial`
 
@@ -50,7 +52,7 @@ type ImportResult =
   | { ok: false; issues: Issue[] };
 ```
 
-On `ok: true` the `layout` and `keymap` are valid documents, written in the newest format version with a `$schema` field. Pass them to [`render`](/reference/api/#render). `issues` holds warnings. On `ok: false` there are no documents, and `issues` holds at least one error. The Layout's Keys carry `line` from their matrix rows. A Keymap holds every Layer that does something or that a Key turns on, with ids `layer-0`, `layer-1` and so on.
+On `ok: true` the `layout` and `keymap` are valid documents, written in the newest format version with a `$schema` field. Pass them to [`render`](/reference/api/#render). `issues` holds warnings. On `ok: false` there are no documents, and `issues` holds at least one error. The Layout's Keys carry `line` from their matrix rows ([`importQmk`](#lines-from-layout-order) takes them from QMK's `LAYOUT` order instead). A Keymap holds every Layer that does something or that a Key turns on, with ids `layer-0`, `layer-1` and so on.
 
 ```js
 import { importVia } from "chavi-viz/importers/via";
@@ -82,7 +84,7 @@ true []
 
 `importVial` is called the same way, with the `vial.json` and the parsed `.vil`.
 
-### Problems are issues
+## Problems are issues
 
 An Importer reports problems as issues and does not throw. Whatever you pass in, including `undefined` or a number, comes back as `{ ok: false, issues }` or as documents. Options that are not an object count as no options.
 
@@ -104,25 +106,28 @@ importVia({ definition, keymap: { layers: [["KC_A"]] } });
 }
 ```
 
-An issue about an input file has a path that starts with that file's name in the input, as `/keymap/layers/2/14` or `/definition/matrix`, and no `document`. An issue about a document the Importer wrote has a `document` of `"layout"` or `"keymap"`. Any error, from reading the files or from validating the result, stops the import before documents are returned.
+An issue about an input file has a path that starts with that file's name in the input, as `/keymap/layers/2/14`, `/definition/matrix` or `/info/layouts`, and no `document`. Paths into a Layout given as `previous` or `keepLayout` start `/previous/layout` or `/keepLayout`. An issue about a document the Importer wrote has a `document` of `"layout"` or `"keymap"`. Any error, from reading the files or from validating the result, stops the import before documents are returned.
 
-### What is lossy
+## What is lossy
 
-| Left out or changed                                                                                     | Reported as                                                                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A keycode chavi-viz cannot read, or a Layer it names that the keymap lacks. It shows as written.        | [`unknown-keycode`](/reference/issue-codes/#unknown-keycode) warning                                                                                                                                                                               |
-| A Layer key that also holds a modifier, such as `LM`: only the Layer shows.                             | [`layer-mod-dropped`](/reference/issue-codes/#layer-mod-dropped) warning                                                                                                                                                                           |
-| `DF`, which sets the default Layer: the Key reads `DF n`.                                               | [`default-layer-unsupported`](/reference/issue-codes/#default-layer-unsupported) warning                                                                                                                                                           |
-| A Vial tap dance's double tap, tap and hold, or a hold that does more than hold. The tap and hold show. | [`tap-dance-partial`](/reference/issue-codes/#tap-dance-partial) warning                                                                                                                                                                           |
-| Vial combos, key overrides and encoders.                                                                | [`combos-ignored`](/reference/issue-codes/#combos-ignored), [`key-overrides-ignored`](/reference/issue-codes/#key-overrides-ignored), [`encoders-ignored`](/reference/issue-codes/#encoders-ignored) warnings, once each, and only when one is set |
-| Layout options VIA does not save.                                                                       | [`layout-options-defaulted`](/reference/issue-codes/#layout-options-defaulted) warning                                                                                                                                                             |
-| A name the Vial definition does not give: the Layout is named `Keyboard`.                               | [`board-name-defaulted`](/reference/issue-codes/#board-name-defaulted) warning                                                                                                                                                                     |
-| A keymap saved from another board (VIA only, by USB ids).                                               | [`keymap-board-mismatch`](/reference/issue-codes/#keymap-board-mismatch) warning                                                                                                                                                                   |
-| Layers that do nothing and no Key turns on.                                                             | Left out, with no issue.                                                                                                                                                                                                                           |
+| Left out or changed                                                                                                               | Reported as                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A keycode chavi-viz cannot read, or a Layer it names that the keymap lacks. It shows as written. See [QMK's keycodes](#keycodes). | [`unknown-keycode`](/reference/issue-codes/#unknown-keycode) warning                                                                                                                                                                               |
+| A Layer key that also holds a modifier, such as `LM`: only the Layer shows.                                                       | [`layer-mod-dropped`](/reference/issue-codes/#layer-mod-dropped) warning                                                                                                                                                                           |
+| `DF`, which sets the default Layer, or QMK's `PDF`, which sets and saves it: the Key reads `DF n` or `PDF n`.                     | [`default-layer-unsupported`](/reference/issue-codes/#default-layer-unsupported) warning                                                                                                                                                           |
+| A Vial tap dance's double tap, tap and hold, or a hold that does more than hold. The tap and hold show.                           | [`tap-dance-partial`](/reference/issue-codes/#tap-dance-partial) warning                                                                                                                                                                           |
+| Vial combos and key overrides, and encoders, which a `.vil` or a QMK `keymap.json` can set.                                       | [`combos-ignored`](/reference/issue-codes/#combos-ignored), [`key-overrides-ignored`](/reference/issue-codes/#key-overrides-ignored), [`encoders-ignored`](/reference/issue-codes/#encoders-ignored) warnings, once each, and only when one is set |
+| Layout options VIA does not save.                                                                                                 | [`layout-options-defaulted`](/reference/issue-codes/#layout-options-defaulted) warning                                                                                                                                                             |
+| A name the Vial definition does not give: the Layout is named `Keyboard`.                                                         | [`board-name-defaulted`](/reference/issue-codes/#board-name-defaulted) warning                                                                                                                                                                     |
+| A keymap for another board: by USB ids for VIA, by the board's QMK name for QMK.                                                  | [`keymap-board-mismatch`](/reference/issue-codes/#keymap-board-mismatch) warning                                                                                                                                                                   |
+| Keys a QMK layout draws over each other: each is imported as listed.                                                              | [`keys-overlap`](/reference/issue-codes/#keys-overlap) warning                                                                                                                                                                                     |
+| A QMK Key turned without a point to turn about: it is drawn flat.                                                                 | No issue.                                                                                                                                                                                                                                          |
+| A board QMK's info says is split, but whose rows don't part it: it is imported as one piece.                                      | [`split-ignored`](/reference/issue-codes/#split-ignored) warning                                                                                                                                                                                   |
+| Layers that do nothing and no Key turns on.                                                                                       | Left out, with no issue.                                                                                                                                                                                                                           |
 
-### Split detection
+## Split detection
 
-A board is one piece unless you pass `split: true`; Halves are never guessed. With `split: true` the first half of the matrix's rows is the left Half and the rest the right. Every Key on the left rows must sit wholly left of every Key on the right rows, after rotation. If they do not, the import stops with a [`split-rows-overlap`](/reference/issue-codes/#split-rows-overlap) error.
+A board is one piece unless you pass `split: true`, or its QMK info declares it split; Halves are never guessed. With `split: true` the first half of the matrix's rows is the left Half and the rest the right. Every Key on the left rows must sit wholly left of every Key on the right rows, after rotation. If they do not, the import stops with a [`split-rows-overlap`](/reference/issue-codes/#split-rows-overlap) error.
 
 ```js
 const split = importVia({ definition, keymap: saved }, { split: true });
@@ -134,6 +139,135 @@ console.log(JSON.stringify(split.layout.keys));
 ```
 
 Each matrix row becomes a Line in its Half. These Lines are a guess from the wiring. If they are wrong for your board, write your own, and a re-import keeps them.
+
+QMK's info can declare the Halves: when it says `split.enabled`, `importQmk` splits the board by matrix row without being asked. The row count is the info's `matrix_size.rows`, or else counted from its `matrix_pins`, as QMK counts them. If those rows don't part the board, it stays one piece, with a [`split-ignored`](/reference/issue-codes/#split-ignored) warning. Passing `split: true` makes that case the `split-rows-overlap` error, and `split: false` keeps any board one piece. A QMK board's Lines come from its `LAYOUT` order, not its matrix rows; see [Lines from `LAYOUT` order](#lines-from-layout-order).
+
+## `importQmk`
+
+```ts
+function importQmk(input: QmkInput, options?: QmkOptions): ImportResult;
+
+interface QmkInput {
+  info: unknown; // the board's QMK info, parsed from JSON
+  keymap: unknown; // the keymap.json, parsed from JSON
+}
+```
+
+It returns an `ImportResult`, as the other Importers do. The info can be QMK's published file, which wraps the board as `{ "keyboards": { "lily58/rev1": … } }`, or the board on its own, as `qmk info -kb <keyboard> -f json` prints it. A published file holding several boards gives the one the keymap's `keyboard` names, and an [`unknown-keyboard`](/reference/issue-codes/#unknown-keyboard) error when it holds none of that name.
+
+### Options
+
+| Option       | Meaning                                                                                                                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `labels`     | As for VIA and Vial, by keycode as the keymap spells it. A Label for a macro's code, such as `QK_MACRO_0`, renames it.                                                                        |
+| `id`         | As for VIA and Vial. By default the Layout's id is a slug of the info's `keyboard_name`, or of the keymap's `keyboard` when the info has none, as `handwired-pair` from `handwired/pair`.     |
+| `split`      | Left out, a board whose info declares it split is split by matrix row. `true` splits any board, as for VIA and Vial, and `false` keeps it one piece. See [Split detection](#split-detection). |
+| `previous`   | An earlier import you have edited. Pass the Layout with the Keymap, so its Key order can be checked. See [Re-importing](#re-importing).                                                       |
+| `keepLayout` | A Layout you corrected by hand, to keep in place of the one the info gives. See [Keeping a corrected Layout](#keeping-a-corrected-layout).                                                    |
+
+There is no `options`, since the keymap names its layout.
+
+```js
+import { importQmk } from "chavi-viz/importers/qmk";
+
+const info = {
+  keyboard_name: "Mini",
+  matrix_size: { rows: 2, cols: 2 },
+  layouts: {
+    LAYOUT: {
+      layout: [
+        { matrix: [0, 0], x: 0, y: 0 },
+        { matrix: [0, 1], x: 1, y: 0 },
+        { matrix: [1, 0], x: 3, y: 0 },
+        { matrix: [1, 1], x: 4, y: 0 },
+      ],
+    },
+  },
+};
+const keymap = {
+  keyboard: "mini",
+  layout: "LAYOUT",
+  layers: [
+    ["KC_A", "MO(1)", "KC_LGUI", "KC_MPLY"],
+    ["KC_TRNS", "KC_TRNS", "KC_B", "KC_NO"],
+  ],
+};
+const qmk = importQmk({ info, keymap });
+console.log(qmk.ok, qmk.issues);
+console.log(JSON.stringify(qmk.layout.keys));
+```
+
+```text
+true []
+[{"x":0,"y":0,"line":0},{"x":1,"y":0,"line":0},{"x":3,"y":0,"line":0},{"x":4,"y":0,"line":0}]
+```
+
+Its Keymap is the same as the VIA example's.
+
+### How the board is read
+
+- **The layout.** The keymap's `layout` names one of the info's `layouts`, or an old name for one in its `layout_aliases`, so an older keymap still imports. A name the info lacks is an [`unknown-layout`](/reference/issue-codes/#unknown-layout) error that lists the ones it has. The Layout lists the layout's Keys in its order.
+- **The Layers.** Each Layer gives one keycode to each Key of the layout, in that order. Another count is a [`keymap-count-mismatch`](/reference/issue-codes/#keymap-count-mismatch) error. A Layer saved as `[]`, as Configurator saves an unused one, is read as all transparent and keeps its place, so the Layers after it keep their numbers.
+- **Where Keys sit.** Each Key takes QMK's `x`, `y`, `w`, `h`, `r`, `rx` and `ry`, and the board is moved so that its top-left corner is at 0, 0.
+- **ISO Enter.** QMK lists an ISO Enter as a plain rectangle 1.25 units wide and 2 tall. An unturned Key of that size gets the second rectangle it lacks, 0.25 units further left over its upper half, where no other Key sits. Otherwise it stays as QMK lists it.
+- **A turn without a point.** A Key given `r` with neither `rx` nor `ry` is drawn flat, because QMK doesn't say what point it turns about.
+- **Keys drawn over each other.** A layout often lists the Keys of options a board can't fit together, such as a 2u Backspace and the two Keys that can take its place. Every Key is imported as listed, with one [`keys-overlap`](/reference/issue-codes/#keys-overlap) warning that names them, since the info doesn't say which are fitted.
+- **The board's name.** The Layout is named by the info's `keyboard_name`, or the keymap's `keyboard` when that is missing. When the info is a published file, or gives its `keyboard_folder`, a keymap for another board gets a [`keymap-board-mismatch`](/reference/issue-codes/#keymap-board-mismatch) warning. QMK still takes some boards by old names, which the files can't tell from a wrong one.
+
+### Lines from `LAYOUT` order
+
+QMK's layout lists the Keys in the order its author wrote them, usually row by row. Each Half, or a one-piece board as a whole, is read Line by Line in that order where the order looks like rows:
+
+1. Keys 1.5 units tall or more are set aside.
+2. Taking the others in order, a new Line starts wherever the next Key is not to the right of the last one.
+3. No Key may sit more than 1 unit above the one before it in its Line, no Line may span more than 2 units in height, and each Line must sit lower than the one before.
+4. Each tall Key joins the Line nearest it, as for matrix rows.
+5. The Lines must raise no [`lines-out-of-order`](/reference/issue-codes/#lines-out-of-order) or [`column-in-line`](/reference/issue-codes/#column-in-line) warning.
+
+A Half that passes gets `line` on every Key. A Half that fails gets none, and is read by where its Keys sit, as any Half without Lines is. That raises no issue of its own. Matrix rows are not tried in its place. The Redox's left Half passes and its right Half doesn't, for example. [`chavi lines`](/reference/cli/#lines) shows how each Half reads, and numbers one that reads wrong.
+
+### Keycodes
+
+QMK's codes read as VIA's do: layer-taps, mod-taps and Layer keys alike. Besides those:
+
+| In the keymap                                                 | Shows                                                                                                                                                        |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ANY(x)`, as Configurator saves a code typed into its Any key | What `x` shows. The Binding's `code` keeps `ANY(x)`, and a Label in `labels` reaches it by `x` or by the whole code.                                         |
+| `QK_MACRO_n` or `MC_n`, for `n` from 0 to 31                  | `Mn`. Rename it with `labels`.                                                                                                                               |
+| A code the keymap declares in its `keycodes`                  | The entry's `label`, or its `key` without one, under the `key` and each of its `aliases`.                                                                    |
+| `PDF(n)`, which sets and saves the default Layer              | `PDF n`, with a [`default-layer-unsupported`](/reference/issue-codes/#default-layer-unsupported) warning. Like `DF`, it doesn't count as reaching Layer `n`. |
+| A Layer by its name in a `keymap.c`, as `MO(_NAV)`            | The code as written, with an [`unknown-keycode`](/reference/issue-codes/#unknown-keycode) warning, since the file doesn't say which Layer `_NAV` is.         |
+| Audio, music and MIDI codes                                   | The code as written, with an [`unknown-keycode`](/reference/issue-codes/#unknown-keycode) warning.                                                           |
+
+`qmk c2json` keeps a `keymap.c`'s Layer names, as in `MO(_NAV)` or `LT(_RAISE, KC_SPC)`. Replace each name with its Layer's number before you import, counting from 0 in the order the `keymap.c` lists its Layers. Otherwise every Layer key shows its code as written, and the Layers it reaches seem unreachable, with an [`unreachable-layer`](/reference/issue-codes/#unreachable-layer) warning on each.
+
+### What a QMK import loses
+
+- **Turned Keys are flat.** QMK lists nearly every turned Key flat, so a board's turned thumb Keys come in flat. Correct them in the Layout by hand, then keep it as [the next section](#keeping-a-corrected-layout) says, or import the board from a VIA definition instead.
+- **Encoders aren't shown.** A keymap whose `encoders` send something gets an [`encoders-ignored`](/reference/issue-codes/#encoders-ignored) warning.
+- **A board that lives only in a fork of QMK needs its own info file.** QMK publishes info files only for the boards in its own repository, so the link has none for it. Run `qmk info -kb <keyboard> -f json > info.json` in a checkout of the fork instead.
+
+### Keeping a corrected Layout
+
+A plain re-import takes every Key's position from QMK again. A Key you turned by hand matches no fresh Key, so it comes back flat, and its id and edits are dropped with a [`key-unmatched`](/reference/issue-codes/#key-unmatched) warning. To keep your Layout instead, pass it as `keepLayout`, or as `--keep-layout <file>` to [`chavi import qmk`](/reference/cli/#keep-a-corrected-layout):
+
+1. Import the board once.
+2. Correct the Keys' positions in the Layout: `x`, `y`, `r`, `rx`, `ry`. Change only positions. Don't add, take away or reorder Keys.
+3. Import each new keymap with that Layout as `keepLayout`.
+
+The Layout comes back as you wrote it, upgraded to the newest format version: its id, Keys, positions, Halves and Lines. The Keymap is imported fresh and names it. The keymap lists its keycodes in the layout's `LAYOUT` order, so the kept Layout's first Key takes the first keycode, its second the second, and so on. A `previous.keymap`'s edits carry over Key by Key in the same order, so an edit on a turned Key is kept.
+
+The kept Layout is checked against the one the info gives:
+
+| Issue                                                                                    | When                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`kept-layout-count-mismatch`](/reference/issue-codes/#kept-layout-count-mismatch) error | It has another number of Keys than the layout.                                                                                                                                                                          |
+| [`key-order-changed`](/reference/issue-codes/#key-order-changed) error                   | A Key matches one of the layout's by `x`, `y`, size and turn, but at another place in the list, as in a Layout imported from VIA or Vial.                                                                               |
+| [`kept-layout-unchecked`](/reference/issue-codes/#kept-layout-unchecked) warning         | Fewer than half its Keys match one of the layout's, so its order can't be checked. It may be another board's Layout. A kept Layout you moved as a whole matches nothing either, so it can only be checked by its count. |
+
+Either error stops the import, and nothing is written. Keys you corrected match nothing, so they don't count. That is why you change only positions: a Key that is both moved in the list and corrected can't be caught. A Key moved exactly onto another Key's QMK position is taken for one out of order.
+
+With `keepLayout`, `previous.layout`, `split` and `id.layout` are ignored, and `id.keymap` still names the Keymap. Issues about the kept Layout have paths that start `/keepLayout`.
 
 ## `relabel`
 
@@ -154,6 +288,8 @@ console.log(JSON.stringify(labelled.layers[0].bindings[2]));
 {"tap":"⌘","code":"KC_LGUI"}
 ```
 
+`relabel` reads codes with chavi-viz's own table, so it doesn't know the keycodes a QMK keymap declares, or Vial's custom keycodes: the Keymap doesn't record them. A Binding whose code holds one is left as it is unless your Labels name that code, so after importing `LCTL(SAFE)` with `SAFE` declared, a Label for `KC_LCTL` alone leaves it as it was.
+
 ## Re-importing
 
 Pass your edited documents as `previous`, or call `merge` on a fresh import. Either lays a fresh import over the earlier one, so a change in the firmware does not lose your edits.
@@ -171,7 +307,7 @@ interface Fresh {
 }
 ```
 
-`previous` can hold the Layout, the Keymap or both, in any format version. Pass the Layout with the Keymap: `importQmk` checks the previous Layout's Key order with [`key-order-changed`](/reference/issue-codes/#key-order-changed), and a Keymap alone can't be checked; `merge` itself and the other Importers don't check it. `fresh` is an Importer's own `layout` and `keymap`. The result is validated as an import's is. `merge` keeps:
+`previous` can hold the Layout, the Keymap or both, in any format version. Pass the Layout with the Keymap: `importQmk` checks the previous Layout's Key order with [`key-order-changed`](/reference/issue-codes/#key-order-changed), and a Keymap alone can't be checked; `merge` itself and the other Importers don't check it. `fresh` is an Importer's own `layout` and `keymap`. The result is validated as an import's is. A re-import takes every Key's position from the fresh import, so to keep Keys you moved on a QMK board, see [Keeping a corrected Layout](#keeping-a-corrected-layout). `merge` keeps:
 
 - **Ids.** The Layout's `id`, each Key's `id`, the Keymap's `id`, and each Layer's `id`. They win over the `id` option and the ids the Importer makes up. Each fresh Key is matched to a previous Key with the same `x y w h r rx ry` and second rectangle, wherever it sits in the order, one of its own Half first. So a layout option that adds or takes away a Key moves no other Key's id, and nor does splitting the board into Halves or putting it back in one piece. A Key new since has no `id` from `previous`.
 - **Names and Roles.** The Keymap's `name` and `roles`, and each Layer's `name`.
