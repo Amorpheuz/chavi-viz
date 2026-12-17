@@ -1,11 +1,13 @@
 // The QMK Importer: a board's QMK info and a keymap.json, to a Layout and a
-// Keymap. QMK's reader places the layout's Keys itself and lays each
-// Layer's keycodes out by matrix position, and the shared stages do the rest.
+// Keymap. QMK's reader places the layout's Keys itself, lays each Layer's
+// keycodes out by matrix position and reads Lines from the layout's order,
+// and the shared stages do the rest.
 import { isFields, type Fields } from "../fields.ts";
 import { count, Issues, pointerToken } from "../issues.ts";
 import { sends, type SourceCode, type SourceLayer } from "./bindings.ts";
 import { outlineBox, type BuiltKey } from "./build.ts";
 import { keycodes, type KeycodeTable, type KeyLabel, type Labels } from "./keycodes.ts";
+import { layoutOrderLines } from "./layout-lines.ts";
 import {
   importBoard,
   type ImporterOptions,
@@ -48,7 +50,8 @@ export interface QmkOptions extends ImporterOptions {
 
 /**
  * Imports a board from its QMK info and a keymap.json: a Layout of the
- * layout the keymap names, its Keys in that layout's order, and a Keymap of
+ * layout the keymap names, its Keys in that layout's order, each Half read
+ * Line by Line in that order where the order checks out, and a Keymap of
  * every Layer that does something or that a Key turns on, with ids
  * `layer-0`, `layer-1`, …. It never throws; see {@link ImportResult}.
  */
@@ -115,6 +118,7 @@ function readQmk(input: QmkInput, issues: Issues): PlacedBoard | undefined {
     layers,
     declared,
     splitDeclared,
+    lines: layoutOrderLines,
   };
 }
 

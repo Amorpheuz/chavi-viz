@@ -8,6 +8,7 @@ import { chooseOptions, type LayoutOptions } from "./build.ts";
 import { customKeycodes, readDefinition } from "./definition.ts";
 import type { Matrix } from "./geometry.ts";
 import { keycodes, type Labels } from "./keycodes.ts";
+import { matrixLines } from "./matrix-lines.ts";
 import {
   importBoard,
   type ImporterOptions,
@@ -112,6 +113,7 @@ function readVia(
     matrixRowsPath: "/definition/matrix/rows",
     choices: chosen.choices,
     placement: viaPlacement,
+    lines: matrixLines,
     layers,
     custom: customKeycodes(definition.fields.customKeycodes),
   };

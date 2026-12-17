@@ -4,12 +4,18 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import { importQmk, type QmkOptions } from "../../../src/importers/qmk.ts";
+import { importVia } from "../../../src/importers/via.ts";
 import { check, render, validate } from "../../../src/index.ts";
-import type { TapHoldBinding } from "../../../src/types.ts";
+import { readLines } from "../../../src/lines.ts";
+import type { KeymapInput, LayoutInput, TapHoldBinding } from "../../../src/types.ts";
 import { qmkInfo } from "../../fixtures/qmk-info.ts";
 import eavePublished from "../../fixtures/qmk/swagkeys-eave.json" with { type: "json" };
 import lily58Published from "../../fixtures/qmk/lily58-rev1.json" with { type: "json" };
+import redoxPublished from "../../fixtures/qmk/redox-rev1-base.json" with { type: "json" };
 import lily58Keymap from "../../fixtures/saved/lily58.keymap.json" with { type: "json" };
+import lily58Saved from "../../fixtures/saved/lily58.layout.json" with { type: "json" };
+import redoxKeymap from "../../fixtures/saved/redox.keymap.json" with { type: "json" };
+import lily58Via from "../../fixtures/via/lily58.json" with { type: "json" };
 
 /** Each issue as its severity, code and path. */
 const found = (result: { issues: { severity: string; code: string; path: string }[] }) =>
@@ -25,6 +31,9 @@ function importAndRender(info: unknown, keymap: unknown, options?: QmkOptions) {
   expect(render(result.layout, result.keymap)).toMatch(/^<section class="chavi"/);
   return result;
 }
+
+/** Keys as placed, without the Lines they are read in. */
+const shapes = (keys: readonly { line?: number }[]) => keys.map(({ line: _line, ...key }) => key);
 
 /** A board of three Keys in one row, as `qmk info` prints it. */
 const trio = {
@@ -52,11 +61,11 @@ describe("import a small board from the shape `qmk info` prints", () => {
     expect(found(result)).toEqual([]);
   });
 
-  test("with its Keys placed as QMK lists them", () => {
+  test("with its Keys placed as QMK lists them, read in one Line", () => {
     expect(result.layout.keys).toEqual([
-      { x: 0, y: 0 },
-      { x: 1, y: 0 },
-      { x: 2, y: 0, w: 2 },
+      { x: 0, y: 0, line: 0 },
+      { x: 1, y: 0, line: 0 },
+      { x: 2, y: 0, w: 2, line: 0 },
     ]);
   });
 
@@ -126,7 +135,7 @@ describe("import the Lily58 from QMK's published file, as one piece", () => {
   test("with its 58 Keys in LAYOUT order, the left Half's first row and then the right's", () => {
     const { keys } = result.layout;
     expect(keys).toHaveLength(58);
-    expect(keys.slice(0, 7)).toEqual([
+    expect(shapes(keys.slice(0, 7))).toEqual([
       { x: 0, y: 0.5 },
       { x: 1, y: 0.375 },
       { x: 2, y: 0.125 },
@@ -136,11 +145,18 @@ describe("import the Lily58 from QMK's published file, as one piece", () => {
       { x: 10.5, y: 0.25 },
     ]);
     // The two inner thumbs are 1.5u tall.
-    expect(keys.filter(({ h }) => h !== undefined)).toEqual([
+    expect(keys.filter(({ h }) => h !== undefined)).toMatchObject([
       { x: 6, y: 4.25, h: 1.5 },
       { x: 9.5, y: 4.25, h: 1.5 },
     ]);
-    expect(keys.filter((key) => "half" in key || "line" in key)).toEqual([]);
+    expect(keys.filter((key) => "half" in key)).toEqual([]);
+  });
+
+  test("read in LAYOUT order, each Line running across the whole board", () => {
+    // Four rows of 12, the third from the bottom with [ and ] between the
+    // Halves, then the 8 thumb Keys, the tall inner ones among them.
+    const lines = [12, 12, 12, 14, 8].flatMap((keys, line) => Array(keys).fill(line));
+    expect(result.layout.keys.map(({ line }) => line)).toEqual(lines);
   });
 
   test("named after the board, as the VIA import is", () => {
@@ -313,6 +329,105 @@ describe("a board whose info doesn't say it is split", () => {
   });
 });
 
+/**
+ * Each Half's Lines as a reader hears them, each Key by what its base
+ * Layer's Binding shows on tap: `line: keys…`, the line `-` where geometry
+ * reads the Half.
+ */
+function heard({ layout, keymap }: { layout: unknown; keymap: KeymapInput }) {
+  const valid = validate(layout);
+  if (!valid.ok || valid.value.kind !== "layout") throw new Error("expected a valid Layout");
+  const shown = taps(keymap.layers[0]!.bindings as unknown[]);
+  return Object.fromEntries(
+    readLines(valid.value).map(({ half, lines }) => [
+      half,
+      lines.map(({ line, keys }) => `${line ?? "-"}: ${keys.map((k) => shown[k]).join(" ")}`),
+    ]),
+  );
+}
+
+/** The keycode naming each Key of a layout by its matrix position, as `row,col`. */
+const positionCode = ([row, col]: number[]) => `${row},${col}`;
+
+/**
+ * Each Key of an import by its matrix position, as named by an import of
+ * the same board whose one Layer names each Key `row,col`: its shape and
+ * Half, and its Binding on each Layer.
+ */
+function byPosition(
+  result: { layout: LayoutInput; keymap: KeymapInput },
+  named: { keymap: KeymapInput },
+) {
+  const names = taps(named.keymap.layers[0]!.bindings as unknown[]);
+  return Object.fromEntries(
+    result.layout.keys.map(({ line: _line, ...key }, k) => [
+      names[k],
+      { key, bindings: result.keymap.layers.map(({ bindings }) => (bindings as unknown[])[k]) },
+    ]),
+  );
+}
+
+describe("Lines from LAYOUT order", () => {
+  test("the Redox's left Half is read in its LAYOUT order, and its right Half, whose order fails, by geometry", () => {
+    // On the right, the outer thumb Key is listed before the rest of the
+    // bottom row, which sits 1.25u above it. On the left, the tall Keys,
+    // PgUp and two thumbs, join the Line nearest them.
+    const result = importAndRender(redoxPublished, redoxKeymap);
+    const { keys } = result.layout;
+    expect(keys.filter(({ half }) => half === "left").every((key) => key.line !== undefined)).toBe(
+      true,
+    );
+    expect(keys.filter((key) => key.half === "right" && key.line !== undefined)).toEqual([]);
+    expect(heard(result).left).toEqual([
+      "0: ` 1 2 3 4 5",
+      "1: Tab Q W E R T [",
+      "2: Esc A S D F G PgUp",
+      "3: Shift Z X C V B Home End",
+      "4: Ctrl GUI Alt hold layer-1 Ctrl Space Bksp",
+    ]);
+  });
+
+  test("the Lily58 imports from QMK as from VIA, but read in its LAYOUT order, where VIA's import can't be sure of it", () => {
+    // The VIA keymap was written to hold the QMK keymap's keycodes at the
+    // same matrix positions.
+    const fromQmk = importAndRender(lily58Published, lily58Keymap);
+    const fromVia = importVia({ definition: lily58Via, keymap: lily58Saved }, { split: true });
+    if (!fromVia.ok) throw new Error(`import failed: ${JSON.stringify(fromVia.issues)}`);
+    const { layout } = lily58Published.keyboards["lily58/rev1"].layouts.LAYOUT;
+    const qmkNamed = importAndRender(lily58Published, {
+      ...lily58Keymap,
+      layers: [layout.map(({ matrix }) => positionCode(matrix))],
+    });
+    const { rows, cols } = lily58Via.matrix;
+    const viaNamed = importVia(
+      {
+        definition: lily58Via,
+        keymap: {
+          layers: [
+            Array.from({ length: rows * cols }, (_, i) =>
+              positionCode([Math.floor(i / cols), i % cols]),
+            ),
+          ],
+        },
+      },
+      { split: true },
+    );
+    if (!viaNamed.ok) throw new Error(`import failed: ${JSON.stringify(viaNamed.issues)}`);
+    const qmk = byPosition(fromQmk, qmkNamed);
+    expect(Object.keys(qmk)).toHaveLength(58);
+    expect(qmk).toEqual(byPosition(fromVia, viaNamed));
+    expect(fromQmk.layout.id).toBe(fromVia.layout.id);
+    const unsure = (result: Parameters<typeof found>[0]) =>
+      found(result).filter(([, code]) => code === "reading-order-unsure");
+    expect(unsure(fromQmk)).toEqual([]);
+    // VIA's import can't tell which row the [ and ] between the Halves read in.
+    expect(unsure(fromVia)).toEqual([
+      ["warning", "reading-order-unsure", "/keys/36"],
+      ["warning", "reading-order-unsure", "/keys/37"],
+    ]);
+  });
+});
+
 describe("a board's geometry", () => {
   test("is moved so that the top-left corner of its outline, once turned, is at the origin", () => {
     // Turned 30° anticlockwise about its own top-left corner, the second
@@ -322,7 +437,7 @@ describe("a board's geometry", () => {
       { matrix: [0, 1], x: 2, y: 2, r: -30, rx: 2, ry: 2 },
     ]);
     const result = importAndRender(info, keymapOf(["KC_A", "KC_B"]));
-    expect(result.layout.keys).toEqual([
+    expect(shapes(result.layout.keys)).toEqual([
       { x: 0, y: 0.5 },
       { x: 1, y: 0.5, r: -30, rx: 1, ry: 0.5 },
     ]);
@@ -335,7 +450,7 @@ describe("a board's geometry", () => {
       { matrix: [0, 1], x: 1, y: 0, r: 15 },
     ]);
     const result = importAndRender(info, keymapOf(["KC_A", "KC_B"]));
-    expect(result.layout.keys).toEqual([
+    expect(shapes(result.layout.keys)).toEqual([
       { x: 0, y: 0 },
       { x: 1, y: 0 },
     ]);
@@ -395,7 +510,7 @@ describe("a board's geometry", () => {
         { matrix: [1, 0], x: 1.25, y: 1 },
       ]);
       const result = importAndRender(info, keymapOf(["KC_ENT", "KC_A"]));
-      expect(result.layout.keys).toEqual([
+      expect(shapes(result.layout.keys)).toEqual([
         { x: 0.25, y: 0, w: 1.25, h: 2, x2: -0.25, y2: 0, w2: 1.5, h2: 1 },
         { x: 1.5, y: 1 },
       ]);
@@ -412,7 +527,7 @@ describe("a board's geometry", () => {
     });
   });
 
-  test("places a numpad's tall Keys", () => {
+  test("places a numpad's tall Keys, each read in the upper Line it spans", () => {
     // The bottom two rows of a numpad: `+` and Enter 2u tall, `0` 2u wide.
     const info = infoOf([
       { matrix: [0, 0], x: 0, y: 0 },
@@ -432,19 +547,19 @@ describe("a board's geometry", () => {
     const codes = ["7", "8", "9", "PLS", "4", "5", "6", "1", "2", "3", "ENT", "0", "DOT"];
     const result = importAndRender(info, keymapOf(codes.map((code) => `KC_P${code}`)));
     expect(result.layout.keys).toEqual([
-      { x: 0, y: 0 },
-      { x: 1, y: 0 },
-      { x: 2, y: 0 },
-      { x: 3, y: 0, h: 2 },
-      { x: 0, y: 1 },
-      { x: 1, y: 1 },
-      { x: 2, y: 1 },
-      { x: 0, y: 2 },
-      { x: 1, y: 2 },
-      { x: 2, y: 2 },
-      { x: 3, y: 2, h: 2 },
-      { x: 0, y: 3, w: 2 },
-      { x: 2, y: 3 },
+      { x: 0, y: 0, line: 0 },
+      { x: 1, y: 0, line: 0 },
+      { x: 2, y: 0, line: 0 },
+      { x: 3, y: 0, h: 2, line: 0 },
+      { x: 0, y: 1, line: 1 },
+      { x: 1, y: 1, line: 1 },
+      { x: 2, y: 1, line: 1 },
+      { x: 0, y: 2, line: 2 },
+      { x: 1, y: 2, line: 2 },
+      { x: 2, y: 2, line: 2 },
+      { x: 3, y: 2, h: 2, line: 2 },
+      { x: 0, y: 3, w: 2, line: 3 },
+      { x: 2, y: 3, line: 3 },
     ]);
     expect(result.issues).toEqual([]);
   });
@@ -455,7 +570,7 @@ describe("a board's geometry", () => {
       { matrix: [0, 1], x: 1.5, y: 0, h: 2 },
     ]);
     const result = importAndRender(info, keymapOf(["KC_A", "KC_B"]));
-    expect(result.layout.keys).toEqual([
+    expect(shapes(result.layout.keys)).toEqual([
       { x: 0, y: 0, w: 1.5 },
       { x: 1.5, y: 0, h: 2 },
     ]);

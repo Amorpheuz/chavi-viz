@@ -1,8 +1,8 @@
 // The stages every Importer shares, run over the source board a reader
 // makes of its files: Geometry, Build, Halves when asked or declared,
-// Lines from matrix rows, Bindings, Prune, then writing the documents,
-// Merge and Validate. A board whose Keys the reader has placed itself skips
-// Geometry and Build, and its Lines don't come from matrix rows.
+// Lines by the board's own rule, Bindings, Prune, then writing the
+// documents, Merge and Validate. A board whose Keys the reader has placed
+// itself skips Geometry and Build.
 import type { Issue } from "../issues.ts";
 import type { KeymapInput, LayoutInput } from "../types.ts";
 import { layerId, readBindings, type SourceLayer, type TapDance } from "./bindings.ts";
@@ -11,7 +11,6 @@ import { writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
 import { splitHalves } from "./halves.ts";
 import type { KeycodeTable, KeyLabel, Labels } from "./keycodes.ts";
-import { matrixLines } from "./matrix-lines.ts";
 import { mergeWith, type Previous } from "./merge.ts";
 import { prune } from "./prune.ts";
 import { steps } from "../migrate.ts";
@@ -40,12 +39,18 @@ interface BoardBase {
   declared?: KeycodeTable;
   /** Whether the files declare the board split, as QMK's info does: then it is split unless `split` is false. */
   splitDeclared?: boolean;
+  /**
+   * The rule that gives the board its Lines once it is split: each Key's
+   * Line by its place, or undefined for every Key of a Half the rule
+   * leaves to geometry. VIA and Vial read them from matrix rows, QMK from
+   * its LAYOUT order.
+   */
+  lines: (keys: readonly BuiltKey[]) => (number | undefined)[];
 }
 
 /**
  * A board whose Keys are KLE rows, as VIA and Vial write them, with the
  * choice for each layout option group and the app's rule for placing it.
- * Its Lines come from its matrix rows.
  */
 export interface KleBoard extends BoardBase {
   matrix: Matrix;
@@ -62,7 +67,7 @@ export interface KleBoard extends BoardBase {
 /**
  * A board whose Keys the reader has already placed, with the board's
  * top-left corner at the origin, each with its matrix position and the
- * path it came from. Matrix rows don't give it Lines.
+ * path it came from.
  */
 export interface PlacedBoard extends BoardBase {
   keys: readonly BuiltKey[];
@@ -160,10 +165,8 @@ export function importBoard(
     keys = halves.keys;
     issues.push(...halves.issues);
   }
-  if (!("keys" in board)) {
-    const lines = matrixLines(keys);
-    keys = keys.map((key, k) => (lines[k] === undefined ? key : { ...key, line: lines[k] }));
-  }
+  const lines = board.lines(keys);
+  keys = keys.map((key, k) => (lines[k] === undefined ? key : { ...key, line: lines[k] }));
   const table =
     board.declared === undefined ? rules.keycodes : new Map([...rules.keycodes, ...board.declared]);
   const bindings = readBindings(keys, board.layers, table, {

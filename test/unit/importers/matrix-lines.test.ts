@@ -3,7 +3,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
 import type { BuiltKey } from "../../../src/importers/build.ts";
-import { matrixLines } from "../../../src/importers/matrix-lines.ts";
+import { matrixLines, nearestLine } from "../../../src/importers/matrix-lines.ts";
 import { builtKey } from "./built-key.ts";
 
 /** A grid row of 1u Keys wired to one matrix row, from column `from`, at a height, with any fields given. */
@@ -125,5 +125,16 @@ describe("a Half whose matrix rows don't read as its Lines gets no Lines", () =>
       1,
       1,
     ]);
+  });
+});
+
+describe("the Line a tall Key reads in", () => {
+  test("is found among 200,000 Lines, as a Half read in LAYOUT order can have a Line per Key", () => {
+    // One Key a Line, each 1u lower; the tall Key's centre is level with the
+    // gap between the 4th and 5th, so it goes to the upper one.
+    const lines = Array.from({ length: 200_000 }, (_, n) => [
+      { k: n, x: 500, y: n * 1000 + 500, tall: false },
+    ]);
+    expect(nearestLine(lines, { k: 200_000, x: 500, y: 4000, tall: true })).toBe(3);
   });
 });
