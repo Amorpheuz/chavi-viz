@@ -53,7 +53,10 @@ export interface QmkOptions extends ImporterOptions {
  * layout the keymap names, its Keys in that layout's order, each Half read
  * Line by Line in that order where the order checks out, and a Keymap of
  * every Layer that does something or that a Key turns on, with ids
- * `layer-0`, `layer-1`, …. It never throws; see {@link ImportResult}.
+ * `layer-0`, `layer-1`, …. With `previous`, its Layout must list the Keys
+ * it shares with this one by shape in this layout's order, as an earlier
+ * QMK import does and a VIA import often doesn't; otherwise the import
+ * stops with `key-order-changed`. It never throws; see {@link ImportResult}.
  */
 export function importQmk(input: QmkInput, options: QmkOptions = {}): ImportResult {
   // Callers in plain JavaScript can pass anything, and an import never
@@ -67,6 +70,7 @@ export function importQmk(input: QmkInput, options: QmkOptions = {}): ImportResu
     labels: isFields(labels) ? (labels as Labels) : undefined,
     split: typeof split === "boolean" ? split : undefined,
     previous: isFields(previous) ? previous : undefined,
+    checkOrder: true,
   });
 }
 

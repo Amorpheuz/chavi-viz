@@ -171,7 +171,7 @@ interface Fresh {
 }
 ```
 
-`previous` can hold the Layout, the Keymap or both, in any format version. `fresh` is an Importer's own `layout` and `keymap`. The result is validated as an import's is. `merge` keeps:
+`previous` can hold the Layout, the Keymap or both, in any format version. Pass the Layout with the Keymap: `importQmk` checks the previous Layout's Key order with [`key-order-changed`](/reference/issue-codes/#key-order-changed), and a Keymap alone can't be checked; `merge` itself and the other Importers don't check it. `fresh` is an Importer's own `layout` and `keymap`. The result is validated as an import's is. `merge` keeps:
 
 - **Ids.** The Layout's `id`, each Key's `id`, the Keymap's `id`, and each Layer's `id`. They win over the `id` option and the ids the Importer makes up. Each fresh Key is matched to a previous Key with the same `x y w h r rx ry` and second rectangle, wherever it sits in the order, one of its own Half first. So a layout option that adds or takes away a Key moves no other Key's id, and nor does splitting the board into Halves or putting it back in one piece. A Key new since has no `id` from `previous`.
 - **Names and Roles.** The Keymap's `name` and `roles`, and each Layer's `name`.

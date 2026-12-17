@@ -984,6 +984,26 @@ describe("chavi import, re-importing over an earlier import", () => {
     expect((read(layoutFile) as LayoutInput).keys[0]).toMatchObject({ id: "k0" });
   });
 
+  test("from QMK, --out over a VIA import of the same board stops with key-order-changed and writes nothing", () => {
+    const out = mkdtempSync(join(tmpdir(), "chavi-reimport-"));
+    const viaArgs = [fixture("via/lily58.json"), fixture("saved/lily58.layout.json")];
+    expect(chavi("import", "via", "--out", out, ...viaArgs).status).toBe(0);
+    const layoutFile = join(out, "lily58.layout.json");
+    const keymapFile = join(out, "lily58-keymap.keymap.json");
+    const before = [readFileSync(layoutFile), readFileSync(keymapFile)];
+    const info = fixture("qmk/lily58-rev1.json");
+    const saved = fixture("saved/lily58.keymap.json");
+    const { status, stdout, stderr } = chavi("import", "qmk", "--out", out, info, saved);
+    expect({ status, stdout }).toEqual({ status: 1, stdout: "" });
+    expect(stderr).toMatch(new RegExp(`^${layoutFile}#/keys/2  error  key-order-changed  `));
+    expect(stderr).toContain("Import into an empty folder, or under another `id`.");
+    expect(readdirSync(out).toSorted()).toEqual([
+      "lily58-keymap.keymap.json",
+      "lily58.layout.json",
+    ]);
+    expect([readFileSync(layoutFile), readFileSync(keymapFile)]).toEqual(before);
+  });
+
   test("from QMK, --previous-layout and --previous-keymap name the files their issues point into", () => {
     const info = fixture("qmk/lily58-rev1.json");
     const saved = fixture("saved/lily58.keymap.json");
