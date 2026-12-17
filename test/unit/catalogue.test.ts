@@ -8,11 +8,19 @@ import {
   type KeymapInput,
   type LayoutInput,
 } from "../../src/index.ts";
+import { importQmk } from "../../src/importers/qmk.ts";
 import { importVial } from "../../src/importers/vial.ts";
 import { importVia } from "../../src/importers/via.ts";
 import { issueCodes } from "../../src/issues.ts";
 import { validateWith } from "../../src/validate.ts";
-import { badCases, badDocuments, badImports, badPairs, badVialImports } from "../corpus/bad.ts";
+import {
+  badCases,
+  badDocuments,
+  badImports,
+  badPairs,
+  badQmkImports,
+  badVialImports,
+} from "../corpus/bad.ts";
 
 const pairs = (issues: { code: string; path: string }[]) =>
   issues.map(({ code, path }): [string, string] => [code, path]);
@@ -52,6 +60,12 @@ describe("each known-bad document produces exactly its issues", () => {
 
   test.each(badVialImports)("Vial: $name", ({ input, options, issues, imports }) => {
     const result = importVial(input, options);
+    expect(result.ok).toBe(imports ?? false);
+    expect(pairs(result.issues)).toEqual(issues);
+  });
+
+  test.each(badQmkImports)("QMK: $name", ({ input, options, issues, imports }) => {
+    const result = importQmk(input, options);
     expect(result.ok).toBe(imports ?? false);
     expect(pairs(result.issues)).toEqual(issues);
   });
