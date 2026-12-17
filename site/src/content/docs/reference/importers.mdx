@@ -18,7 +18,7 @@ An Importer turns a firmware's files into a Layout and a Keymap. There are three
 
 - **VIA.** The definition is the board's VIA definition JSON, such as one from the `the-via/keyboards` repository. The saved keymap is a `.layout.json` from VIA's Save + Load pane.
 - **Vial.** The definition is the board's `vial.json`, built into its firmware. The saved keymap is a `.vil`, from Vial's File menu (where it is called a layout).
-- **QMK.** The keymap is a `keymap.json`: the file QMK Configurator downloads, one kept in a repository beside your firmware, or one `qmk c2json` writes from a `keymap.c`. A `keymap.json` beside a `keymap.c` that holds only settings has no Layers; run `qmk c2json` on the `keymap.c` for one that has. QMK allows comments and trailing commas in a `keymap.json`, but chavi-viz reads JSON only, so take them out first. The info is QMK's description of the board, which places its Keys. Download it from `https://keyboards.qmk.fm/v1/keyboards/<keyboard>/info.json`, where `<keyboard>` is the keymap's `keyboard`, such as `lily58/rev1`. The link needs the board's current name. chavi-viz fetches nothing itself; given only the keymap, [`chavi import qmk`](/reference/cli/#import) prints the link for its board.
+- **QMK.** The keymap is a `keymap.json`: the file QMK Configurator downloads, one kept in a repository beside your firmware, or one `qmk c2json` writes from a `keymap.c`. A `keymap.json` beside a `keymap.c` that holds only settings has no Layers; run `qmk c2json` on the `keymap.c` for one that has. QMK allows comments and trailing commas in a `keymap.json`, but chavi-viz reads JSON only, so take them out first. The info is QMK's description of the board, which places its Keys. Download it from `https://keyboards.qmk.fm/v1/keyboards/<keyboard>/info.json`, where `<keyboard>` is the keymap's `keyboard`, such as `lily58/rev1`; this needs nothing installed. The link needs the board's current name. With QMK set up (the `qmk` command and a checkout of `qmk_firmware`), `qmk info -kb <keyboard> -f json > info.json` writes the same board's info, and it follows old names too. chavi-viz fetches nothing itself; given only the keymap, [`chavi import qmk`](/reference/cli/#import) prints both for its board.
 
 ## `importVia` and `importVial`
 
@@ -153,7 +153,7 @@ interface QmkInput {
 }
 ```
 
-It returns an `ImportResult`, as the other Importers do. The info can be QMK's published file, which wraps the board as `{ "keyboards": { "lily58/rev1": … } }`, or the board on its own. A published file holding several boards gives the one the keymap's `keyboard` names, and an [`unknown-keyboard`](/reference/issue-codes/#unknown-keyboard) error when it holds none of that name.
+It returns an `ImportResult`, as the other Importers do. The info can be QMK's published file, which wraps the board as `{ "keyboards": { "lily58/rev1": … } }`, or the board on its own, as `qmk info -kb <keyboard> -f json` prints it. A published file holding several boards gives the one the keymap's `keyboard` names, and an [`unknown-keyboard`](/reference/issue-codes/#unknown-keyboard) error when it holds none of that name.
 
 ### Options
 
@@ -245,7 +245,7 @@ QMK's codes read as VIA's do: layer-taps, mod-taps and Layer keys alike. Besides
 
 - **Turned Keys are flat.** QMK lists nearly every turned Key flat, so a board's turned thumb Keys come in flat. Correct them in the Layout by hand, then keep it as [the next section](#keeping-a-corrected-layout) says, or import the board from a VIA definition instead.
 - **Encoders aren't shown.** A keymap whose `encoders` send something gets an [`encoders-ignored`](/reference/issue-codes/#encoders-ignored) warning.
-- **A board that lives only in a fork of QMK needs its own info file.** QMK publishes info files only for the boards in its own repository, so the link has none for it.
+- **A board that lives only in a fork of QMK needs its own info file.** QMK publishes info files only for the boards in its own repository, so the link has none for it. Run `qmk info -kb <keyboard> -f json > info.json` in a checkout of the fork instead.
 
 ### Keeping a corrected Layout
 

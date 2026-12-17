@@ -29,7 +29,7 @@ For Vial, you need the board's `vial.json` and the `.vil` you save from Vial's F
 npx chavi-viz import vial --out keymaps vial.json saved.vil
 ```
 
-For QMK, you need the board's info, which you download from QMK's site, and your `keymap.json`, such as the one QMK Configurator downloads. Given only the keymap, the command prints the link for its board's info. For example, for a Lily58:
+For QMK, you need the board's info, which you download from QMK's site or, with QMK set up, print with `qmk info -kb <keyboard> -f json > info.json`, and your `keymap.json`, such as the one QMK Configurator downloads. Given only the keymap, the command prints both ways to get its board's info. For example, for a Lily58:
 
 ```sh
 npx chavi-viz import qmk --out keymaps info.json keymap.json

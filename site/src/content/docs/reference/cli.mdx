@@ -290,11 +290,11 @@ chavi import qmk [options] <info> <keymap>
 
 Imports a board as a Layout and a Keymap. The arguments, in order:
 
-| Format | First file                                                                                                 | Second file                                                                              |
-| ------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `via`  | The board's VIA definition, a `.json` file.                                                                | The keymap saved from VIA's Save + Load pane, which VIA calls a layout (`.layout.json`). |
-| `vial` | The board's `vial.json`.                                                                                   | The keymap saved from Vial's File menu, which Vial calls a layout (`.vil`).              |
-| `qmk`  | The board's QMK info, as QMK publishes it at `https://keyboards.qmk.fm/v1/keyboards/<keyboard>/info.json`. | A `keymap.json`, as QMK Configurator downloads it or `qmk c2json` writes it.             |
+| Format | First file                                                                                                                                                    | Second file                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `via`  | The board's VIA definition, a `.json` file.                                                                                                                   | The keymap saved from VIA's Save + Load pane, which VIA calls a layout (`.layout.json`). |
+| `vial` | The board's `vial.json`.                                                                                                                                      | The keymap saved from Vial's File menu, which Vial calls a layout (`.vil`).              |
+| `qmk`  | The board's QMK info, as QMK publishes it at `https://keyboards.qmk.fm/v1/keyboards/<keyboard>/info.json`, or as `qmk info -kb <keyboard> -f json` prints it. | A `keymap.json`, as QMK Configurator downloads it or `qmk c2json` writes it.             |
 
 A Vial board's `vial.json` is built into its firmware. The repository's [`scripts/extract-vial-definition.py`](https://github.com/Amorpheuz/chavi-viz/tree/main/scripts) recovers it from a firmware file. See [Importers](/reference/importers/) for what each format imports and drops.
 
