@@ -62,11 +62,11 @@ export function keyOrderBreak(
 /**
  * A `key-order-changed` error at the first previous Key out of order, under
  * `/previous/layout`, where an earlier import lists the board's Keys in
- * another order than the fresh one; none where it doesn't. It names the
- * two Keys by where they sit, as the owner finds them on the board, not
- * by their places in a Layout the owner never sees. A previous
+ * another order than the fresh one; none where it doesn't. A previous
  * Layout from VIA or Vial often does, and its ids and edits would land on
- * the wrong Keys.
+ * the wrong Keys. It names the two Keys by where they sit, as the owner
+ * finds them on the board, not by their places in a Layout the owner never
+ * sees.
  */
 export function previousOrderIssues(
   previous: readonly unknown[],

@@ -37,7 +37,7 @@ interface BoardBase {
   /** Vial's tap dances, `TD(n)` by n, as the saved keymap holds them. */
   tapDances?: readonly TapDance[];
   /** Keycodes the files declare for themselves, by spelling, read before the firmware's table. */
-  declared?: KeycodeTable;
+  declaredKeycodes?: KeycodeTable;
   /** Whether the files declare the board split, as QMK's info does: then it is split unless `split` is false. */
   splitDeclared?: boolean;
   /**
@@ -185,7 +185,9 @@ export function importBoard(
   const lines = board.lines(keys);
   keys = keys.map((key, k) => (lines[k] === undefined ? key : { ...key, line: lines[k] }));
   const table =
-    board.declared === undefined ? rules.keycodes : new Map([...rules.keycodes, ...board.declared]);
+    board.declaredKeycodes === undefined
+      ? rules.keycodes
+      : new Map([...rules.keycodes, ...board.declaredKeycodes]);
   const bindings = readBindings(keys, board.layers, table, {
     custom: board.custom,
     labels: rules.labels,
