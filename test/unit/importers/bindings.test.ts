@@ -430,6 +430,75 @@ describe("keycodes as Vial saves them", () => {
   });
 });
 
+// Keys VIA and Vial save under their own, older names, which a QMK keymap
+// spells by QMK's short alias or its full name. Each reads alike whichever
+// spelling the file uses.
+describe("keycodes VIA, Vial and QMK share", () => {
+  test.each([
+    [
+      "NK_TOGG",
+      "QK_MAGIC_TOGGLE_NKRO",
+      "MAGIC_TOGGLE_NKRO",
+      { tap: "NKRO", name: "N-key rollover on/off" },
+    ],
+    [
+      "AG_SWAP",
+      "QK_MAGIC_SWAP_ALT_GUI",
+      "MAGIC_SWAP_ALT_GUI",
+      { tap: "Alt⇄GUI On", name: "Swap Alt and GUI on" },
+    ],
+    [
+      "AG_NORM",
+      "QK_MAGIC_UNSWAP_ALT_GUI",
+      "MAGIC_UNSWAP_ALT_GUI",
+      { tap: "Alt⇄GUI Off", name: "Swap Alt and GUI off" },
+    ],
+    // Tri-layer keys: which Layers they reach is set in the firmware, not
+    // the keymap, so they read as keys of their own, not Layer actions.
+    ["TL_LOWR", "QK_TRI_LAYER_LOWER", "FN_MO13", { tap: "Lower", name: "Tri-layer lower" }],
+    ["TL_UPPR", "QK_TRI_LAYER_UPPER", "FN_MO23", { tap: "Upper", name: "Tri-layer upper" }],
+  ])("%s, %s and VIA's %s", (qmk, full, via, binding) => {
+    for (const code of [qmk, full, via]) {
+      expect(one(code)).toEqual({ binding: { ...binding, code }, issues: [] });
+    }
+  });
+
+  // RGB modes: VIA and Vial save QMK's short alias, so the alias is the VIA
+  // spelling too. VIA has no test or twinkle key, and Vial no twinkle.
+  test.each([
+    ["RGB_M_P", "RGB_MODE_PLAIN", { tap: "RGB Plain", name: "Plain RGB mode" }],
+    ["RGB_M_B", "RGB_MODE_BREATHE", { tap: "RGB Breathe", name: "Breathing RGB mode" }],
+    ["RGB_M_R", "RGB_MODE_RAINBOW", { tap: "RGB Rainbow", name: "Rainbow RGB mode" }],
+    ["RGB_M_SW", "RGB_MODE_SWIRL", { tap: "RGB Swirl", name: "Swirl RGB mode" }],
+    ["RGB_M_SN", "RGB_MODE_SNAKE", { tap: "RGB Snake", name: "Snake RGB mode" }],
+    ["RGB_M_K", "RGB_MODE_KNIGHT", { tap: "RGB Knight", name: "Knight Rider RGB mode" }],
+    ["RGB_M_X", "RGB_MODE_XMAS", { tap: "RGB Xmas", name: "Christmas RGB mode" }],
+    ["RGB_M_G", "RGB_MODE_GRADIENT", { tap: "RGB Gradient", name: "Gradient RGB mode" }],
+    ["RGB_M_T", "RGB_MODE_RGBTEST", { tap: "RGB Test", name: "RGB test mode" }],
+    ["RGB_M_TW", "RGB_MODE_TWINKLE", { tap: "RGB Twinkle", name: "Twinkle RGB mode" }],
+  ])("%s, also VIA's spelling, and %s", (alias, full, binding) => {
+    for (const code of [alias, full]) {
+      expect(one(code)).toEqual({ binding: { ...binding, code }, issues: [] });
+    }
+  });
+
+  // Space Cadet Shift: a parenthesis on a tap, Shift on a hold, as a mod-tap reads.
+  test.each([
+    ["SC_LSPO", "QK_SPACE_CADET_LEFT_SHIFT_PARENTHESIS_OPEN", "KC_LSPO", "("],
+    ["SC_RSPC", "QK_SPACE_CADET_RIGHT_SHIFT_PARENTHESIS_CLOSE", "KC_RSPC", ")"],
+  ])("%s, %s and VIA's %s", (qmk, full, via, tap) => {
+    for (const code of [qmk, full, via]) {
+      expect(one(code)).toEqual({ binding: { tap, hold: "Shift", code }, issues: [] });
+    }
+  });
+
+  test("Space Cadet reads the owner's Labels for its parenthesis and its Shift", () => {
+    const labels = { KC_LPRN: "Open", KC_LSFT: "⇧", KC_RSFT: "R⇧" };
+    expect(one("SC_LSPO", { labels }).binding).toEqual({ tap: "Open", hold: "⇧", code: "SC_LSPO" });
+    expect(one("SC_RSPC", { labels }).binding).toEqual({ tap: ")", hold: "R⇧", code: "SC_RSPC" });
+  });
+});
+
 describe("lossy case: Vial TD(n)", () => {
   // As a .vil saves each tap dance: on tap, on hold, on double tap, on tap
   // and hold, then its tapping term.
@@ -605,9 +674,9 @@ describe("the keycode table", () => {
     expect(keycodes.get("KC_Q")?.label).toBe("Q");
   });
 
-  test("holds about 230 core keycodes", () => {
+  test("holds between 215 and 275 distinct keycode entries", () => {
     const entries = new Set(keycodes.values());
     expect(entries.size).toBeGreaterThanOrEqual(215);
-    expect(entries.size).toBeLessThanOrEqual(250);
+    expect(entries.size).toBeLessThanOrEqual(275);
   });
 });

@@ -46,14 +46,14 @@ export interface KeycodeNames {
 /**
  * Each Layer's Bindings, one per Key in the order given, from the keycode
  * at the Key's matrix position. A code the table names becomes a tap with
- * its Label; a Layer key becomes a Layer action; a layer-tap or mod-tap
- * becomes a tap and a hold; a modified key reads as its modifiers and the
- * key, `Ctrl+A`; a macro reads `Mn`; `ANY(x)` reads as `x` does. Every
- * such Binding keeps its code. The owner's `labels` are read first: one
- * for a keycode reaches it inside any code, and one for a whole code
- * replaces what its tap shows, but neither changes what a Binding does,
- * so a Layer action still reads as its Layer. Transparent
- * on the base Layer, with nothing below it, does nothing. A code that can't
+ * its Label; a Layer key becomes a Layer action; a layer-tap, a mod-tap or
+ * a Space Cadet Shift becomes a tap and a hold; a modified key reads as its
+ * modifiers and the key, `Ctrl+A`; a macro reads `Mn`; `ANY(x)` reads as
+ * `x` does. Every such Binding keeps its code. The owner's `labels` are
+ * read first: one for a keycode reaches it inside any code, and one for a
+ * whole code replaces what its tap shows, but neither changes what a
+ * Binding does, so a Layer action still reads as its Layer. Transparent on
+ * the base Layer, with nothing below it, does nothing. A code that can't
  * be read, or that names a Layer the keymap doesn't have, shows as written
  * with an `unknown-keycode` warning; what else is lost is warned about too.
  */
@@ -176,7 +176,8 @@ function readCode(code: unknown, at: Context): Reading {
   const user = code.match(/^USER(\d+)$/);
   if (user !== null) return custom(Number(user[1]));
 
-  const call = readCall(code);
+  // A Space Cadet key reads as the mod-tap it acts as, keeping its own code.
+  const call = readCall(spaceCadet.get(code) ?? code);
   if (call === undefined) return unknown;
   const { fn, args } = call;
   /** The Layer a Layer key's argument names, or why it can't be read. */
@@ -498,6 +499,19 @@ const modifierKeys = masksByName(
     "LCS=CS C_S=CS LCA=CA LCG=CG LSA=SA LSG=SG SGUI=SG SCMD=SG SWIN=SG LAG=AG " +
     "LCSG=CSG LCAG=CAG LSAG=SAG MEH=CSA HYPR=CSAG " +
     "RCS=RCS RCA=RCA RCG=RCG RSA=RSA RSG=RSG RAG=RAG RCSG=RCSG RCAG=RCAG RSAG=RSAG",
+);
+
+/**
+ * QMK's Space Cadet Shift keys, by every spelling, and the mod-tap each acts
+ * as: a parenthesis on a tap, Shift on a hold.
+ */
+const spaceCadet: ReadonlyMap<string, string> = new Map(
+  (
+    [
+      ["SC_LSPO KC_LSPO QK_SPACE_CADET_LEFT_SHIFT_PARENTHESIS_OPEN", "LSFT_T(KC_LPRN)"],
+      ["SC_RSPC KC_RSPC QK_SPACE_CADET_RIGHT_SHIFT_PARENTHESIS_CLOSE", "RSFT_T(KC_RPRN)"],
+    ] as const
+  ).flatMap(([spellings, modTap]) => spellings.split(" ").map((spelling) => [spelling, modTap])),
 );
 
 /** QMK's short mod-taps, such as `LCTL_T(kc)`, by the modifiers each holds. */
