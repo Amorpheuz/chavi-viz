@@ -30,8 +30,9 @@ const prefix = "chavi-playground";
 
 /** What goes in each box, whichever app wrote it. */
 const hints: Record<Box, string> = {
-  layout: "A VIA definition, a Vial vial.json, or a chavi Layout.",
-  keymap: "A keymap saved from VIA (.layout.json) or Vial (.vil), or a chavi Keymap.",
+  layout: "A VIA definition, a Vial vial.json, a QMK info file, or a chavi Layout.",
+  keymap:
+    "A keymap saved from VIA (.layout.json) or Vial (.vil), a QMK keymap.json, or a chavi Keymap.",
 };
 
 /**
@@ -83,7 +84,7 @@ export function mountPlayground(root: HTMLElement, options: PlaygroundOptions = 
         h(
           "span",
           { id: `${prefix}-split-hint`, class: `${prefix}-hint` },
-          "For a split keyboard imported from VIA or Vial. Its matrix rows decide which Half each Key is on.",
+          "For a split keyboard imported from VIA, Vial or QMK. Its matrix rows decide which Half each Key is on. A QMK board whose info says it is split is split without it.",
         ),
       ),
     ),
@@ -231,7 +232,7 @@ function showReading(
       h(
         "p",
         {},
-        "How the Layout reads shows here once one Layout can be read without errors, with or without its Keymap. A VIA definition or Vial vial.json needs its saved keymap too.",
+        "How the Layout reads shows here once one Layout can be read without errors, with or without its Keymap. A VIA definition, Vial vial.json or QMK info needs its keymap too.",
       ),
     );
     return;
