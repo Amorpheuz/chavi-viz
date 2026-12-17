@@ -404,7 +404,9 @@ function importCommand(args: string[]): number {
   const shared = {
     options,
     ...(labels === undefined ? {} : { labels }),
-    split: values.split === true,
+    // Left out unless asked for: QMK splits a board its info declares
+    // split unless told false, and there is no flag to say that.
+    ...(values.split === true ? { split: true } : {}),
   };
   const positions = read(positionsFile);
   const saved = read(savedFile);
@@ -502,7 +504,8 @@ interface ImportRunOptions {
   /** The --option values, for the formats that take them. */
   options: LayoutOptions;
   labels?: Labels;
-  split: boolean;
+  /** Left out unless --split is given, so QMK can split a board its info declares split. */
+  split?: boolean;
   previous?: Previous;
 }
 
@@ -771,7 +774,10 @@ Options:
                          read in QMK's spelling, as LM(1,MOD_LSFT)
   --split                Split the board into Halves by matrix row: the first
                          half of the rows is the left Half. It fails when
-                         those rows don't sit wholly left of the rest
+                         those rows don't sit wholly left of the rest.
+                         Without --split, a QMK board whose info declares it
+                         split is split anyway, or kept one piece with a
+                         split-ignored warning when its rows don't part it
   --previous-layout <file>
   --previous-keymap <file>
                          An earlier import you've edited since. Keys are
