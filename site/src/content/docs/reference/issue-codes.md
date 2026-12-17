@@ -319,6 +319,14 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 - **To fix:** Nothing to fix if one piece will do. To split it, set each Key's `half` in the Layout, or check the info's `matrix_size` and `matrix_pins`. In the API, `split: false` imports the board as one piece without this warning.
 - **Example:** an info that says the board is split, its Keys all on the first half of its rows, at `/info/matrix_size/rows`.
 
+### `keys-overlap`
+
+- **Severity:** warning.
+- **Reported by:** `importQmk`.
+- **Meaning:** The QMK layout lists Keys drawn over each other: two unturned Keys share more than 0.1 square units, as QMK lists them and before an ISO Enter gets its second rectangle. A layout often lists the Keys of options a board can't fit together, such as a 2u Backspace and the two Keys that can take its place. Every Key is imported as listed, since the info does not say which are fitted, and the message names each one by its place in the layout and its matrix position. A Key turned without a point to turn about is drawn unturned, so it counts. On a layout too large to measure every pair of Keys, thousands of them, or to check every ISO Enter's space once they are measured, the message says which, and every ISO Enter is left as QMK lists it, with or without Keys found over each other.
+- **To fix:** Nothing to fix if the board is drawn as you want. Otherwise delete the Keys the board doesn't have from the Layout, with their Bindings from the Keymap, or move them where they belong.
+- **Example:** a layout of two Keys drawn half over each other, at `/info/layouts/LAYOUT/layout`.
+
 ### `unknown-keycode`
 
 - **Severity:** warning.
