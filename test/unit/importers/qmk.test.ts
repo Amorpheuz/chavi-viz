@@ -256,6 +256,61 @@ describe("the layout and the name", () => {
     expect(result.layout.keys).toHaveLength(2);
   });
 
+  test("a published file holding several boards gives the one the keymap names", () => {
+    const published = {
+      keyboards: {
+        "pair/a": infoOf(pair, { keyboard_name: "Pair A" }),
+        small: infoOf([...pair, { matrix: [0, 2], x: 2, y: 0 }]),
+        "pair/b": infoOf(pair, { keyboard_name: "Pair B" }),
+      },
+    };
+    const result = importAndRender(published, keymapOf(["KC_A", "KC_B", "KC_C"]));
+    expect(found(result)).toEqual([]);
+    expect([result.layout.name, result.layout.keys.length]).toEqual(["Small", 3]);
+  });
+
+  describe("a keymap made for another board", () => {
+    const mismatch = (info: unknown, keymap: unknown) => {
+      const result = importAndRender(info, keymap);
+      return { found: found(result), message: result.issues[0]?.message ?? "" };
+    };
+
+    test("is warned about when the published file's board has another name", () => {
+      const published = { keyboards: { "pair/a": infoOf(pair) } };
+      const { found, message } = mismatch(published, keymapOf(["KC_A", "KC_B"]));
+      expect(found).toEqual([["warning", "keymap-board-mismatch", "/keymap/keyboard"]]);
+      expect(message).toContain('"small"');
+      expect(message).toContain('"pair/a"');
+      expect(message).toContain("renamed");
+    });
+
+    test("is warned about when the info's keyboard_folder is another board", () => {
+      const info = infoOf(pair, { keyboard_folder: "pair/a" });
+      const { found, message } = mismatch(info, keymapOf(["KC_A", "KC_B"]));
+      expect(found).toEqual([["warning", "keymap-board-mismatch", "/keymap/keyboard"]]);
+      expect(message).toContain('"pair/a"');
+    });
+
+    test("is never judged by keyboard_name, which is a name for people", () => {
+      const info = infoOf(pair, { keyboard_name: "Pair A", keyboard_folder: "small" });
+      expect(mismatch(info, keymapOf(["KC_A", "KC_B"])).found).toEqual([]);
+    });
+
+    test("can't be told from what `qmk info` prints, which names no folder", () => {
+      const keymap = { ...keymapOf(["KC_A", "KC_B"]), keyboard: "pair/b" };
+      expect(mismatch(infoOf(pair), keymap).found).toEqual([]);
+    });
+
+    test("can't be told when the keymap names no board, or a blank one", () => {
+      const published = { keyboards: { "pair/a": infoOf(pair) } };
+      const keymap = { layout: "LAYOUT", layers: [["KC_A", "KC_B"]] };
+      expect(mismatch(published, keymap).found).toEqual([]);
+      for (const keyboard of ["", " \t"]) {
+        expect(mismatch(published, { ...keymap, keyboard }).found).toEqual([]);
+      }
+    });
+  });
+
   test("a board the info doesn't name takes its name from the keymap's keyboard", () => {
     const info = { layouts: { LAYOUT: { layout: pair } } };
     const keymap = { ...keymapOf(["KC_A", "KC_B"]), keyboard: "handwired/pair" };
@@ -331,12 +386,86 @@ describe("issues", () => {
     ]);
   });
 
+  describe("a ZMK editor's keymap.json", () => {
+    test("of bindings written as text is ZMK's, at its first binding", () => {
+      const result = importQmk({
+        info: infoOf(pair),
+        keymap: keymapOf(["&kp A", "&kp B"], ["&trans", "&mo 1"]),
+      });
+      expect(found(result)).toEqual([["error", "invalid-value", "/keymap/layers/0/0"]]);
+      expect(result.issues[0]!.message).toContain("ZMK");
+      expect(result.issues[0]!.message).toContain('"&kp A"');
+    });
+
+    test("of bindings written as objects is ZMK's, at the first whose value is one", () => {
+      const binding = (value: string, ...params: string[]) => ({
+        value,
+        params: params.map((param) => ({ value: param, params: [] })),
+      });
+      const result = importQmk({
+        info: infoOf(pair),
+        keymap: keymapOf([], [{ value: 7 }, binding("&kp", "A")]),
+      });
+      expect(found(result)).toEqual([["error", "invalid-value", "/keymap/layers/1/1"]]);
+      expect(result.issues[0]!.message).toContain('"&kp"');
+    });
+
+    test("is found before anything else is checked", () => {
+      const keymap = { layers: [["&kp A"]], encoders: [[{ ccw: "KC_VOLD", cw: "KC_VOLU" }]] };
+      expect(found(importQmk({ info: [], keymap }))).toEqual([
+        ["error", "invalid-value", "/keymap/layers/0/0"],
+      ]);
+      const published = { keyboards: { "pair/a": infoOf(pair), "pair/b": infoOf(pair) } };
+      expect(found(importQmk({ info: published, keymap }))).toEqual([
+        ["error", "invalid-value", "/keymap/layers/0/0"],
+      ]);
+    });
+
+    test("is told from a QMK keymap by the & alone", () => {
+      const result = importAndRender(infoOf(pair), keymapOf(["KC_AMPR", "S(KC_7)"]));
+      expect(found(result)).toEqual([]);
+      const odd = importQmk({
+        info: infoOf(pair),
+        keymap: keymapOf([{ value: "KC_A" }, " &kp A"]),
+      });
+      expect(found(odd).map(([, code]) => code)).not.toContain("invalid-value");
+    });
+  });
+
+  test("encoders that send something are warned about once, and the board imports", () => {
+    // QMK's keymap schema: "encoders" is a list per Layer of { ccw, cw } per encoder.
+    const encoders = [
+      [{ ccw: "KC_TRNS", cw: "KC_NO" }],
+      [
+        { ccw: "_______", cw: "XXXXXXX" },
+        { ccw: "KC_VOLD", cw: "KC_VOLU" },
+      ],
+    ];
+    const result = importAndRender(infoOf(pair), { ...keymapOf(["KC_A", "KC_B"]), encoders });
+    expect(found(result)).toEqual([["warning", "encoders-ignored", "/keymap/encoders"]]);
+  });
+
+  test("encoders that send nothing, or can't be read, raise nothing", () => {
+    for (const encoders of [
+      [],
+      [[{ ccw: "KC_TRNS", cw: "KC_NO" }], []],
+      [[{ ccw: "", cw: "_______" }]],
+      "KC_VOLU",
+      [["KC_VOLU"], null, [{ ccw: 7, cw: ["KC_VOLU"] }]],
+      { ccw: "KC_VOLD", cw: "KC_VOLU" },
+    ]) {
+      const result = importAndRender(infoOf(pair), { ...keymapOf(["KC_A", "KC_B"]), encoders });
+      expect(found(result)).toEqual([]);
+    }
+  });
+
   test("a Key without its matrix position, pointed at inside the published file's wrapper", () => {
     const published = {
       last_updated: "2026-12-15 09:57:36 GMT",
       keyboards: { "handwired/pair": infoOf([pair[0], { x: 1, y: 0 }]) },
     };
-    expect(errors(published, keymapOf(["KC_A", "KC_B"]))).toEqual([
+    const keymap = { ...keymapOf(["KC_A", "KC_B"]), keyboard: "handwired/pair" };
+    expect(errors(published, keymap)).toEqual([
       ["error", "missing-field", "/info/keyboards/handwired~1pair/layouts/LAYOUT/layout/1/matrix"],
     ]);
   });
@@ -434,10 +563,27 @@ describe("issues", () => {
     ]);
   });
 
-  test("a published file holding more than one board", () => {
+  test("a published file holding several boards, none of them the one the keymap names", () => {
     const published = { keyboards: { "pair/a": infoOf(pair), "pair/b": infoOf(pair) } };
-    expect(errors(published, keymapOf(["KC_A", "KC_B"]))).toEqual([
-      ["error", "invalid-value", "/info/keyboards"],
+    const result = importQmk({ info: published, keymap: keymapOf(["KC_A", "KC_B"]) });
+    expect(found(result)).toEqual([["error", "unknown-keyboard", "/keymap/keyboard"]]);
+    expect(result.issues[0]!.message).toContain('"small"');
+    expect(result.issues[0]!.message).toContain('"pair/a", "pair/b"');
+    const nameless = { layout: "LAYOUT", layers: [["KC_A", "KC_B"]] };
+    expect(errors(published, nameless)).toEqual([
+      ["error", "unknown-keyboard", "/keymap/keyboard"],
+    ]);
+    for (const keyboard of ["", "  "]) {
+      const blank = importQmk({ info: published, keymap: { ...nameless, keyboard } });
+      expect(found(blank)).toEqual([["error", "unknown-keyboard", "/keymap/keyboard"]]);
+      expect(blank.issues[0]!.message).toContain('names no "keyboard"');
+    }
+    expect(result.issues[0]!.message).toContain("renamed");
+  });
+
+  test("a published file holding no boards, pointed at in the info", () => {
+    expect(errors({ keyboards: {} }, keymapOf(["KC_A", "KC_B"]))).toEqual([
+      ["error", "empty-list", "/info/keyboards"],
     ]);
   });
 
