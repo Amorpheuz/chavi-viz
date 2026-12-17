@@ -48,14 +48,14 @@ export interface KeycodeNames {
  * at the Key's matrix position. A code the table names becomes a tap with
  * its Label; a Layer key becomes a Layer action; a layer-tap, a mod-tap or
  * a Space Cadet Shift becomes a tap and a hold; a modified key reads as its
- * modifiers and the key, `Ctrl+A`. Every such Binding keeps its code. The
- * owner's `labels` are read first: one for a keycode reaches it inside any
- * code, and one for a whole code replaces what its tap shows, but neither
- * changes what a Binding does, so a Layer action still reads as its Layer.
- * Transparent on the base Layer, with nothing below it, does nothing. A
- * code that can't be read, or that names a Layer the keymap doesn't have,
- * shows as written with an `unknown-keycode` warning; what else is lost is
- * warned about too.
+ * modifiers and the key, `Ctrl+A`; a macro reads `Mn`; `ANY(x)` reads as
+ * `x` does. Every such Binding keeps its code. The owner's `labels` are
+ * read first: one for a keycode reaches it inside any code, and one for a
+ * whole code replaces what its tap shows, but neither changes what a
+ * Binding does, so a Layer action still reads as its Layer. Transparent on
+ * the base Layer, with nothing below it, does nothing. A code that can't
+ * be read, or that names a Layer the keymap doesn't have, shows as written
+ * with an `unknown-keycode` warning; what else is lost is warned about too.
  */
 export function readBindings(
   keys: readonly { row: number; col: number }[],
@@ -169,11 +169,12 @@ function readCode(code: unknown, at: Context): Reading {
   // The owner's Label for the whole code is translate's to apply.
   const named = at.table.get(code);
   if (named !== undefined) return tap(named);
-  const vial = code.match(/^(M|USER)(\d+)$/);
-  if (vial !== null) {
-    const n = Number(vial[2]);
-    return vial[1] === "M" ? tap({ label: `M${n}` }) : custom(n);
-  }
+  // A macro as Vial spells it, `Mn`, or as QMK does, `QK_MACRO_n` or
+  // `MC_n`, of which QMK defines 0 to 31.
+  const macro = code.match(/^(?:M(\d+)|(?:QK_MACRO_|MC_)([12]?\d|3[01]))$/);
+  if (macro !== null) return tap({ label: `M${Number(macro[1] ?? macro[2])}` });
+  const user = code.match(/^USER(\d+)$/);
+  if (user !== null) return custom(Number(user[1]));
 
   // A Space Cadet key reads as the mod-tap it acts as, keeping its own code.
   const call = readCall(spaceCadet.get(code) ?? code);
@@ -181,6 +182,12 @@ function readCode(code: unknown, at: Context): Reading {
   const { fn, args } = call;
   /** The Layer a Layer key's argument names, or why it can't be read. */
   const layer = (arg: string): { layer: string } | { unknown: string } => {
+    // A keymap.c's name for a Layer, which `qmk c2json` keeps.
+    if (/^[A-Za-z_]\w*$/.test(arg)) {
+      return {
+        unknown: `${JSON.stringify(code)} names its Layer ${arg}, and the file doesn't say which Layer that is, so the Key shows it as written. Give the Layer's number in its place.`,
+      };
+    }
     if (!/^\d+$/.test(arg)) return unknown;
     return Number(arg) < at.layerCount
       ? { layer: layerId(Number(arg)) }
@@ -190,16 +197,38 @@ function readCode(code: unknown, at: Context): Reading {
   };
   const number = args.length === 1 && /^\d+$/.test(args[0]!) ? Number(args[0]) : undefined;
 
+  // QMK Configurator wraps a code it has no button for as `ANY(x)`, which
+  // reads as `x` does, the owner's Label for `x` included, and keeps the
+  // whole text as its code. Wrappers inside it are taken off in a loop, up
+  // to a few deep, so no nesting overflows the stack or takes long to read.
+  if (fn === "ANY") {
+    let inner = args;
+    let wrapped = readCall(inner[0] ?? "");
+    for (let depth = 1; wrapped?.fn === "ANY"; depth++) {
+      if (depth === maxAnyDepth) return unknown;
+      inner = wrapped.args;
+      wrapped = readCall(inner[0] ?? "");
+    }
+    if (inner.length !== 1) return unknown;
+    const reading = translate(inner[0], at);
+    if ("unknown" in reading) return unknown;
+    const { binding } = reading;
+    if (binding === null || "none" in binding) return reading;
+    return { ...reading, binding: { ...binding, code } };
+  }
+
   if (fn === "MACRO" && number !== undefined) return tap({ label: `M${number}` });
   if (fn === "TD" && number !== undefined) return tapDance(code, number, at);
   if (fn === "CUSTOM" && number !== undefined) return custom(number);
-  if (fn === "DF" && number !== undefined) {
+  // `DF(n)` sets the default Layer until the board loses power; `PDF(n)` saves it.
+  if ((fn === "DF" || fn === "PDF") && number !== undefined) {
+    const sets = fn === "DF" ? "sets the default Layer" : "sets and saves the default Layer";
     return {
-      binding: { tap: `DF ${number}`, code },
+      binding: { tap: `${fn} ${number}`, code },
       lost: [
         {
           code: "default-layer-unsupported",
-          message: `${code} sets the default Layer, which chavi-viz can't show, so the Key reads DF ${number}.`,
+          message: `${code} ${sets}, which chavi-viz can't show, so the Key reads ${fn} ${number}.`,
         },
       ],
     };
@@ -330,26 +359,37 @@ const spoken = ({ name }: { name?: string }): { name?: string } =>
 function readCall(code: string): { fn: string; args: string[] } | undefined {
   const call = code.match(/^([A-Z][A-Z0-9_]*)\((.*)\)$/s);
   if (call === null) return undefined;
-  const args = [""];
+  const inside = call[2]!;
+  const args: string[] = [];
   let depth = 0;
-  for (const char of call[2]!) {
+  let start = 0;
+  // By index, slicing each argument once, so a long code is read in one pass.
+  for (let i = 0; i < inside.length; i++) {
+    const char = inside[i];
     if (char === "(") depth++;
     if (char === ")") depth--;
     if (depth < 0) return undefined;
-    if (char === "," && depth === 0) args.push("");
-    else args[args.length - 1] += char;
+    if (char === "," && depth === 0) {
+      args.push(inside.slice(start, i).trim());
+      start = i + 1;
+    }
   }
-  return depth === 0 ? { fn: call[1]!, args: args.map((arg) => arg.trim()) } : undefined;
+  args.push(inside.slice(start).trim());
+  return depth === 0 ? { fn: call[1]!, args } : undefined;
 }
 
 /**
  * A modified key such as `LCTL(LSFT(KC_A))`, as its modifiers and the key
- * joined by `+`, or undefined when either can't be read.
+ * joined by `+`, or undefined when either can't be read. QMK has 8
+ * modifiers, so a key wrapped more than 8 deep isn't read, and no nesting
+ * takes long to read.
  */
 function modified(code: string, lookup: Lookup): KeyLabel | undefined {
   let mask = 0;
   let inner = code;
+  let depth = 0;
   for (let call = readCall(inner); call !== undefined; call = readCall(inner)) {
+    if (++depth > maxModifierDepth) return undefined;
     const bits = modifierKeys[call.fn];
     if (bits === undefined || call.args.length !== 1) return undefined;
     mask |= bits;
@@ -365,6 +405,12 @@ function joined(labels: readonly KeyLabel[]): KeyLabel {
   if (labels.every(({ name }) => name === undefined)) return { label };
   return { label, name: labels.map(({ label, name }) => name ?? label).join("+") };
 }
+
+/** How many modifier wrappers deep a key is read, one per modifier; one deeper shows as written. */
+const maxModifierDepth = 8;
+
+/** How many `ANY(` wrappers deep a code is read; one deeper shows as written. */
+const maxAnyDepth = 8;
 
 const transparent = new Set(["KC_TRNS", "KC_TRANSPARENT", "_______"]);
 const none = new Set(["KC_NO", "XXXXXXX"]);

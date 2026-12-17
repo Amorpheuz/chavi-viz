@@ -37,6 +37,8 @@ interface BoardBase {
   custom?: readonly (KeyLabel | undefined)[];
   /** Vial's tap dances, `TD(n)` by n, as the saved keymap holds them. */
   tapDances?: readonly TapDance[];
+  /** Keycodes the files declare for themselves, by spelling, read before the firmware's table. */
+  declared?: KeycodeTable;
 }
 
 /**
@@ -154,7 +156,9 @@ export function importBoard(
     const lines = matrixLines(keys);
     keys = keys.map((key, k) => (lines[k] === undefined ? key : { ...key, line: lines[k] }));
   }
-  const bindings = readBindings(keys, board.layers, rules.keycodes, {
+  const table =
+    board.declared === undefined ? rules.keycodes : new Map([...rules.keycodes, ...board.declared]);
+  const bindings = readBindings(keys, board.layers, table, {
     custom: board.custom,
     labels: rules.labels,
     tapDances: board.tapDances,

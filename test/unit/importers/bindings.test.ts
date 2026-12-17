@@ -117,6 +117,21 @@ describe("modified keys read as their modifiers and the key", () => {
     expect(one(code)).toEqual({ binding: { tap, code }, issues: [] });
   });
 
+  test("up to 8 deep; deeper shows as written, and is read quickly however deep", () => {
+    const nest = (depth: number) => "LCTL(".repeat(depth) + "KC_A" + ")".repeat(depth);
+    expect(one(nest(8))).toEqual({ binding: { tap: "Ctrl+A", code: nest(8) }, issues: [] });
+    expect(one(nest(9))).toEqual({
+      binding: { tap: nest(9), code: nest(9) },
+      issues: [["warning", "unknown-keycode", "/keymap/layers/1/0"]],
+    });
+
+    // About 1 MB: read in a time that grows with its length, not its square.
+    const started = performance.now();
+    const { issues } = one(nest(200_000));
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(issues).toEqual([["warning", "unknown-keycode", "/keymap/layers/1/0"]]);
+  });
+
   test("a symbol keeps its spoken name, with the modifiers", () => {
     expect(one("LGUI(KC_UP)").binding).toEqual({
       tap: "GUI+↑",
@@ -228,6 +243,40 @@ describe("lossy case: DF(n)", () => {
       binding: { tap: "DF 1", code: "DF(1)" },
       issues: warned("default-layer-unsupported"),
     });
+  });
+});
+
+describe("lossy case: PDF(n)", () => {
+  test("reads PDF n, as chavi-viz can't show a default Layer being saved", () => {
+    expect(one("PDF(2)")).toEqual({
+      binding: { tap: "PDF 2", code: "PDF(2)" },
+      issues: warned("default-layer-unsupported"),
+    });
+  });
+});
+
+describe("lossy case: A Layer by C name", () => {
+  // A keymap.c names its Layers, and `qmk c2json` keeps those names, but
+  // nothing in the file says which Layer a name means.
+  test.each([["MO(_NAV)"], ["LT(_RAISE, KC_SPC)"], ["TG(NAV)"], ["LM(_NAV, MOD_LSFT)"]])(
+    "%s shows as written",
+    (code) => {
+      expect(one(code)).toEqual({
+        binding: { tap: code, code },
+        issues: warned("unknown-keycode"),
+      });
+    },
+  );
+
+  test("its message says to number the Layer", () => {
+    const { issues } = readBindings(
+      [{ row: 0, col: 0 }],
+      [{ codes: [[{ code: "LT(_RAISE, KC_SPC)", path: "/keymap/layers/0/0" }]] }],
+      keycodes,
+    );
+    expect(issues.map(({ message }) => message)).toEqual([
+      "\"LT(_RAISE, KC_SPC)\" names its Layer _RAISE, and the file doesn't say which Layer that is, so the Key shows it as written. Give the Layer's number in its place.",
+    ]);
   });
 });
 

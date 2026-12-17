@@ -278,8 +278,8 @@ export const issueDocs = {
     severity: ["warning"],
     reportedBy: ["importVia", "importVial", "importQmk"],
     meaning:
-      "A keycode is one chavi-viz cannot name: a name it does not list, a VIA hex value, a custom keycode the definition does not name, a Layer number past the saved keymap's last Layer, or a tap dance the saved keymap does not define. The Key shows the code as written.",
-    fix: "Nothing to fix if the code is what you want shown. To show a name, pass it as a Label, with `labels`. If it names a Layer or custom keycode that does not exist, check that the saved keymap and the definition belong together.",
+      "A keycode is one chavi-viz cannot name: a name it does not list, such as QMK's audio, music and MIDI codes, a VIA hex value, a custom keycode the definition does not name, a Layer number past the saved keymap's last Layer, a Layer named as a keymap.c names it, as in `MO(_NAV)`, or a tap dance the saved keymap does not define. The Key shows the code as written.",
+    fix: "Nothing to fix if the code is what you want shown. To show a name, pass it as a Label, with `labels`. If it names a Layer or custom keycode that does not exist, check that the saved keymap and the definition belong together. If it names a Layer by name, give the Layer's number in its place.",
   },
   "layer-mod-dropped": {
     group: "importer",
@@ -294,7 +294,7 @@ export const issueDocs = {
     severity: ["warning"],
     reportedBy: ["importVia", "importVial", "importQmk"],
     meaning:
-      "A `DF(n)` key sets the default Layer, which chavi-viz cannot show. The Key reads `DF n`.",
+      "A `DF(n)` key sets the default Layer, or a QMK `PDF(n)` key sets and saves it, which chavi-viz cannot show. The Key reads `DF n` or `PDF n`.",
     fix: "Nothing to fix. Name the Key by hand if you want something clearer.",
   },
   "tap-dance-partial": {

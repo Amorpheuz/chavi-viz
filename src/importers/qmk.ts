@@ -6,7 +6,7 @@ import { count, Issues, pointerToken } from "../issues.ts";
 import type { SourceCode, SourceLayer } from "./bindings.ts";
 import type { Matrix } from "./geometry.ts";
 import { outlineBox, type BuiltKey } from "./build.ts";
-import { keycodes, type Labels } from "./keycodes.ts";
+import { keycodes, type KeycodeTable, type KeyLabel, type Labels } from "./keycodes.ts";
 import {
   importBoard,
   type ImporterOptions,
@@ -81,7 +81,28 @@ function readQmk(input: QmkInput, issues: Issues): PlacedBoard | undefined {
   const layers = layOut(keymap.layers, keys, issues);
   if (layers === undefined) return undefined;
   const matrix = readMatrix(info, at, keys, layout.at);
-  return { name, keys, matrix: matrix.size, matrixRowsPath: matrix.rowsPath, layers };
+  const declared = declaredKeycodes(keymap.fields.keycodes);
+  return { name, keys, matrix: matrix.size, matrixRowsPath: matrix.rowsPath, layers, declared };
+}
+
+/**
+ * The keycodes a keymap.json declares in its `keycodes`, each entry a
+ * `key`, with an optional `label` and `aliases` as QMK's keymap schema has
+ * them: each shows its `label`, else its `key`, under the key and each
+ * alias. An entry that can't be read is left out, so its code stays unknown.
+ */
+function declaredKeycodes(declared: unknown): KeycodeTable {
+  const table = new Map<string, KeyLabel>();
+  if (!Array.isArray(declared)) return table;
+  for (const entry of declared) {
+    if (!isFields(entry) || typeof entry.key !== "string") continue;
+    const shown = { label: typeof entry.label === "string" ? entry.label : entry.key };
+    const aliases = Array.isArray(entry.aliases) ? entry.aliases : [];
+    for (const spelling of [entry.key, ...aliases]) {
+      if (typeof spelling === "string") table.set(spelling, shown);
+    }
+  }
+  return table;
 }
 
 /**
