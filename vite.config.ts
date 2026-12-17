@@ -77,6 +77,7 @@ const config: UserConfig = defineConfig({
       index: "src/index.ts",
       "importers/via": "src/importers/via.ts",
       "importers/vial": "src/importers/vial.ts",
+      "importers/qmk": "src/importers/qmk.ts",
       "importers/shared": "src/importers/shared.ts",
       cli: "src/cli/index.ts",
     },
@@ -91,9 +92,10 @@ const config: UserConfig = defineConfig({
   },
   fmt: {
     // Golden pages are snapshots: render writes them, and a reformat would
-    // fail the comparison. VIA's definitions are GPL copies kept as published,
-    // so a reformat would be a change needing its own notice. The hard cases
-    // keep one Key to a line, so each Key's geometry and Line read as one row.
+    // fail the comparison. VIA's definitions and QMK's info files are GPL
+    // copies kept as published, so a reformat would be a change needing its
+    // own notice. The hard cases keep one Key to a line, so each Key's
+    // geometry and Line read as one row.
     // release-please writes the changelog and its manifest in its own style,
     // and the release build runs `vp check` on the commit that holds them.
     ignorePatterns: [
@@ -101,6 +103,7 @@ const config: UserConfig = defineConfig({
       "CHANGELOG.md",
       "test/golden/*.html",
       "test/fixtures/via/*.json",
+      "test/fixtures/qmk/*.json",
       "test/fixtures/hard-cases/*.json",
     ],
   },

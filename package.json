@@ -34,6 +34,10 @@
       "types": "./dist/importers/vial.d.ts",
       "default": "./dist/importers/vial.js"
     },
+    "./importers/qmk": {
+      "types": "./dist/importers/qmk.d.ts",
+      "default": "./dist/importers/qmk.js"
+    },
     "./importers/shared": {
       "types": "./dist/importers/shared.d.ts",
       "default": "./dist/importers/shared.js"

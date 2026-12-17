@@ -10,14 +10,17 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ChaviError, check, migrate, numberHalf, readLines, render, validate } from "chavi-viz";
+import { importQmk } from "chavi-viz/importers/qmk";
 import { merge, relabel } from "chavi-viz/importers/shared";
 import { importVial } from "chavi-viz/importers/vial";
 import { importVia } from "chavi-viz/importers/via";
 import manifest from "chavi-viz/package.json" with { type: "json" };
 
 import definition from "./pair.definition.json" with { type: "json" };
+import info from "./pair.info.json" with { type: "json" };
 import keymap from "./pair.keymap.json" with { type: "json" };
 import layout from "./pair.layout.json" with { type: "json" };
+import qmkKeymap from "./pair.qmk.keymap.json" with { type: "json" };
 import saved from "./pair.saved.layout.json" with { type: "json" };
 
 const root = dirname(fileURLToPath(import.meta.resolve("chavi-viz/package.json")));
@@ -71,6 +74,13 @@ test("the VIA Importer imports a board that renders", () => {
 
 test("the Vial Importer imports a board that renders", () => {
   const result = importVial({ definition, keymap: vil });
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.keymap.layers[0].bindings[1].hold.layer, "layer-1");
+  assert.match(render(result.layout, result.keymap), /^<section class="chavi" id="pair-keymap"/);
+});
+
+test("the QMK Importer imports a board that renders", () => {
+  const result = importQmk({ info, keymap: qmkKeymap });
   assert.deepEqual(result.issues, []);
   assert.equal(result.keymap.layers[0].bindings[1].hold.layer, "layer-1");
   assert.match(render(result.layout, result.keymap), /^<section class="chavi" id="pair-keymap"/);

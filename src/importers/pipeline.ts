@@ -1,11 +1,12 @@
 // The stages every Importer shares, run over the source board a reader
 // makes of its files: Geometry, Build, Halves when asked, Lines from
 // matrix rows, Bindings, Prune, then writing the documents, Merge and
-// Validate.
+// Validate. A board whose Keys the reader has placed itself skips
+// Geometry and Build, and its Lines don't come from matrix rows.
 import type { Issue } from "../issues.ts";
 import type { KeymapInput, LayoutInput } from "../types.ts";
 import { layerId, readBindings, type SourceLayer, type TapDance } from "./bindings.ts";
-import { buildKeys, type PlacementRule } from "./build.ts";
+import { buildKeys, type BuiltKey, type PlacementRule } from "./build.ts";
 import { writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
 import { splitHalves } from "./halves.ts";
@@ -17,25 +18,50 @@ import { steps } from "../migrate.ts";
 
 /**
  * What a reader makes of a firmware's files: the board's name and id, its
- * KLE rows, its matrix, the choice for each layout option group, each saved
- * Layer's keycodes, the names it gives its own keycodes, and its tap dances.
+ * Keys, either as KLE rows to place or already placed, its matrix, each
+ * saved Layer's keycodes, the names it gives its own keycodes, and its tap
+ * dances.
  */
-export interface SourceBoard {
+export type SourceBoard = KleBoard | PlacedBoard;
+
+/** What every source board has, however its Keys are given. */
+interface BoardBase {
   name: string;
   /** The Layout's id when the name can't give one of the board's own. */
   id?: string | undefined;
-  /** The definition's KLE rows, as written. */
-  rows: unknown;
-  /** A JSON Pointer to the KLE rows in the input. */
-  rowsPath: string;
   matrix: Matrix;
-  /** The choice for each layout option group fitted; a group left out isn't fitted. */
-  choices: ReadonlyMap<number, number>;
+  /** A JSON Pointer to the matrix's row count in the input, which a split that fails points at. */
+  matrixRowsPath: string;
   layers: readonly SourceLayer[];
   /** The definition's names for its custom keycodes, by number; one it doesn't name is undefined. */
   custom?: readonly (KeyLabel | undefined)[];
   /** Vial's tap dances, `TD(n)` by n, as the saved keymap holds them. */
   tapDances?: readonly TapDance[];
+}
+
+/**
+ * A board whose Keys are KLE rows, as VIA and Vial write them, with the
+ * choice for each layout option group and the app's rule for placing it.
+ * Its Lines come from its matrix rows.
+ */
+export interface KleBoard extends BoardBase {
+  /** The definition's KLE rows, as written. */
+  rows: unknown;
+  /** A JSON Pointer to the KLE rows in the input. */
+  rowsPath: string;
+  /** The choice for each layout option group fitted; a group left out isn't fitted. */
+  choices: ReadonlyMap<number, number>;
+  /** The app's rule for moving a chosen option's Keys into place. */
+  placement: PlacementRule;
+}
+
+/**
+ * A board whose Keys the reader has already placed, with the board's
+ * top-left corner at the origin, each with its matrix position and the
+ * path it came from. Matrix rows don't give it Lines.
+ */
+export interface PlacedBoard extends BoardBase {
+  keys: readonly BuiltKey[];
 }
 
 /** The options every Importer takes, beside its layout options and Labels. */
@@ -74,8 +100,6 @@ export interface ImporterOptions {
 
 /** What one Importer brings to the shared stages, and the caller's ids. */
 export interface ImporterRules {
-  /** The app's rule for moving a chosen option's Keys into place. */
-  placement: PlacementRule;
   /** The firmware's keycodes, by the spelling its files use. */
   keycodes: KeycodeTable;
   ids?: ImportIds | undefined;
@@ -112,18 +136,24 @@ export function importBoard(
   const issues = [...readIssues];
   const failed = () => issues.some(({ severity }) => severity === "error");
   if (board === undefined) return { ok: false, issues };
-  const geometry = readGeometry(board.rows, board.rowsPath, board.matrix);
-  issues.push(...geometry.issues);
-  if (failed()) return { ok: false, issues };
-
-  let keys = buildKeys(geometry.keys, board.choices, rules.placement);
+  let keys: BuiltKey[];
+  if ("keys" in board) {
+    keys = [...board.keys];
+  } else {
+    const geometry = readGeometry(board.rows, board.rowsPath, board.matrix);
+    issues.push(...geometry.issues);
+    if (failed()) return { ok: false, issues };
+    keys = buildKeys(geometry.keys, board.choices, board.placement);
+  }
   if (rules.split === true) {
-    const halves = splitHalves(keys, board.matrix);
+    const halves = splitHalves(keys, board.matrix, board.matrixRowsPath);
     keys = halves.keys;
     issues.push(...halves.issues);
   }
-  const lines = matrixLines(keys);
-  keys = keys.map((key, k) => (lines[k] === undefined ? key : { ...key, line: lines[k] }));
+  if (!("keys" in board)) {
+    const lines = matrixLines(keys);
+    keys = keys.map((key, k) => (lines[k] === undefined ? key : { ...key, line: lines[k] }));
+  }
   const bindings = readBindings(keys, board.layers, rules.keycodes, {
     custom: board.custom,
     labels: rules.labels,

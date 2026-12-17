@@ -73,7 +73,6 @@ export function importVial(input: VialInput, options: VialOptions = {}): ImportR
     issues,
   );
   return importBoard(board, issues.list, {
-    placement: vialPlacement,
     keycodes,
     ids: isFields(id) ? id : undefined,
     labels: isFields(labels) ? (labels as Labels) : undefined,
@@ -138,7 +137,9 @@ function readVial(
     rows: definition.rows,
     rowsPath: "/definition/layouts/keymap",
     matrix: definition.matrix,
+    matrixRowsPath: "/definition/matrix/rows",
     choices: chosen.choices,
+    placement: vialPlacement,
     layers,
     custom: customKeycodes(definition.fields.customKeycodes),
     tapDances: readTapDances(saved.tap_dance, spellHex),

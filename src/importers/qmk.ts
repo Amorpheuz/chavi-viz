@@ -1,0 +1,404 @@
+// The QMK Importer: a board's QMK info and a keymap.json, to a Layout and a
+// Keymap. QMK's reader places the layout's Keys itself and lays each
+// Layer's keycodes out by matrix position, and the shared stages do the rest.
+import { isFields, type Fields } from "../fields.ts";
+import { count, Issues, pointerToken } from "../issues.ts";
+import type { SourceCode, SourceLayer } from "./bindings.ts";
+import type { Matrix } from "./geometry.ts";
+import { outlineBox, type BuiltKey } from "./build.ts";
+import { keycodes, type Labels } from "./keycodes.ts";
+import {
+  importBoard,
+  type ImporterOptions,
+  type ImportResult,
+  type PlacedBoard,
+} from "./pipeline.ts";
+
+export type { ImportIds } from "./documents.ts";
+export type { KeyLabel, Labels } from "./keycodes.ts";
+export type { ImporterOptions, ImportResult } from "./pipeline.ts";
+
+/** The two files QMK works from, each parsed from JSON. */
+export interface QmkInput {
+  /** The board's info: what `qmk info -kb <keyboard> -f json` prints, or QMK's published `info.json`. */
+  info: unknown;
+  /** The user's `keymap.json`, as QMK Configurator downloads it or `qmk c2json` writes it. */
+  keymap: unknown;
+}
+
+/** How to import a QMK board. */
+export interface QmkOptions extends ImporterOptions {
+  /**
+   * The owner's Labels by keycode, as the keymap spells it, read before
+   * chavi-viz's own, as in `{ "KC_LGUI": "⌘" }`. One for a keycode
+   * reaches it inside other codes too, such as `LGUI(KC_C)` or a mod-tap's
+   * hold; one for a whole code replaces what its tap shows. Neither
+   * changes what a Binding does.
+   */
+  labels?: Labels;
+}
+
+/**
+ * Imports a board from its QMK info and a keymap.json: a Layout of the
+ * layout the keymap names, its Keys in that layout's order, and a Keymap of
+ * every Layer that does something or that a Key turns on, with ids
+ * `layer-0`, `layer-1`, …. It never throws; see {@link ImportResult}.
+ */
+export function importQmk(input: QmkInput, options: QmkOptions = {}): ImportResult {
+  // Callers in plain JavaScript can pass anything, and an import never
+  // throws, so options that aren't objects are none.
+  const { id, labels, split, previous } = isFields(options) ? options : {};
+  const issues = new Issues();
+  const board = readQmk(input, issues);
+  return importBoard(board, issues.list, {
+    keycodes,
+    ids: isFields(id) ? id : undefined,
+    labels: isFields(labels) ? (labels as Labels) : undefined,
+    split: split === true,
+    previous: isFields(previous) ? previous : undefined,
+  });
+}
+
+/**
+ * QMK's reader: the source board of an info and a keymap, or undefined when
+ * either can't be read.
+ */
+function readQmk(input: QmkInput, issues: Issues): PlacedBoard | undefined {
+  if (!isFields(input)) {
+    issues.error("invalid-type", "", "Pass the two files as { info, keymap }.");
+    return undefined;
+  }
+  const board = unwrap(input.info, issues);
+  const keymap = readKeymap(input.keymap, issues);
+  if (board === undefined || keymap === undefined) return undefined;
+  const { info, at } = board;
+  const name = boardName(info, at, keymap.fields, issues);
+  const layout = findLayout(info, at, keymap.layout, issues);
+  if (layout === undefined) return undefined;
+  const listed = readKeys(layout.keys, layout.at, issues);
+  if (listed === undefined || name === undefined) return undefined;
+  const keys = toOrigin(listed);
+  const layers = layOut(keymap.layers, keys, issues);
+  if (layers === undefined) return undefined;
+  const matrix = readMatrix(info, at, keys, layout.at);
+  return { name, keys, matrix: matrix.size, matrixRowsPath: matrix.rowsPath, layers };
+}
+
+/**
+ * The board an info describes, and a JSON Pointer to it: the info itself,
+ * as `qmk info` prints it, or the one board in QMK's published file, which
+ * wraps it as `{ keyboards: { "<name>": … } }`. Undefined when there is
+ * no one board.
+ */
+function unwrap(info: unknown, issues: Issues): { info: Fields; at: string } | undefined {
+  if (!isFields(info)) {
+    issues.error("invalid-type", "/info", "A board's QMK info must be an object.");
+    return undefined;
+  }
+  const { keyboards } = info;
+  if (!isFields(keyboards)) return { info, at: "/info" };
+  const boards = Object.entries(keyboards);
+  if (boards.length !== 1) {
+    issues.error(
+      "invalid-value",
+      "/info/keyboards",
+      `QMK's published info file holds ${count(boards.length, "board")}; pass the file of the one board the keymap is for.`,
+    );
+    return undefined;
+  }
+  const [[name, board]] = boards as [[string, unknown]];
+  const at = `/info/keyboards/${pointerToken(name)}`;
+  if (!isFields(board)) {
+    issues.error("invalid-type", at, "A board in QMK's published info file must be an object.");
+    return undefined;
+  }
+  return { info: board, at };
+}
+
+/** A keymap.json's fields, the layout it names and its Layers, or undefined when it can't be read. */
+function readKeymap(
+  keymap: unknown,
+  issues: Issues,
+): { fields: Fields; layout: string; layers: unknown[][] } | undefined {
+  if (!isFields(keymap)) {
+    issues.error("invalid-type", "/keymap", "A QMK keymap.json must be an object.");
+    return undefined;
+  }
+  const { layout, layers } = keymap;
+  let readable = true;
+  if (layout === undefined) {
+    issues.error(
+      "missing-field",
+      "/keymap/layout",
+      'A keymap.json needs its "layout": the name of the LAYOUT macro its Layers fill.',
+    );
+    readable = false;
+  } else if (typeof layout !== "string") {
+    issues.error("invalid-type", "/keymap/layout", 'A keymap.json\'s "layout" must be a name.');
+    readable = false;
+  }
+  if (layers === undefined) {
+    issues.error(
+      "missing-field",
+      "/keymap/layers",
+      'A keymap.json needs its "layers". One beside a keymap.c holds only settings; run `qmk c2json` on the keymap.c to get one with its Layers.',
+    );
+    return undefined;
+  }
+  if (!Array.isArray(layers)) {
+    issues.error(
+      "invalid-type",
+      "/keymap/layers",
+      'A keymap.json\'s "layers" must be a list of Layers.',
+    );
+    return undefined;
+  }
+  if (layers.length === 0) {
+    issues.error("empty-list", "/keymap/layers", "A keymap.json needs at least one Layer.");
+    return undefined;
+  }
+  layers.forEach((layer: unknown, place) => {
+    if (Array.isArray(layer)) return;
+    issues.error(
+      "invalid-type",
+      `/keymap/layers/${place}`,
+      "Each Layer must be a list of keycodes.",
+    );
+    readable = false;
+  });
+  return readable
+    ? { fields: keymap, layout: layout as string, layers: layers as unknown[][] }
+    : undefined;
+}
+
+/**
+ * The board's name: the info's `keyboard_name`, or the keymap's `keyboard`
+ * when the info has none. Undefined when neither file names it.
+ */
+function boardName(info: Fields, at: string, keymap: Fields, issues: Issues): string | undefined {
+  for (const name of [info.keyboard_name, keymap.keyboard]) {
+    if (typeof name === "string" && name.trim() !== "") return name;
+  }
+  issues.error(
+    "missing-field",
+    `${at}/keyboard_name`,
+    'The board needs a name: the info\'s "keyboard_name", or the keymap\'s "keyboard".',
+  );
+  return undefined;
+}
+
+/**
+ * The Keys of the layout a keymap names, and a JSON Pointer to them: the
+ * layout of that name, or the one an alias of that name in
+ * `layout_aliases` stands for. Undefined when the info has no such layout.
+ */
+function findLayout(
+  info: Fields,
+  at: string,
+  named: string,
+  issues: Issues,
+): { keys: unknown[]; at: string } | undefined {
+  const { layouts } = info;
+  if (!isFields(layouts)) {
+    if (layouts === undefined) {
+      issues.error("missing-field", `${at}/layouts`, 'A board\'s QMK info needs its "layouts".');
+    } else {
+      issues.error(
+        "invalid-type",
+        `${at}/layouts`,
+        'A board\'s "layouts" must be an object of layouts by name.',
+      );
+    }
+    return undefined;
+  }
+  const aliases = isFields(info.layout_aliases) ? info.layout_aliases : {};
+  const alias = aliases[named];
+  const name = !Object.hasOwn(layouts, named) && typeof alias === "string" ? alias : named;
+  if (!Object.hasOwn(layouts, name)) {
+    const known = Object.keys(layouts)
+      .map((known) => JSON.stringify(known))
+      .join(", ");
+    issues.error(
+      "invalid-value",
+      "/keymap/layout",
+      `The info has no layout ${JSON.stringify(named)}${known === "" ? "" : `; it has ${known}`}.`,
+    );
+    return undefined;
+  }
+  const layoutAt = `${at}/layouts/${pointerToken(name)}/layout`;
+  const layout = layouts[name];
+  const keys = isFields(layout) ? layout.layout : undefined;
+  if (!Array.isArray(keys)) {
+    issues.error("invalid-type", layoutAt, 'A layout\'s "layout" must be a list of Keys.');
+    return undefined;
+  }
+  if (keys.length === 0) {
+    issues.error("empty-list", layoutAt, "A layout needs at least one Key.");
+    return undefined;
+  }
+  return { keys, at: layoutAt };
+}
+
+/**
+ * The Keys of a layout, placed as QMK lists them, or undefined when one
+ * can't be read. Each needs its matrix position, `[row, col]`, which no
+ * other Key has, and its `x` and `y`; `w` and `h` are 1, and `r`, `rx`
+ * and `ry` 0, when left out.
+ */
+function readKeys(listed: unknown[], at: string, issues: Issues): BuiltKey[] | undefined {
+  const keys: BuiltKey[] = [];
+  const wired = new Set<string>();
+  let readable = true;
+  listed.forEach((key, k) => {
+    const read = readKey(key, `${at}/${k}`, issues);
+    if (read === undefined) {
+      readable = false;
+      return;
+    }
+    const position = `${read.row},${read.col}`;
+    if (wired.has(position)) {
+      issues.error(
+        "invalid-value",
+        `${read.path}/matrix`,
+        `Another Key of the layout is wired to ${position} already.`,
+      );
+      readable = false;
+    }
+    wired.add(position);
+    keys.push(read);
+  });
+  return readable ? keys : undefined;
+}
+
+/** The fields of a QMK Key that place it, each a number. */
+const placeFields = ["x", "y", "w", "h", "r", "rx", "ry"] as const;
+
+/** One Key of a layout, or undefined when it can't be read. */
+function readKey(key: unknown, at: string, issues: Issues): BuiltKey | undefined {
+  if (!isFields(key)) {
+    issues.error("invalid-type", at, "A layout's Key must be an object.");
+    return undefined;
+  }
+  let readable = true;
+  const { matrix } = key;
+  if (matrix === undefined) {
+    issues.error(
+      "missing-field",
+      `${at}/matrix`,
+      'A Key needs its "matrix": the [row, column] its switch is wired to.',
+    );
+    readable = false;
+  } else if (!Array.isArray(matrix) || matrix.length !== 2 || !matrix.every(isIndex)) {
+    issues.error(
+      "invalid-value",
+      `${at}/matrix`,
+      `A Key's "matrix" must be its [row, column], two whole numbers from 0, not ${JSON.stringify(matrix)}.`,
+    );
+    readable = false;
+  }
+  const place: Partial<Record<(typeof placeFields)[number], number>> = {};
+  for (const field of placeFields) {
+    const value = key[field];
+    if (value === undefined) {
+      if (field !== "x" && field !== "y") continue;
+      issues.error("missing-field", `${at}/${field}`, `A Key needs its "${field}".`);
+      readable = false;
+    } else if (typeof value !== "number" || !Number.isFinite(value)) {
+      issues.error("invalid-type", `${at}/${field}`, `A Key's "${field}" must be a number.`);
+      readable = false;
+    } else if ((field === "w" || field === "h") && value <= 0) {
+      issues.error(
+        "invalid-value",
+        `${at}/${field}`,
+        `A Key's "${field}" must be above 0, not ${value}.`,
+      );
+      readable = false;
+    } else {
+      place[field] = value;
+    }
+  }
+  if (!readable) return undefined;
+  const [row, col] = matrix as [number, number];
+  const { x = 0, y = 0, w = 1, h = 1, r = 0, rx = 0, ry = 0 } = place;
+  return { x, y, w, h, x2: 0, y2: 0, w2: w, h2: h, r, rx, ry, row, col, path: at };
+}
+
+/** A whole number from 0. */
+const isIndex = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0;
+
+/**
+ * Each Layer's keycodes by matrix row and column, each keeping the path it
+ * came from: a keymap.json lists them in the layout's Key order. Undefined
+ * when a Layer holds more or fewer keycodes than the layout has Keys.
+ */
+function layOut(
+  layers: readonly unknown[][],
+  keys: readonly BuiltKey[],
+  issues: Issues,
+): SourceLayer[] | undefined {
+  let readable = true;
+  const laid = layers.map((layer, place) => {
+    const at = `/keymap/layers/${place}`;
+    if (layer.length !== keys.length) {
+      issues.error(
+        "invalid-value",
+        at,
+        `The Layer holds ${count(layer.length, "keycode")}, but the layout has ${count(keys.length, "Key")}.`,
+      );
+      readable = false;
+    }
+    const codes: SourceCode[][] = [];
+    keys.forEach(({ row, col }, k) => {
+      (codes[row] ??= [])[col] = { code: layer[k], path: `${at}/${k}` };
+    });
+    return { codes };
+  });
+  return readable ? laid : undefined;
+}
+
+/** The Keys moved so that the top-left corner of the board's outline, once turned, is at the origin. */
+function toOrigin(keys: readonly BuiltKey[]): BuiltKey[] {
+  const boxes = keys.map(outlineBox);
+  // A loop, not Math.min(...): spreading a long layout into one call overflows the stack.
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  for (const box of boxes) {
+    left = Math.min(left, box.left);
+    top = Math.min(top, box.top);
+  }
+  return keys.map((key) => ({
+    ...key,
+    x: key.x - left,
+    y: key.y - top,
+    rx: key.rx - left,
+    ry: key.ry - top,
+  }));
+}
+
+/**
+ * The matrix's size, and a JSON Pointer to where its row count comes from:
+ * the info's `matrix_size`, which QMK's published file always gives, or,
+ * where `qmk info` leaves it out, one more than the largest row and column
+ * a Key of the layout is wired to.
+ */
+function readMatrix(
+  info: Fields,
+  at: string,
+  keys: readonly BuiltKey[],
+  layoutAt: string,
+): { size: Matrix; rowsPath: string } {
+  const size = isFields(info.matrix_size) ? info.matrix_size : {};
+  const wired = (field: "row" | "col") =>
+    keys.reduce((largest, key) => Math.max(largest, key[field]), -1) + 1;
+  const rows = isCount(size.rows) ? size.rows : wired("row");
+  const cols = isCount(size.cols) ? size.cols : wired("col");
+  return {
+    size: { rows, cols },
+    rowsPath: isCount(size.rows) ? `${at}/matrix_size/rows` : layoutAt,
+  };
+}
+
+/** A whole number above 0. */
+const isCount = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) > 0;

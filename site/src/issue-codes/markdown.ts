@@ -29,7 +29,7 @@ export const sections: { group: Group; title: string; intro: string }[] = [
     group: "importer",
     title: "Importer issues",
     intro:
-      "`importVia` and `importVial` raise these while they read a firmware's files. A path that starts `/definition` or `/keymap` points into an input file. A path that starts `/layers` or `/keys` points into a document the Importer wrote, and the issue has a `document` field. An error means no documents come back; a warning means they do.",
+      "`importVia`, `importVial` and `importQmk` raise these while they read a firmware's files. A path that starts `/definition`, `/info` or `/keymap` points into an input file. A path that starts `/layers` or `/keys` points into a document the Importer wrote, and the issue has a `document` field. An error means no documents come back; a warning means they do.",
   },
 ];
 

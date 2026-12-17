@@ -38,7 +38,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 ### `missing-field`
 
 - **Severity:** error.
-- **Reported by:** `validate`, `render`, `importVia`, `importVial`.
+- **Reported by:** `validate`, `render`, `importVia`, `importVial`, `importQmk`.
 - **Meaning:** A required field is absent. A Key needs `x` and `y`; a rotated Key needs `rx` and `ry`; a Keymap needs `layout` and `layers`. A Layout with Keys on Halves needs `half` on every Key, and a Half with some Lines needs `line` on every Key of it.
 - **To fix:** Add the field at the path the issue gives.
 - **Example:** no kind, at `/kind`.
@@ -46,7 +46,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 ### `invalid-type`
 
 - **Severity:** error.
-- **Reported by:** `validate`, `render`, `importVia`, `importVial`.
+- **Reported by:** `validate`, `render`, `importVia`, `importVial`, `importQmk`.
 - **Meaning:** A field holds the wrong kind of value, such as a string where a number goes, or a Binding that is neither a Label nor an object.
 - **To fix:** Write the field as the Format reference describes it. The message names the type it expects.
 - **Example:** not an object, at the document itself.
@@ -54,7 +54,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 ### `invalid-value`
 
 - **Severity:** error.
-- **Reported by:** `validate`, `render`, `importVia`, `importVial`.
+- **Reported by:** `validate`, `render`, `importVia`, `importVial`, `importQmk`.
 - **Meaning:** A field has the right type but a value that is not allowed: an empty or spaced `id`, a size of 0 or less, a `version` below the oldest this package reads, or a `line` that is not a whole number, 0 or more.
 - **To fix:** Change the value to one the field allows. The message says which.
 - **Example:** a fractional version, at `/version`.
@@ -70,7 +70,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 ### `unsupported-version`
 
 - **Severity:** error.
-- **Reported by:** `validate`, `render`, `importVia`, `importVial`.
+- **Reported by:** `validate`, `render`, `importVia`, `importVial`, `importQmk`.
 - **Meaning:** The document's `version` is newer than this package reads. Checking stops there, because the rest of the document may mean something else.
 - **To fix:** Update `chavi-viz`.
 - **Example:** a newer major version, which stops the rest of the checks, at `/version`.
@@ -78,7 +78,7 @@ The [API reference](/reference/api/) shows which calls return issues and how. Ea
 ### `empty-list`
 
 - **Severity:** error.
-- **Reported by:** `validate`, `render`, `importVia`, `importVial`.
+- **Reported by:** `validate`, `render`, `importVia`, `importVial`, `importQmk`.
 - **Meaning:** A list that needs at least one item is empty: a Layout with no `keys`, a Keymap with no `layers`, or a saved keymap with no Layers.
 - **To fix:** Add the missing items.
 - **Example:** an empty Layout, at `/keys`.
@@ -229,7 +229,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 
 ## Importer issues
 
-`importVia` and `importVial` raise these while they read a firmware's files. A path that starts `/definition` or `/keymap` points into an input file. A path that starts `/layers` or `/keys` points into a document the Importer wrote, and the issue has a `document` field. An error means no documents come back; a warning means they do.
+`importVia`, `importVial` and `importQmk` raise these while they read a firmware's files. A path that starts `/definition`, `/info` or `/keymap` points into an input file. A path that starts `/layers` or `/keys` points into a document the Importer wrote, and the issue has a `document` field. An error means no documents come back; a warning means they do.
 
 ### `invalid-kle-row`
 
@@ -282,7 +282,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 ### `split-rows-overlap`
 
 - **Severity:** error.
-- **Reported by:** `importVia`, `importVial`.
+- **Reported by:** `importVia`, `importVial`, `importQmk`.
 - **Meaning:** You asked for `split`, but the first half of the matrix's rows and the rest do not part the board into a left and a right Half: a Key wired to the left rows reaches right of one wired to the right rows, or all Keys sit on one side, as they always do when the matrix has one row. The import stops.
 - **To fix:** Import without `split` and set each Key's `half` in the Layout, or check the definition's matrix rows.
 - **Example:** split rows whose Keys don't sit left of the rest, at `/definition/layouts/keymap/0/1`.
@@ -290,7 +290,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 ### `unknown-keycode`
 
 - **Severity:** warning.
-- **Reported by:** `importVia`, `importVial`.
+- **Reported by:** `importVia`, `importVial`, `importQmk`.
 - **Meaning:** A keycode is one chavi-viz cannot name: a name it does not list, a VIA hex value, a custom keycode the definition does not name, a Layer number past the saved keymap's last Layer, or a tap dance the saved keymap does not define. The Key shows the code as written.
 - **To fix:** Nothing to fix if the code is what you want shown. To show a name, pass it as a Label, with `labels`. If it names a Layer or custom keycode that does not exist, check that the saved keymap and the definition belong together.
 - **Example:** a keycode chavi-viz can't name, at `/keymap/layers/0/1`.
@@ -298,7 +298,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 ### `layer-mod-dropped`
 
 - **Severity:** warning.
-- **Reported by:** `importVia`, `importVial`.
+- **Reported by:** `importVia`, `importVial`, `importQmk`.
 - **Meaning:** An `LM(layer, mod)` key holds a Layer with a modifier on. The Key shows the Layer, not the modifier.
 - **To fix:** Nothing to fix. The modifier is not shown. Add a Label by hand if you want it.
 - **Example:** a Layer key with a modifier, which is dropped, at `/keymap/layers/0/1`.
@@ -306,7 +306,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 ### `default-layer-unsupported`
 
 - **Severity:** warning.
-- **Reported by:** `importVia`, `importVial`.
+- **Reported by:** `importVia`, `importVial`, `importQmk`.
 - **Meaning:** A `DF(n)` key sets the default Layer, which chavi-viz cannot show. The Key reads `DF n`.
 - **To fix:** Nothing to fix. Name the Key by hand if you want something clearer.
 - **Example:** a key that sets the default Layer, at `/keymap/layers/0/1`.
@@ -346,7 +346,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 ### `binding-replaced`
 
 - **Severity:** warning.
-- **Reported by:** `importVia`, `importVial`, `merge`.
+- **Reported by:** `importVia`, `importVial`, `importQmk`, `merge`.
 - **Meaning:** A re-import with `previous` found a Binding whose firmware code changed since you edited it, or one you wrote without a `code`. The fresh Binding replaces the edited one.
 - **To fix:** Check the Binding at the path and re-apply your edit if you still want it. Give edited Bindings a `code` so a re-import can tell a change in the firmware from your edit.
 - **Example:** a re-import over a Binding whose code the firmware changed, at `/layers/0/bindings/1`.
@@ -354,7 +354,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 ### `lines-guessed`
 
 - **Severity:** warning.
-- **Reported by:** `importVia`, `importVial`, `merge`.
+- **Reported by:** `importVia`, `importVial`, `importQmk`, `merge`.
 - **Meaning:** A re-import with `previous` found a Key that is new since the last import, in a Half you had numbered. Its `line` is a guess: the Line of the Keys geometry reads it beside.
 - **To fix:** Check the `line` at the path, and correct it if the guess is wrong.
 - **Example:** a re-import that adds a Key to a Half the owner numbered, at `/keys/1/line`.
@@ -362,7 +362,7 @@ Each document is valid alone, but the two do not go together. `check` and `rende
 ### `key-unmatched`
 
 - **Severity:** warning.
-- **Reported by:** `importVia`, `importVial`, `merge`.
+- **Reported by:** `importVia`, `importVial`, `importQmk`, `merge`.
 - **Meaning:** A re-import with `previous` found a Key of the previous Layout that no fresh Key matches, in any Half, by its `x`, `y`, size and turn, and it had an id or a Binding other than a transparent one. A layout option that takes a Key away does this, and so does a Key that moved or changed size. The Key is dropped, with its id and its Bindings. The path points into the previous Layout, and the message says where the Key was, since `--out` writes over that file.
 - **To fix:** If a fresh Key replaced it, as two Keys one key unit wide replace one two units wide, give that Key the id and edits you want. A Key you moved by hand goes back where the firmware has it: move it again.
 - **Example:** a re-import where a layout option takes away a Key the owner named, at `/previous/layout/keys/1`.
