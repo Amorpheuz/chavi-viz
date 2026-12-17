@@ -1021,6 +1021,94 @@ describe("chavi import, re-importing over an earlier import", () => {
     expect({ status, stdout }).toEqual({ status: 1, stdout: "" });
     expect(stderr).toMatch(new RegExp(`^${layoutFile}#/version  error  unsupported-version  `));
   });
+
+  describe("from QMK, --keep-layout naming the Layout file in the --out folder", () => {
+    const info = fixture("qmk/lily58-rev1.json");
+    const saved = fixture("saved/lily58.keymap.json");
+
+    /**
+     * A folder holding a QMK import of the Lily58, its Layout edited by
+     * hand since (a tall thumb turned, and `layout` passed to it) and its
+     * Keymap renamed, with the files of each.
+     */
+    function correctedImport(layoutEdit: (layout: LayoutInput) => unknown) {
+      const out = mkdtempSync(join(tmpdir(), "chavi-keep-"));
+      expect(chavi("import", "qmk", "--out", out, info, saved).status).toBe(0);
+      const layoutFile = join(out, "lily58.layout.json");
+      const keymapFile = join(out, "lily58-keymap.keymap.json");
+      const imported = read(layoutFile) as LayoutInput;
+      const turned = {
+        ...imported,
+        keys: imported.keys.map((key, k) => (k === 53 ? { ...key, r: 15, rx: 6.5, ry: 5 } : key)),
+      };
+      write(layoutFile, layoutEdit(turned));
+      write(keymapFile, { ...(read(keymapFile) as KeymapInput), name: "Mine" });
+      return { out, layoutFile, keymapFile };
+    }
+
+    test("rewrites only the Keymap file, onto the kept Layout, and an issue in it names that file", () => {
+      const { out, layoutFile, keymapFile } = correctedImport((turned) => ({
+        ...turned,
+        colour: "red",
+      }));
+      const kept = readFileSync(layoutFile);
+      const keymap = read(saved) as { layers: string[][] };
+      keymap.layers[0]![1] = "KC_EXLM";
+      const changed = writeDocument("lily58-kept.keymap.json", keymap);
+      const again = importQmk(
+        { info: read(info), keymap },
+        { keepLayout: read(layoutFile), previous: { keymap: read(keymapFile) } },
+      );
+      if (!again.ok) throw new Error("expected the Lily58 to import onto its kept Layout");
+      const { status, stdout, stderr } = chavi(
+        "import",
+        "qmk",
+        "--keep-layout",
+        layoutFile,
+        "--out",
+        out,
+        info,
+        changed,
+      );
+      expect({ status, stdout }).toEqual({ status: 0, stdout: "" });
+      expect(stderr).toContain(`${layoutFile}#/colour  warning  unknown-field  `);
+      expect(stderr).toContain("keymap#/layers/0/bindings/1  warning  binding-replaced  ");
+      expect(readdirSync(out).toSorted()).toEqual([
+        "lily58-keymap.keymap.json",
+        "lily58.layout.json",
+      ]);
+      expect(readFileSync(layoutFile)).toEqual(kept);
+      expect(read(keymapFile)).toEqual(again.keymap);
+      expect(read(keymapFile)).toMatchObject({ name: "Mine", layout: "lily58" });
+    });
+
+    test("an error in the kept Layout names that file and writes nothing", () => {
+      const { out, layoutFile, keymapFile } = correctedImport((turned) => ({
+        ...turned,
+        keys: turned.keys.slice(0, -1),
+      }));
+      const before = [readFileSync(layoutFile), readFileSync(keymapFile)];
+      const { status, stdout, stderr } = chavi(
+        "import",
+        "qmk",
+        "--out",
+        out,
+        "--keep-layout",
+        layoutFile,
+        info,
+        saved,
+      );
+      expect({ status, stdout }).toEqual({ status: 1, stdout: "" });
+      expect(stderr).toMatch(
+        new RegExp(`^${layoutFile}#/keys  error  kept-layout-count-mismatch  `),
+      );
+      expect(readdirSync(out).toSorted()).toEqual([
+        "lily58-keymap.keymap.json",
+        "lily58.layout.json",
+      ]);
+      expect([readFileSync(layoutFile), readFileSync(keymapFile)]).toEqual(before);
+    });
+  });
 });
 
 describe("when chavi can't run", () => {
@@ -1243,6 +1331,61 @@ describe("when chavi can't run", () => {
     });
   });
 
+  test.each([
+    ["via", "VIA"],
+    ["vial", "Vial"],
+  ])(
+    "import %s with --keep-layout exits 2, since only QMK lists turned Keys flat",
+    (format, name) => {
+      expect(chavi("import", format, "--keep-layout", "kept.json", "a.json", "b.json")).toEqual({
+        status: 2,
+        stdout: "",
+        stderr: `chavi: import ${format} takes no --keep-layout: ${name} turns Keys itself, so a re-import keeps your edits with --out or --previous-layout. Run chavi import --help for usage.\n`,
+      });
+    },
+  );
+
+  test.each([
+    [
+      "--previous-layout",
+      ["--previous-layout", "earlier.json"],
+      "--keep-layout takes the place of --previous-layout: the kept Layout is the Layout.",
+    ],
+    [
+      "--split",
+      ["--split"],
+      "--keep-layout takes no --split: the kept Layout keeps its own Halves.",
+    ],
+  ])("import qmk with --keep-layout and %s exits 2", (_, flags, message) => {
+    expect(
+      chavi("import", "qmk", "--keep-layout", "kept.json", ...flags, "a.json", "b.json"),
+    ).toEqual({
+      status: 2,
+      stdout: "",
+      stderr: `chavi: ${message} Run chavi import --help for usage.\n`,
+    });
+  });
+
+  test("import qmk with a --keep-layout file that can't be read exits 2, as any file", () => {
+    const path = join(dir, "missing-kept.layout.json");
+    const info = fixture("qmk/lily58-rev1.json");
+    const saved = fixture("saved/lily58.keymap.json");
+    const { status, stdout, stderr } = chavi("import", "qmk", "--keep-layout", path, info, saved);
+    expect({ status, stdout }).toEqual({ status: 2, stdout: "" });
+    expect(stderr.startsWith(`chavi: can't read ${path}: `)).toBe(true);
+    expect(stderr).toContain("ENOENT");
+  });
+
+  test("import qmk with a --keep-layout file that isn't JSON exits 2, as any file", () => {
+    const path = join(dir, "broken-kept.layout.json");
+    writeFileSync(path, "{ kind: layout");
+    const info = fixture("qmk/lily58-rev1.json");
+    const saved = fixture("saved/lily58.keymap.json");
+    const { status, stdout, stderr } = chavi("import", "qmk", "--keep-layout", path, info, saved);
+    expect({ status, stdout }).toEqual({ status: 2, stdout: "" });
+    expect(stderr.startsWith(`chavi: ${path} isn't JSON: `)).toBe(true);
+  });
+
   test("a file that can't be read exits 2", () => {
     const path = join(dir, "missing.json");
     const { status, stdout, stderr } = chavi("validate", path);
@@ -1310,6 +1453,10 @@ describe("chavi --help", () => {
     const { stdout } = chavi("import", "--help");
     expect(stdout).toContain("\n       chavi import vial [options] <vial.json> <saved.vil>\n");
     expect(stdout).toContain("\n       chavi import qmk [options] <info> <keymap>\n");
+  });
+
+  test("chavi import --help lists --keep-layout", () => {
+    expect(chavi("import", "--help").stdout).toContain("\n  --keep-layout <file>   QMK only: ");
   });
 
   test("chavi alone prints the help to stderr and exits 2", () => {

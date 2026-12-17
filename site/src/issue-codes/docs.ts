@@ -57,10 +57,10 @@ export const issueDocs = {
   "wrong-kind": {
     group: "join",
     severity: ["error"],
-    reportedBy: ["render"],
+    reportedBy: ["render", "importQmk"],
     meaning:
-      "`render` took a Keymap as its first document or a Layout as its second. Each is valid alone, so `validate` accepts it.",
-    fix: "Pass the Layout first and the Keymap second.",
+      "`render` took a Keymap as its first document or a Layout as its second, or `importQmk` took a Keymap as `keepLayout`. Each is valid alone, so `validate` accepts it.",
+    fix: "Pass the Layout first and the Keymap second, and a Layout as `keepLayout`.",
   },
   "unsupported-version": {
     group: "format",
@@ -381,7 +381,23 @@ export const issueDocs = {
     severity: ["error"],
     reportedBy: ["importQmk"],
     meaning:
-      "A QMK re-import with `previous` found that the previous Layout lists the board's Keys in another order than the QMK layout. Keys are matched by `x`, `y`, size and turn across the whole board, whatever their Half, and taking the previous Keys in their order, one matches a fresh Key listed before the one matched just ahead of it. A Layout imported from VIA or Vial often does this, as VIA and QMK give many boards the same id, so `--out` takes the earlier VIA import as the previous one. Carried over by shape, its ids and edits could land on the wrong Keys, so the import stops and nothing is written. The path points at the first previous Key out of order. Keys that match nothing, as a layout option adds or takes away, don't count, so a re-import from QMK over the same QMK layout goes through. A previous Keymap given without its Layout can't be checked.",
-    fix: "Import into an empty folder, or under another `id`, and move your edits across by hand. If the previous Layout did come from QMK, under another of the board's layouts, the same applies.",
+      "A QMK import found that a Layout it was given lists the board's Keys in another order than the QMK layout: the previous Layout of a re-import with `previous`, or a Layout kept with `keepLayout`. Keys are matched by `x`, `y`, size and turn across the whole board, whatever their Half, and taking that Layout's Keys in their order, one matches a fresh Key listed before the one matched just ahead of it. A Layout imported from VIA or Vial often does this. In a re-import, VIA and QMK give many boards the same id, so `--out` takes the earlier VIA import as the previous one, and carried over by shape, its ids and edits could land on the wrong Keys. A kept Layout gives its k-th Key the keymap's k-th keycode, so there the keycodes would land on the wrong Keys. Either way the import stops and nothing is written. The path points at the first Key out of order, under `/previous/layout` or `/keepLayout`. Keys that match nothing, as a layout option adds or takes away or as a Key whose position was corrected, don't count, so a re-import from QMK over the same QMK layout goes through, and so does a QMK import kept with its turned Keys corrected. A previous Keymap given without its Layout can't be checked.",
+    fix: "In a re-import, import into an empty folder, or under another `id`, and move your edits across by hand. If the previous Layout did come from QMK, under another of the board's layouts, the same applies. For a kept Layout, keep one imported from QMK with the layout the keymap names, and change only its Keys' positions.",
+  },
+  "kept-layout-count-mismatch": {
+    group: "importer",
+    severity: ["error"],
+    reportedBy: ["importQmk"],
+    meaning:
+      "A Layout kept with `keepLayout` has a different number of Keys from the QMK layout the keymap names. The keymap gives one keycode to each of the layout's Keys in its `LAYOUT` order, and the kept Layout's k-th Key takes the k-th, so the two must list the same Keys. The message names both counts. The import stops and nothing is written.",
+    fix: "Keep a Layout imported from QMK with the layout the keymap names, and change only its Keys' positions. A keymap for another of the board's layouts needs a Layout of that layout: import it without `keepLayout` and correct it again.",
+  },
+  "kept-layout-unchecked": {
+    group: "importer",
+    severity: ["warning"],
+    reportedBy: ["importQmk"],
+    meaning:
+      "Fewer than half the Keys of a Layout kept with `keepLayout` match a Key of the QMK layout by `x`, `y`, size and turn, so whether it lists them in the layout's `LAYOUT` order can't be checked, as `key-order-changed` checks it. It may be another board's Layout with the same Key count, or one moved as a whole. The import goes through, each kept Key taking the keymap's keycode at its place.",
+    fix: "Check that the kept Layout is this board's, and that each Binding lands on the Key it should. If you moved the whole board, nothing is wrong.",
   },
 } as const satisfies Record<IssueCode, IssueDoc>;

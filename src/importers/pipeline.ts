@@ -10,9 +10,9 @@ import { buildKeys, type BuiltKey, type PlacementRule } from "./build.ts";
 import { writeDocuments, type ImportIds } from "./documents.ts";
 import { readGeometry, type Matrix } from "./geometry.ts";
 import { splitHalves } from "./halves.ts";
-import { previousOrderIssues } from "./key-order.ts";
+import { keptLayoutIssues, previousOrderIssues } from "./key-order.ts";
 import type { KeycodeTable, KeyLabel, Labels } from "./keycodes.ts";
-import { mergeWith, type Previous } from "./merge.ts";
+import { keepWith, mergeWith, type Previous } from "./merge.ts";
 import { prune } from "./prune.ts";
 import { steps } from "../migrate.ts";
 
@@ -37,7 +37,7 @@ interface BoardBase {
   /** Vial's tap dances, `TD(n)` by n, as the saved keymap holds them. */
   tapDances?: readonly TapDance[];
   /** Keycodes the files declare for themselves, by spelling, read before the firmware's table. */
-  declared?: KeycodeTable;
+  declaredKeycodes?: KeycodeTable;
   /** Whether the files declare the board split, as QMK's info does: then it is split unless `split` is false. */
   splitDeclared?: boolean;
   /**
@@ -131,6 +131,13 @@ export interface ImporterRules {
    * earlier import `--out` finds can be VIA's.
    */
   checkOrder?: boolean | undefined;
+  /**
+   * A Layout the owner keeps, in any format version, in place of the one
+   * the files give, with `previous.layout` and `split` ignored; see
+   * `keepWith` in `./merge.ts`. Only QMK's Importer takes one. Undefined
+   * when none was given.
+   */
+  keepLayout?: unknown;
 }
 
 /**
@@ -167,7 +174,9 @@ export function importBoard(
     if (failed()) return { ok: false, issues };
     keys = buildKeys(geometry.keys, board.choices, board.placement);
   }
-  if (rules.split ?? board.splitDeclared ?? false) {
+  const keeping = rules.keepLayout !== undefined;
+  // A kept Layout has its own Halves, so the fresh one isn't split.
+  if (!keeping && (rules.split ?? board.splitDeclared ?? false)) {
     const declared = rules.split === undefined;
     const halves = splitHalves(keys, board.matrix.rows, board.matrixRowsPath, declared);
     keys = halves.keys;
@@ -176,7 +185,9 @@ export function importBoard(
   const lines = board.lines(keys);
   keys = keys.map((key, k) => (lines[k] === undefined ? key : { ...key, line: lines[k] }));
   const table =
-    board.declared === undefined ? rules.keycodes : new Map([...rules.keycodes, ...board.declared]);
+    board.declaredKeycodes === undefined
+      ? rules.keycodes
+      : new Map([...rules.keycodes, ...board.declaredKeycodes]);
   const bindings = readBindings(keys, board.layers, table, {
     custom: board.custom,
     labels: rules.labels,
@@ -188,12 +199,21 @@ export function importBoard(
   );
   const fresh = writeDocuments({ name: board.name, id: board.id, keys, layers }, rules.ids);
   // With no previous import, Merge leaves the documents as written and validates them.
-  const merged = mergeWith(
-    rules.previous ?? {},
-    fresh,
-    steps,
-    rules.checkOrder === true ? previousOrderIssues : undefined,
-  );
+  const merged = keeping
+    ? keepWith(
+        rules.keepLayout,
+        rules.previous?.keymap,
+        fresh,
+        steps,
+        keptLayoutIssues,
+        rules.ids?.keymap,
+      )
+    : mergeWith(
+        rules.previous ?? {},
+        fresh,
+        steps,
+        rules.checkOrder === true ? previousOrderIssues : undefined,
+      );
   issues.push(...merged.issues);
   return failed() || !merged.ok
     ? { ok: false, issues }
