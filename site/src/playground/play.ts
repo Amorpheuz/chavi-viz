@@ -18,6 +18,7 @@ import {
   type Layout,
   type LayoutInput,
 } from "chavi-viz";
+import { importQmk, type ImportResult } from "chavi-viz/importers/qmk";
 import { importVia } from "chavi-viz/importers/via";
 import { importVial } from "chavi-viz/importers/vial";
 
@@ -54,10 +55,33 @@ type Format =
   /** A keymap saved from VIA, a `.layout.json`. */
   | { kind: "via-keymap"; doc: Record<string, unknown> }
   /** A keymap saved from Vial, a `.vil`. */
-  | { kind: "vial-keymap"; doc: Record<string, unknown> };
+  | { kind: "vial-keymap"; doc: Record<string, unknown> }
+  /** A QMK board's info, as `qmk info` prints it or QMK publishes it. */
+  | { kind: "qmk-info"; doc: Record<string, unknown> }
+  /** A QMK keymap.json, as Configurator downloads it or `qmk c2json` writes it. */
+  | { kind: "qmk-keymap"; doc: Record<string, unknown> }
+  /** A ZMK editor's keymap.json, which looks like QMK's, and the first ZMK binding in it. */
+  | { kind: "zmk-keymap"; binding: string };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * The first ZMK binding in a keymap's layers, by the rule importQmk and the
+ * command use: text starting with `&`, or an object whose `value` does. No
+ * QMK, VIA or Vial code starts with `&`.
+ */
+function zmkBinding(layers: unknown): string | undefined {
+  if (!Array.isArray(layers)) return undefined;
+  for (const layer of layers) {
+    if (!Array.isArray(layer)) continue;
+    for (const code of layer) {
+      const binding: unknown = isObject(code) ? code.value : code;
+      if (typeof binding === "string" && binding.startsWith("&")) return binding;
+    }
+  }
+  return undefined;
+}
 
 /** Reads one file's format from its text. */
 function detect(text: string): Format {
@@ -74,6 +98,26 @@ function detect(text: string): Format {
     return { kind: "pair", layout: doc.layout, keymap: doc.keymap, doc };
   }
   if (isObject(doc.matrix) && isObject(doc.layouts)) return { kind: "definition", doc };
+  // QMK publishes a board's info inside a `keyboards` wrapper; `qmk info`
+  // prints the board alone, its layouts each a list of Keys. A VIA
+  // definition's layouts are a KLE `keymap` instead.
+  if (
+    isObject(doc.keyboards) ||
+    (isObject(doc.layouts) &&
+      Object.values(doc.layouts).some((layout) => isObject(layout) && Array.isArray(layout.layout)))
+  ) {
+    return { kind: "qmk-info", doc };
+  }
+  const zmk = zmkBinding(doc.layers);
+  if (zmk !== undefined) return { kind: "zmk-keymap", binding: zmk };
+  // A QMK keymap.json lists its layers as VIA's saved keymap does, but names
+  // its board and layout, which VIA's never does.
+  if (
+    Array.isArray(doc.layers) &&
+    (typeof doc.layout === "string" || typeof doc.keyboard === "string")
+  ) {
+    return { kind: "qmk-keymap", doc };
+  }
   if (Array.isArray(doc.layers)) return { kind: "via-keymap", doc };
   if (Array.isArray(doc.layout)) return { kind: "vial-keymap", doc };
   return { kind: "unknown" };
@@ -83,9 +127,12 @@ function detect(text: string): Format {
 function boxOf(format: Format): Box | undefined {
   switch (format.kind) {
     case "definition":
+    case "qmk-info":
       return "layout";
     case "via-keymap":
     case "vial-keymap":
+    case "qmk-keymap":
+    case "zmk-keymap":
       return "keymap";
     case "document":
       return format.doc.kind === "layout" || format.doc.kind === "keymap"
@@ -105,7 +152,7 @@ function readAs(format: Format, box: Box): string {
       case "not-json":
         return `This isn't JSON, so it can't be read. Check the whole file was copied. (${format.reason})`;
       case "unknown":
-        return "This JSON isn't a file the playground reads: a VIA or Vial file, or a chavi document.";
+        return "This JSON isn't a file the playground reads: a VIA, Vial or QMK file, or a chavi document.";
       case "document":
         return format.doc.kind === "layout"
           ? "Read as a chavi Layout."
@@ -120,6 +167,12 @@ function readAs(format: Format, box: Box): string {
         return "Read as a keymap saved from VIA.";
       case "vial-keymap":
         return "Read as a keymap saved from Vial.";
+      case "qmk-info":
+        return "Read as a QMK info file.";
+      case "qmk-keymap":
+        return "Read as a QMK keymap.json.";
+      case "zmk-keymap":
+        return "Read as a ZMK keymap.json, which the playground doesn't import.";
     }
   })();
   const belongs = boxOf(format);
@@ -130,7 +183,11 @@ function readAs(format: Format, box: Box): string {
 
 /** How to read the files. */
 export interface PlayOptions {
-  /** Split an imported board into Halves by matrix row, as `chavi import --split` does. */
+  /**
+   * Split an imported board into Halves by matrix row, as `chavi import
+   * --split` does. Without it, a QMK board whose info says it is split is
+   * split anyway, as the command does.
+   */
   split?: boolean;
 }
 
@@ -249,7 +306,7 @@ const board = (layout: LayoutInput, keymap: KeymapInput): string =>
   render(layout, keymap, { id: "playground", headingLevel: 3 });
 
 const mismatched =
-  "These two don't go together. Use a definition with a saved keymap, or a chavi Layout with a Keymap.";
+  "These two don't go together. Use a definition with a saved keymap, a QMK info with its keymap.json, or a chavi Layout with a Keymap.";
 
 /**
  * Reads the two boxes' files, either in either, and shows what they make.
@@ -291,12 +348,62 @@ function status({ html, issues, note }: Made): { status: string; state: State } 
 
 const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
+/** A file an Importer reads, and the box it was given in. */
+interface Input<Kind extends Format["kind"]> {
+  format: Extract<Format, { kind: Kind }>;
+  box: Box;
+}
+
+/** A file that places a board's Keys: a VIA or Vial definition, or a QMK info. */
+type SourceKind = "definition" | "qmk-info";
+/** A keymap an Importer reads with a source file. */
+type SavedKind = "via-keymap" | "vial-keymap" | "qmk-keymap";
+
+/** Each source file: the Importer's name for it, and what to add once it is given alone. */
+const sources: Record<SourceKind, { input: string; add: string }> = {
+  definition: {
+    input: "definition",
+    add: "Add the keymap you saved from VIA or Vial to see the board.",
+  },
+  "qmk-info": { input: "info", add: "Add the board's QMK keymap.json to see it." },
+};
+
+/**
+ * Each keymap: the source file it goes with, what to add once it is given
+ * alone, and the Importer that reads the two.
+ */
+const saves: Record<
+  SavedKind,
+  {
+    source: SourceKind;
+    add: string;
+    import: (
+      source: Record<string, unknown>,
+      keymap: Record<string, unknown>,
+      options: { split?: boolean },
+    ) => ImportResult;
+  }
+> = {
+  "via-keymap": {
+    source: "definition",
+    add: "Add the board's VIA definition to see it.",
+    import: (definition, keymap, options) => importVia({ definition, keymap }, options),
+  },
+  "vial-keymap": {
+    source: "definition",
+    add: "Add the board's Vial vial.json to see it.",
+    import: (definition, keymap, options) => importVial({ definition, keymap }, options),
+  },
+  "qmk-keymap": {
+    source: "qmk-info",
+    add: "Add the board's QMK info to see it.",
+    import: (info, keymap, options) => importQmk({ info, keymap }, options),
+  },
+};
+
 function make(formats: Record<Box, Format>, options: PlayOptions): Made {
-  const definitions: { doc: Record<string, unknown>; box: Box }[] = [];
-  const saved: {
-    format: Extract<Format, { kind: "via-keymap" | "vial-keymap" }>;
-    box: Box;
-  }[] = [];
+  const positions: Input<SourceKind>[] = [];
+  const saved: Input<SavedKind>[] = [];
   const documents: Given[] = [];
   for (const box of ["layout", "keymap"] as const) {
     const format = formats[box];
@@ -308,6 +415,10 @@ function make(formats: Record<Box, Format>, options: PlayOptions): Made {
         return noted(`The ${file} can't be read: it isn't JSON.`);
       case "unknown":
         return noted(`The ${file} isn't a file the playground reads.`);
+      case "zmk-keymap":
+        return noted(
+          `The ${file} is ZMK's: ${JSON.stringify(format.binding)} is a ZMK binding. chavi-viz imports QMK keymaps, not ZMK ones.`,
+        );
       case "document":
         documents.push({ doc: format.doc, box, at: "" });
         break;
@@ -318,41 +429,42 @@ function make(formats: Record<Box, Format>, options: PlayOptions): Made {
         );
         break;
       case "definition":
-        definitions.push({ doc: format.doc, box });
+      case "qmk-info":
+        positions.push({ format, box });
         break;
       case "via-keymap":
       case "vial-keymap":
+      case "qmk-keymap":
         saved.push({ format, box });
         break;
     }
   }
 
-  if (definitions.length === 0 && saved.length === 0) return documentsOutcome(documents);
-  if (documents.length > 0 || definitions.length > 1 || saved.length > 1) {
+  if (positions.length === 0 && saved.length === 0) return documentsOutcome(documents);
+  if (documents.length > 0 || positions.length > 1 || saved.length > 1) {
     return noted(mismatched);
   }
-  const [definition] = definitions;
+  const [source] = positions;
   const [keymap] = saved;
-  if (keymap === undefined) {
-    return noted("Add the keymap you saved from VIA or Vial to see the board.");
-  }
-  if (definition === undefined) {
-    return noted(
-      keymap.format.kind === "via-keymap"
-        ? "Add the board's VIA definition to see it."
-        : "Add the board's Vial vial.json to see it.",
-    );
-  }
-  const importer = keymap.format.kind === "via-keymap" ? importVia : importVial;
-  const result = importer(
-    { definition: definition.doc, keymap: keymap.format.doc },
-    { split: options.split === true },
+  if (keymap === undefined) return noted(sources[source!.format.kind].add);
+  const save = saves[keymap.format.kind];
+  if (source === undefined) return noted(save.add);
+  if (source.format.kind !== save.source) return noted(mismatched);
+  // Left out unless ticked: QMK splits a board its info says is split
+  // unless told false, and VIA and Vial read a missing split as false.
+  const result = save.import(
+    source.format.doc,
+    keymap.format.doc,
+    options.split === true ? { split: true } : {},
   );
+  // The Importer starts an issue's path with the name of the input it is
+  // about, so each name goes to the box that file was given in.
+  const inputs = {
+    [sources[source.format.kind].input]: boxNames[source.box],
+    keymap: boxNames[keymap.box],
+  };
   if (!result.ok) {
-    return {
-      issues: result.issues.map(inInput(boxNames[definition.box], boxNames[keymap.box])),
-      documents: [],
-    };
+    return { issues: result.issues.map(inInput(inputs)), documents: [] };
   }
   const written = {
     layout: jsonFile(result.layout, "layout"),
@@ -375,7 +487,7 @@ function make(formats: Record<Box, Format>, options: PlayOptions): Made {
       : {}),
     issues: result.issues.map((issue) =>
       issue.document === undefined
-        ? inInput(boxNames[definition.box], boxNames[keymap.box])(issue)
+        ? inInput(inputs)(issue)
         : inFile(written[issue.document].name, "")(issue),
     ),
     documents: [written.layout, written.keymap],
@@ -395,13 +507,14 @@ const inFile =
 
 /**
  * Places an issue about an Importer's input in the file it is about. The
- * Importer starts its path with the input's name, `/definition` or `/keymap`.
+ * Importer starts its path with the input's name, as `/definition`, `/info`
+ * or `/keymap`; `files` names each input's file.
  */
 const inInput =
-  (definition: string, keymap: string) =>
+  (files: Record<string, string>) =>
   (issue: Issue): FileIssue => {
     const [, name, ...rest] = issue.path.split("/");
-    const file = name === "definition" ? definition : name === "keymap" ? keymap : undefined;
+    const file = name === undefined ? undefined : files[name];
     return file === undefined
       ? inFile("input", "")(issue)
       : inFile(file, "")({ ...issue, path: rest.length === 0 ? "" : `/${rest.join("/")}` });

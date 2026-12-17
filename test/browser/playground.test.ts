@@ -9,10 +9,13 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { mountPlayground, type PlaygroundOptions } from "../../site/src/playground/mount.ts";
 import themeCss from "../../src/theme.css?raw";
 import { twin } from "../fixtures/index.ts";
+import { qmkInfo } from "../fixtures/qmk-info.ts";
 import dilemmaSaved from "../fixtures/saved/dilemma_4x6_4.layout.json?raw";
 import lumberjackSaved from "../fixtures/saved/lumberjack.vil?raw";
 import dilemma from "../fixtures/via/dilemma_4x6_4.json?raw";
 import mnk65Saved from "../fixtures/saved/mnk65.layout.json?raw";
+import lily58 from "../fixtures/qmk/lily58-rev1.json?raw";
+import lily58Keymap from "../fixtures/saved/lily58.keymap.json?raw";
 import lumberjack from "../fixtures/vial/lumberjack.json?raw";
 import mnk65 from "../fixtures/via/mnk65.json?raw";
 
@@ -395,5 +398,78 @@ describe("a Vial board", () => {
     await userEvent.clear(text);
     await pick("Layout", vil);
     await expect.element(text).toHaveValue(lumberjackSaved);
+  });
+});
+
+describe("a QMK board", () => {
+  const halves = (root: HTMLElement) =>
+    new Set([...root.querySelectorAll<HTMLElement>("[data-half]")].map((el) => el.dataset.half));
+
+  // QMK publishes a board's info inside a `keyboards` wrapper; `qmk info` prints the board alone.
+  test.each([
+    ["published", lily58],
+    ["printed by qmk info", JSON.stringify(qmkInfo(JSON.parse(lily58)))],
+  ])(
+    "whose info, %s, says it is split shows two Halves with the split box unticked",
+    async (_, info) => {
+      const root = mount();
+      await paste("Layout", info);
+      await paste("Keymap", lily58Keymap);
+
+      expect(page.getByLabelText("Split into left and right Halves").element()).not.toBeChecked();
+      expect(root.querySelector(".chavi")).not.toBeNull();
+      expect(halves(root)).toEqual(new Set(["left", "right"]));
+    },
+  );
+
+  test("its keymap.json alone is read as QMK's, not as a keymap saved from VIA", async () => {
+    const root = mount();
+    await paste("Keymap", lily58Keymap);
+    expect(root.textContent).toContain("Read as a QMK keymap.json.");
+    expect(root.querySelector("[role=status]")?.textContent).toBe(
+      "Add the board's QMK info to see it.",
+    );
+  });
+
+  // ZMK editors write a binding as text, or as an object whose value is the behaviour alone.
+  test.each([
+    ["as text", ["&kp A", "&kp B"], "&kp A"],
+    [
+      "as objects",
+      [
+        { value: "&kp", params: [{ value: "A", params: [] }] },
+        { value: "&kp", params: [{ value: "B", params: [] }] },
+      ],
+      "&kp",
+    ],
+  ])(
+    "a ZMK editor's keymap.json alone, its bindings %s, is said to be ZMK's, not sent to find a QMK info",
+    async (_, layer, binding) => {
+      const root = mount();
+      const zmk = { ...JSON.parse(lily58Keymap), layers: [layer] };
+      await paste("Keymap", JSON.stringify(zmk));
+      expect(root.textContent).toContain(
+        "Read as a ZMK keymap.json, which the playground doesn't import.",
+      );
+      expect(root.querySelector("[role=status]")?.textContent).toBe(
+        `The Keymap is ZMK's: "${binding}" is a ZMK binding. chavi-viz imports QMK keymaps, not ZMK ones.`,
+      );
+    },
+  );
+
+  test("issues about its info point into the box the info was given in", async () => {
+    // Without a row count, the info's declared split can't be made.
+    const info = JSON.parse(lily58) as { keyboards: Record<string, Record<string, unknown>> };
+    delete info.keyboards["lily58/rev1"]!.matrix_size;
+    delete info.keyboards["lily58/rev1"]!.matrix_pins;
+    const root = mount();
+    await paste("Keymap", JSON.stringify(info));
+    await paste("Layout", lily58Keymap);
+
+    expect(root.querySelector(".chavi")).not.toBeNull();
+    const issue = [...root.querySelectorAll(".chavi-playground-issues li")].find((item) =>
+      item.textContent.includes("split-ignored"),
+    );
+    expect(issue?.textContent).toContain("Keymap#/keyboards/lily58~1rev1/matrix_size");
   });
 });
