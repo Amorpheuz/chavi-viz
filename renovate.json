@@ -15,6 +15,14 @@
   ],
   "packageRules": [
     {
+      "description": "Minor and patch updates, lockfile-only ones and the tool pins in the workflows (Node, pnpm, wrangler) included, arrive together in one pull request each Monday. Rules further down that name a group, like the Vite+ toolchain, keep their own pull request. Security fixes don't wait: Renovate raises them as soon as an advisory shows up, each in its own pull request. Playwright stays apart because a browser update that breaks would hold back the whole group.",
+      "matchPackageNames": ["*", "!playwright", "!playwright-core"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "non-major dependencies",
+      "groupSlug": "non-major",
+      "schedule": ["before 6am on monday"]
+    },
+    {
       "description": "Vite+ pins Vitest exactly, so the Playwright provider and the overrides move with it. Vitest publishes days before the Vite+ release that pins it, and each clears the release age on its own, so a weekly run usually finds both ready. If a PR arrives with only Vitest, CI fails until Renovate adds Vite+ to it.",
       "groupName": "Vite+ toolchain",
       "schedule": ["before 6am on monday"],
