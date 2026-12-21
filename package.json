@@ -54,7 +54,7 @@
     "prepare": "vp config"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "0.18.5",
+    "@arethetypeswrong/cli": "0.18.6",
     "@guidepup/guidepup": "0.41.0",
     "@guidepup/setup": "0.30.0",
     "@kcf-hub/kle-serial": "0.17.0",
